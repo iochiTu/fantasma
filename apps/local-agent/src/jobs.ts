@@ -3,7 +3,7 @@ import { UserError } from "./library";
 
 export type LocalJob = {
     id: string;
-    kind: "download" | "render" | "transcript" | "study" | "clip";
+    kind: "download" | "render" | "transcript" | "study" | "clip" | "picture";
     title: string;
     status: "queued" | "running" | "succeeded" | "failed" | "canceled";
     /** 0..1 */

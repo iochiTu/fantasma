@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { UserError } from "./library";
-import { modelFiles, type Graph, type Graphics, type LocalVideoModel } from "./video-models";
+import { modelFiles, type Graph, type Graphics, type ModelFiles } from "./video-models";
 
 /**
  * ComfyUI, a free program the user installs and opens, which runs AI models on their graphics card. It answers on this
@@ -39,14 +39,17 @@ export function failure({ status }: History): string {
     const messages = status?.messages ?? [], error = messages.find(([name]) => name === "execution_error")?.[1];
     if (messages.some(([name]) => name === "execution_interrupted")) return "It was stopped in ComfyUI.";
     const text = `${error?.exception_type ?? ""} ${error?.exception_message ?? ""}`.trim();
-    if (/out ?of ?memory|allocat/i.test(text)) return "The graphics card ran out of memory. Close other programs that use it (games, other AI programs), or make it with size \"draft\" or shorter.";
+    if (/out ?of ?memory|allocat/i.test(text)) return "The graphics card ran out of memory. Close other programs that use it (games, other AI programs), or ask for less: a clip with size \"draft\" or shorter, a picture with fewer pictures to follow.";
     return `ComfyUI stopped with an error${error?.node_type ? ` in ${error.node_type}` : ""}: ${text.slice(0, 400) || "no reason was given"}`;
 }
 
-/** The video among what a graph saved. ComfyUI lists it under different names from version to version. */
-export function savedFile(history: History): ComfyFile | undefined {
+const MADE = { video: /\.(mp4|webm|mov|mkv)$/i, picture: /\.(png|jpe?g|webp)$/i };
+export type MadeKind = keyof typeof MADE;
+
+/** The video or picture among what a graph saved. ComfyUI lists it under different names from version to version. */
+export function savedFile(history: History, kind: MadeKind = "video"): ComfyFile | undefined {
     return Object.values(history.outputs ?? {}).flatMap((output) => Object.values(output)).flatMap((value) => Array.isArray(value) ? value as Partial<ComfyFile>[] : [])
-        .filter((item): item is ComfyFile => typeof item?.filename === "string" && /\.(mp4|webm|mov|mkv)$/i.test(item.filename)).map(({ filename, subfolder = "", type = "output" }) => ({ filename, subfolder, type }))[0];
+        .filter((item): item is ComfyFile => typeof item?.filename === "string" && MADE[kind].test(item.filename)).map(({ filename, subfolder = "", type = "output" }) => ({ filename, subfolder, type }))[0];
 }
 
 export class Comfy {
@@ -82,10 +85,10 @@ export class Comfy {
     }
     private post = (path: string, body: unknown) => fetch(`${this.url}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
 
-    async models(model: LocalVideoModel) {
+    async models(files: ModelFiles) {
         const folders = ["diffusion_models", "text_encoders", "vae", "loras"] as const;
         const listed = await Promise.all(folders.map(async (folder) => [folder, await this.json<string[]>(`/models/${folder}`).catch(() => [])] as const));
-        return modelFiles(model, Object.fromEntries(listed));
+        return modelFiles(files, Object.fromEntries(listed));
     }
 
     /** Puts a picture in ComfyUI's input folder; answers what a graph calls it. */
@@ -100,7 +103,7 @@ export class Comfy {
     }
 
     /** Has a graph made and waits for it, however long it takes. */
-    async run(graph: Graph, { signal, onProgress, pollMs = POLL_MS }: { signal: AbortSignal; onProgress(progress: number): void; pollMs?: number }): Promise<ComfyFile> {
+    async run(graph: Graph, { signal, onProgress, kind = "video", pollMs = POLL_MS }: { signal: AbortSignal; onProgress(progress: number): void; kind?: MadeKind; pollMs?: number }): Promise<ComfyFile> {
         signal.throwIfAborted();
         const client = randomUUID(), stopWatching = this.watch(client, onProgress);
         try {
@@ -116,8 +119,8 @@ export class Comfy {
                     const history = (await this.json<Record<string, History>>(`/history/${id}`))[id];
                     if (history) {
                         if (history.status?.status_str === "error") throw new UserError(failure(history));
-                        const file = savedFile(history);
-                        if (!file) throw new UserError("ComfyUI finished without a video.");
+                        const file = savedFile(history, kind);
+                        if (!file) throw new UserError(`ComfyUI finished without a ${kind}.`);
                         return file;
                     }
                     gone = await this.place(id) ? 0 : gone + 1;
@@ -127,7 +130,7 @@ export class Comfy {
                     if (Date.now() - heard > SILENT_MS) throw new UserError("ComfyUI doesn't answer any more. Is it still open? Open it again, then try again.");
                 }
                 // Between two questions a job may move from the queue to the history, so once isn't enough.
-                if (gone > 3) throw new UserError("ComfyUI no longer knows this clip: it was removed there, or ComfyUI was started again. Try again.");
+                if (gone > 3) throw new UserError("ComfyUI no longer knows this job: it was removed there, or ComfyUI was started again. Try again.");
             }
         } finally {
             stopWatching();
@@ -166,7 +169,7 @@ export class Comfy {
 
     async save({ filename, subfolder, type }: ComfyFile, path: string, signal?: AbortSignal): Promise<void> {
         const answer = await fetch(`${this.url}/view?${new URLSearchParams({ filename, subfolder, type })}`, { signal });
-        if (!answer.ok || !answer.body) throw new UserError(`The clip couldn't be read from ComfyUI (error ${answer.status}).`);
+        if (!answer.ok || !answer.body) throw new UserError(`The file couldn't be read from ComfyUI (error ${answer.status}).`);
         await pipeline(Readable.fromWeb(answer.body as ReadableStream), createWriteStream(path), { signal });
     }
 }

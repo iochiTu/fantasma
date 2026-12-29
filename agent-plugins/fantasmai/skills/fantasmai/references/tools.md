@@ -9,8 +9,8 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 - `study_video`: For "make one like this", "use this as a reference", "same style, my product": measures what makes a video work, however long it is.
 - `get_guide`: Read this first.
-- `check_computer`: Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips, joining videos, and making AI clips on its graphics card.
-- `choose_local_services`: Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos, AI clips.
+- `check_computer`: Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips, joining videos, and making AI pictures and clips on its graphics card.
+- `choose_local_services`: Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos, AI pictures, AI clips.
 - `add_local_files`: Lets you use videos, images, audio or subtitle files that are on this computer: give full paths, or a folder to add its media files.
 - `find_free_videos`: Searches Wikimedia Commons for videos that are openly licensed or in the public domain, with a direct link, licence and author for each.
 - `download_media`: Saves a video, image, audio or subtitle file from a direct public link to this computer, ready to use in a render.
@@ -22,6 +22,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `read_transcript`: Gives you a transcript, or any subtitle file, as lines with their times.
 - `preview_code_clip`: Opens a web page you wrote and shows you how it looks at the moments you ask for, with any errors it reported.
 - `render_code_clip`: Turns a web page you wrote into a video clip on this computer, frame by frame at exact times, so it is always smooth.
+- `generate_local_image`: Makes a new picture from words, or from up to 4 pictures, on the graphics card of this computer: free, without an account, and nothing is uploaded.
 - `generate_local_video`: Makes a new video clip from words, or from a picture that starts to move, on the graphics card of this computer: free, without an account, and nothing is uploaded.
 - `add_frame_sequence`: Makes a clip from a folder of numbered pictures, as Blender, After Effects, Manim and other tools render.
 - `render_local_video`: Trims and joins local videos and images, in order, into one MP4 on this computer: footage, AI clips and clips made with code in any mix, with see-through graphics on top, on-screen captions, subtitle files, voiceovers, music, sound effects, crossfades and a watermark.

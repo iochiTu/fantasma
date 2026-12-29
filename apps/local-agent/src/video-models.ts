@@ -21,7 +21,7 @@ export type ModelFile = {
     /** Quicker with it, but it works without. */
     optional?: true;
 };
-type FileKey = "video" | "text" | "picture" | "sound" | "turbo";
+type FileKey = "video" | "image" | "text" | "picture" | "sound" | "turbo";
 
 export type ClipRequest = {
     prompt: string; width: number; height: number; frames: number; seed: number;
@@ -29,7 +29,15 @@ export type ClipRequest = {
     firstFrame?: string; lastFrame?: string;
 };
 export type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
-type Files = Partial<Record<FileKey, string>>;
+export type Files = Partial<Record<FileKey, string>>;
+export type ModelFiles = Partial<Record<FileKey, ModelFile>>;
+/** What setting up any model in ComfyUI needs to know. */
+export type StudioModel = {
+    name: string;
+    /** What ComfyUI's list of templates calls it: opening it there offers the download. */
+    template: string; leastComfyUI: string;
+    files: ModelFiles;
+};
 
 const WAN = "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files";
 const H3 = "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main";
@@ -47,17 +55,14 @@ const picture = (id: string, image: string | undefined, { width, height }: ClipR
     [id]: { class_type: "ImageScale", inputs: { image: [`${id}File`, 0], upscale_method: "lanczos", width, height, crop: "center" } },
 } : {};
 
-export type VideoModel = {
-    name: string; maker: string;
+export type VideoModel = StudioModel & {
+    maker: string;
     /** For the user, in plain words. */
     about: string; licence: string;
     /** Where the licence isn't given: the user says they are elsewhere, and accept it, before the model is used. */
     notIn?: string; licenceUrl?: string; credit?: string;
     sound: boolean; lastFrame: boolean;
     leastSec: number; mostSec: number;
-    /** What ComfyUI's list of templates calls it: opening it there offers the download. */
-    template: string; leastComfyUI: string;
-    files: Partial<Record<FileKey, ModelFile>>;
     frames(seconds: number): number;
     sizes: Record<"draft" | "full", Record<AspectRatio, [number, number]>>;
     works(graphics: Graphics, memoryGb: number): "well" | "slow" | "no";
@@ -136,12 +141,13 @@ export const VIDEO_MODELS: Record<LocalVideoModel, VideoModel> = {
     },
 };
 
-export const modelGb = (model: LocalVideoModel) => Math.round(Object.values(VIDEO_MODELS[model].files).reduce((sum, { gb }) => sum + gb, 0));
+export const filesGb = (files: ModelFiles) => Math.round(Object.values(files).reduce((sum, { gb }) => sum + gb, 0));
+export const modelGb = (model: LocalVideoModel) => filesGb(VIDEO_MODELS[model].files);
 
 /** Which of ComfyUI's files a model uses, as ComfyUI names them (`listed`: by folder), and what is still to be downloaded. */
-export function modelFiles(model: LocalVideoModel, listed: Partial<Record<Folder, string[]>>): { files: Files; missing: ModelFile[] } {
+export function modelFiles(wanted: ModelFiles, listed: Partial<Record<Folder, string[]>>): { files: Files; missing: ModelFile[] } {
     const files: Files = {}, missing: ModelFile[] = [];
-    for (const [key, file] of Object.entries(VIDEO_MODELS[model].files) as [FileKey, ModelFile][]) {
+    for (const [key, file] of Object.entries(wanted) as [FileKey, ModelFile][]) {
         // People sort their models into folders of their own.
         const found = file.names.flatMap((name) => (listed[file.folder] ?? []).filter((path) => path.split(/[\\/]/).pop() === name))[0];
         if (found) files[key] = found;

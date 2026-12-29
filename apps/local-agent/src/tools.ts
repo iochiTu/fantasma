@@ -9,7 +9,7 @@ import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, 
 import type { CallToolResult, Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { AccountVideos, without } from "./account-videos";
-import { AiClips, localVideoInput, studioHere } from "./ai-clips";
+import { AiClips, AiPictures, localImageInput, localVideoInput, studioHere } from "./ai-clips";
 import { runInBrowser } from "./browser";
 import { capturePage } from "./capture";
 import type { Cloud } from "./cloud";
@@ -21,6 +21,7 @@ import { Formats } from "./formats";
 import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
+import { MAX_LOCAL_REFERENCES } from "./image-models";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
 import { openApp, openAppInput, openMadeInput } from "./open-app";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
@@ -110,6 +111,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         const next = job.status === "queued" || job.status === "running" ? `Call get_local_job with id "${job.id}" and waitSeconds ${MAX_WAIT_SEC} until status is succeeded or failed.`
             : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path; open_app with file and its media id plays it for them.`
             : job.status === "succeeded" && job.kind === "clip" ? `Look at it with view_local_media. What doesn't fit: say it differently and make it again. Then use it by its id, in render_local_video${cloud ? ", in a shot's videoAssetId in plan_video," : ", in a shot's media in plan_video,"} like any video.`
+            : job.status === "succeeded" && job.kind === "picture" ? `Look at it with view_local_media: faces, hands, and whether it still looks like the references. What doesn't fit: say it differently and make it again. Then use it by its id: as a still in render_local_video, as image in generate_local_video to make it move${cloud ? ", or as a shot's pictureAssetId in plan_video, which sends it to the account (say so)" : ", or as a shot's media in plan_video"}.`
             : job.status === "failed" && job.kind === "transcript" ? "Without the words, don't guess what is said and don't cut the video at equal lengths. Use a subtitle file if the user has one (add_local_files, then read_transcript), try again, or tell the user what is wrong and ask for the text." : undefined;
         return ok({ job, ...more, ...(next ? { next } : {}) });
     };
@@ -236,6 +238,28 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
     };
 
     const aiClips = new AiClips({ computer, find: findComfy, save: (name, make) => madeClip(name, false, true, make) });
+    const aiPictures = new AiPictures({ computer, find: findComfy, save: async (name, make) => {
+        const path = await library.freePath(library.images, name, "png"), temporary = `${path}.part`;
+        try {
+            await make(temporary);
+            await rename(temporary, path);
+        } finally {
+            await rm(temporary, { force: true });
+        }
+        const { added: [item], refused } = await library.add([path], { owned: true, ai: true });
+        if (!item) throw new UserError(refused[0]?.reason ?? "The picture couldn't be read back.");
+        return describe(item);
+    } });
+    /** Pictures a model on this computer works from, by id. */
+    const picturesFor = async (ids: string[], signal: AbortSignal) => {
+        const pictures = await Promise.all(ids.map(async (id) => {
+            const item = id.startsWith("a_") ? await saveAsset(id, signal) : await library.get(id);
+            if (item.kind !== "image" || !item.usable) throw new UserError(`"${item.name}" isn't a picture this computer can read. save_local_image makes one from a video's frame.`);
+            return item;
+        }));
+        await formats.refuseOthersPictures(pictures, signal);
+        return pictures;
+    };
 
     /** One of Fantasmai's own sounds, saved here once. */
     const savedSound = async (sound: BuiltinAudioId) => {
@@ -254,18 +278,20 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             return { content: [{ type: "text", text: `${status}${agentGuide(topic, mode)}\n\nFiles made here are saved in ${library.home}.` }] };
         });
 
-    tool("check_computer", "What this computer can do", "Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips, joining videos, and making AI clips on its graphics card. For each, how long it takes here, what is recommended and what the user chose. It was tested by itself when this app first started, and gets more exact with every real job. Use it when the user asks what runs on their computer, whether AI video can be made on it, says it is slow or wants to choose. Nothing is sent anywhere.",
+    tool("check_computer", "What this computer can do", "Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips, joining videos, and making AI pictures and clips on its graphics card. For each, how long it takes here, what is recommended and what the user chose. It was tested by itself when this app first started, and gets more exact with every real job. Use it when the user asks what runs on their computer, whether AI pictures or video can be made on it, says it is slow or wants to choose. Nothing is sent anywhere.",
         { again: z.boolean().optional().describe("Test it again, for instance because much else was running the first time. Takes a few seconds. Default false.") }, { ...writes, idempotentHint: true }, async ({ again }) => {
             const problem = await computer.testSoon(again), chosen = await computer.choices();
             return ok({ ...await describeComputer(computer, problem, true), next: chosen ? "Tell the user in a few plain words. choose_local_services changes what they chose." : askToChoose });
         });
 
-    tool("choose_local_services", "Choose what runs on this computer", "Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos, AI clips. From then on the other tools follow it by themselves. It is the user's decision: ask them first. check_computer has the options. What isn't given stays as it was.",
+    tool("choose_local_services", "Choose what runs on this computer", "Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos, AI pictures, AI clips. From then on the other tools follow it by themselves. It is the user's decision: ask them first. check_computer has the options. What isn't given stays as it was.",
         choicesInput, { ...writes, idempotentHint: true }, async ({ recommended, userDecided, acceptsLicence, ...given }) => {
-            if (!recommended && !Object.values(given).some(Boolean)) throw new UserError("Say what was chosen: captions, clips, videos or aiClips, or recommended: true for what suits this computer.");
+            if (!recommended && !Object.values(given).some(Boolean)) throw new UserError("Say what was chosen: captions, clips, videos, aiPictures or aiClips, or recommended: true for what suits this computer.");
             const { services } = await computer.advice();
             const chosen = await computer.choose(recommended ? { captions: given.captions ?? services.captions.recommended, clips: given.clips ?? services.clips.recommended, videos: given.videos ?? services.videos.recommended,
-                ...(given.aiClips ?? services.aiClips.recommended) === "off" && !given.aiClips ? {} : { aiClips: given.aiClips ?? services.aiClips.recommended } } : given, acceptsLicence);
+                // Not turned off for good only because it isn't set up yet.
+                ...(given.aiPictures || services.aiPictures.recommended !== "off" ? { aiPictures: given.aiPictures ?? services.aiPictures.recommended } : {}),
+                ...(given.aiClips || services.aiClips.recommended !== "off" ? { aiClips: given.aiClips ?? services.aiClips.recommended } : {}) } : given, acceptsLicence);
             const doubtful = (Object.keys(chosen) as (keyof typeof chosen)[]).flatMap((service) => (services[service].options as Option[]).filter(({ choice, works }) => choice === chosen[service] && works !== "well").map(({ note }) => `${service}: ${note}`));
             return ok({ chosen, ...(doubtful.length ? { warnings: doubtful } : {}), next: userDecided ? "Go on with what the user asked for. They can change this at any time by saying so." : "Go on with what the user asked for. Because you chose for them, end your last message with this question: say what runs on their computer now and what else they can have, and ask if that is right. Save their answer with choose_local_services." });
         });
@@ -534,18 +560,20 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             }), wait);
         });
 
+    tool("generate_local_image", "Make an AI picture on this computer", `Makes a new picture from words, or from up to ${MAX_LOCAL_REFERENCES} pictures (the same person or product in another place, or one picture changed), on the graphics card of this computer: free, without an account, and nothing is uploaded. For computers with a good graphics card, with ComfyUI (a free program) open; if something is missing it answers with what the user has to do. Model: flux-2-klein. Good for stills, and for first frames of generate_local_video, so people and places stay the same from clip to clip.${cloud ? " generate_image makes pictures online instead, for credits." : ""} For big readable words use save_local_image with a page. Nobody checks these pictures, so you do: nothing sexual, no real people who didn't agree, no one else's characters or brands. Returns a job.`,
+        { ...localImageInput, name: z.string().trim().min(1).max(80).optional().describe("What to call it."), waitSeconds }, writes, async ({ references = [], name, waitSeconds: wait, ...request }, signal = new AbortController().signal) => {
+            const { ready, answer } = await aiPictures.ready();
+            if (!ready) return ok(answer);
+            const whole = { ...request, references: await picturesFor(references, signal), name: name ?? request.prompt.slice(0, 40) };
+            return followed(jobs.start("picture", whole.name, async (jobSignal, onProgress) => ({ file: await aiPictures.make(ready, whole, { signal: jobSignal, onProgress }) })), wait);
+        });
+
     tool("generate_local_video", "Make an AI clip on this computer", `Makes a new video clip from words, or from a picture that starts to move, on the graphics card of this computer: free, without an account, and nothing is uploaded. For strong computers only, with ComfyUI (a free program) open; if something is missing it answers with what the user has to do. Models: wan-2.2 (silent, up to 5 seconds) and minimax-h3 (better, with voices and sound, 5 to 15 seconds, but not licensed everywhere). A clip takes from one to many minutes, one after another.${cloud ? " generate_video makes clips online instead, faster and for credits." : ""} Nobody checks these clips, so you do: nothing sexual, no real people who didn't agree, no one else's characters or brands. Returns a job.`,
         { ...localVideoInput, name: z.string().trim().min(1).max(80).optional().describe("What to call it."), waitSeconds }, writes, async ({ image, lastImage, model: asked, name, waitSeconds: wait, ...request }, signal = new AbortController().signal) => {
             const { ready, answer } = await aiClips.ready(asked);
             if (!ready) return ok(answer);
-            const pictures = await Promise.all([image, lastImage].map(async (id) => {
-                if (!id) return undefined;
-                const item = id.startsWith("a_") ? await saveAsset(id, signal) : await library.get(id);
-                if (item.kind !== "image" || !item.usable) throw new UserError(`"${item.name}" isn't a picture this computer can read. save_local_image makes one from a video's frame.`);
-                return item;
-            }));
-            await formats.refuseOthersPictures(pictures.filter((item) => item !== undefined), signal);
-            const whole = { ...request, image: pictures[0], lastImage: pictures[1], name: name ?? request.prompt.slice(0, 40) };
+            const ids = [image, lastImage].filter((id) => id !== undefined), pictures = await picturesFor(ids, signal), pick = (id?: string) => id === undefined ? undefined : pictures[ids.indexOf(id)];
+            const whole = { ...request, image: pick(image), lastImage: pick(lastImage), name: name ?? request.prompt.slice(0, 40) };
             aiClips.check(ready.model, whole);
             return followed(jobs.start("clip", whole.name, async (jobSignal, onProgress) => ({ file: await aiClips.make(ready, whole, { signal: jobSignal, onProgress }) })), wait);
         });

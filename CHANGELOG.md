@@ -2,6 +2,7 @@
 
 ## Unreleased
 
++ [新增] 本地智能体可用自己的显卡生成 AI 图片，免费且不上传：新工具 `generate_local_image` 通过用户自己安装的 ComfyUI 运行 FLUX.2 klein 4B（Apache 2.0，可用于任何用途），可只用文字，或参考最多 4 张图片保持人物、物品和场景一致。生成的图片可直接作为本机 AI 视频片段的首帧，也可用于有账号的整片制作以节省积分。性能检测会说明显卡是否适合（建议 8 GB 及以上显存）。
 + [新增] 本地智能体可在显卡足够强的电脑上直接生成 AI 视频片段，免费且不上传：新工具 `generate_local_video` 通过用户自己安装的 ComfyUI 运行 Wan 2.2（无声，最长 5 秒，可用于任何用途）或 MiniMax H3（带声音，5–15 秒；其许可证不包括美国、欧盟、英国和韩国，使用前必须由用户确认）。性能检测会识别显卡与显存并给出建议；缺少程序或模型时说明用户需要做什么。没有账号时，`plan_video` 的镜头也可用 `ai` 描述，由本机生成。
 + [新增] 支持 Gemini：在 Gemini 网页版添加 Fantasmai 的地址后，网页和手机上的对话与任务（Agent 模式）都能制作视频，并在对话中显示视频卡片；全部技能打包为一个可上传到 Gemini 的技能（`fantasmai-gemini-skill.zip`）。Antigravity 与 Gemini CLI 可直接安装现有插件，同时获得在线工具、本地工具和技能。
 + [新增] 支持 Grok（grok.com 连接器与 Grok Build）和 Muse（由 Muse 自己创建连接器，以及 Muse Code）。「智能体与 API」、五种语言教程和首页介绍均已加入这些助手。

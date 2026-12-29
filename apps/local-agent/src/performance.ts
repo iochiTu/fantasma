@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { RenderResolution } from "@fantasmai/contracts";
 import { SPEECH_QUALITIES, modelBytes, type SpeechQuality } from "@fantasmai/transcribe";
+import { IMAGE_MODELS, LOCAL_IMAGE_MODELS, imageModelGb, type LocalImageModel } from "./image-models";
 import { UserError } from "./library";
 import { LOCAL_VIDEO_MODELS, VIDEO_MODELS, modelGb, type Graphics, type LocalVideoModel } from "./video-models";
 
@@ -16,15 +17,20 @@ export const LOCAL_CHOICES = {
     captions: ["accurate", "fast", "off"],
     clips: ["1080p", "720p", "off"],
     videos: ["1080p", "720p", "online"],
+    aiPictures: [...LOCAL_IMAGE_MODELS, "off"],
     aiClips: [...LOCAL_VIDEO_MODELS, "off"],
 } as const;
 export type LocalService = keyof typeof LOCAL_CHOICES;
 type Choice<Service extends LocalService> = (typeof LOCAL_CHOICES)[Service][number];
-/** `aiClips` is only there once the user was asked about it: few computers can do that. */
-export type LocalChoices = { [Service in Exclude<LocalService, "aiClips">]: Choice<Service> } & { aiClips?: Choice<"aiClips"> };
+/** What needs a strong graphics card. It is only among the choices once the user was asked about it: few computers can do that. */
+export const CARD_SERVICES = ["aiPictures", "aiClips"] as const satisfies readonly LocalService[];
+type CardService = (typeof CARD_SERVICES)[number];
+export const needsCard = (service: LocalService): service is CardService => (CARD_SERVICES as readonly LocalService[]).includes(service);
+export type LocalChoices = { [Service in Exclude<LocalService, CardService>]: Choice<Service> } & { [Service in CardService]?: Choice<Service> };
 
 export type ComputerFacts = { processor: string; cores: number; memoryGb: number; system: string; arch: string };
-export type Speed = SpeechQuality | RenderResolution | LocalVideoModel;
+/** Of a picture model: pictures a second. */
+export type Speed = SpeechQuality | RenderResolution | LocalVideoModel | LocalImageModel;
 /** `processor`: billions of small multiplications a second, on as many cores as writing down speech uses. `videos`: seconds of video made in a second. */
 export type ComputerTest = { version: number; facts: ComputerFacts; processor?: number; videos?: Partial<Record<RenderResolution, number>>; /** This browser can't make MP4 files. */ noVideos?: true };
 type Saved = { test?: ComputerTest; /** Seconds of media done in a second of real work. */ measured?: Partial<Record<Speed, number>>; choices?: LocalChoices; /** When the user accepted the licence of a model that has conditions. */ licences?: Partial<Record<LocalVideoModel, string>> };
@@ -91,6 +97,19 @@ export type Studio = { graphics?: Graphics; comfyui?: boolean };
 /** `memoryGb`: this computer's now, whether it was tested or not. */
 type Around = { cloud: boolean; freeDiskGb?: number; memoryGb?: number } & Studio;
 
+/** AI pictures on the user's own graphics card. `measured`: pictures made in a second. */
+function adviseAiPictures(memoryGb: number, { graphics, comfyui }: Studio, measured: NonNullable<Saved["measured"]>, freeDiskGb?: number): Advice["aiPictures"] {
+    const options = LOCAL_IMAGE_MODELS.map((choice): Option<LocalImageModel> => {
+        const model = IMAGE_MODELS[choice], speed = measured[choice], gb = imageModelGb(choice), full = !comfyui && freeDiskGb !== undefined && freeDiskGb < gb + 5;
+        const works = speed ? (1 / speed < 90 ? "well" : "slow") : graphics ? model.works(graphics, memoryGb) : "no";
+        const here = speed ? `A picture takes ${seconds(1 / speed)} here.` : works === "no" ? `This computer isn't strong enough for it: it needs ${model.needs}.`
+            : `${works === "slow" ? "It should work here, but slowly." : "This graphics card is strong enough."} The first one shows how long a picture takes.`;
+        return { choice, works: full && works !== "no" ? "slow" : works, note: `${model.name}. ${model.about} ${here}${full && works !== "no" ? ` The disk has too little room for its ${gb} GB.` : ""} Runs in ComfyUI, a free program; its files are ${gb} GB. Licence: ${model.licence}.` };
+    });
+    const best = options.find(({ works }) => works === "well");
+    return { recommended: comfyui && best ? best.choice : "off", options: [...options, { choice: "off", works: "well", note: "No AI pictures are made on this computer. With a Fantasmai account they are made online, for credits." }] };
+}
+
 /** AI video on the user's own graphics card. `measured`: seconds of a clip in full size made in a second. */
 function adviseAiClips(memoryGb: number, { graphics, comfyui }: Studio, measured: NonNullable<Saved["measured"]>, freeDiskGb?: number): Advice["aiClips"] {
     const options = LOCAL_VIDEO_MODELS.map((choice): Option<LocalVideoModel> => {
@@ -142,6 +161,7 @@ export function adviseServices({ test, measured = {} }: Pick<Saved, "test" | "me
             recommended: cloud && (test?.noVideos || crawls) ? "online" : size(videos),
             options: [...videos, ...(cloud ? [{ choice: "online" as const, works: "well" as const, note: "Fantasmai's server joins videos made in the account: nothing runs here, it costs credits, at most 5 minutes a video. Videos with files that are only on this computer are still made here." }] : [])],
         },
+        aiPictures: adviseAiPictures(memoryNow ?? memoryGb, studio, measured, freeDiskGb),
         aiClips: adviseAiClips(memoryNow ?? memoryGb, studio, measured, freeDiskGb),
     };
 }
@@ -240,20 +260,21 @@ export class Computer {
         if (given.videos === "online" && !this.deps.cloud) throw new UserError("Videos can only be joined online with a Fantasmai account (an API key from the web app, Agents & API). Choose 1080p or 720p.");
         const model = given.aiClips === "off" ? undefined : given.aiClips, terms = model && VIDEO_MODELS[model];
         if (terms?.notIn && !acceptsLicence && !await this.accepted(model!)) throw new UserError(licenceQuestion(model!));
-        const { services } = await this.advice(), before = await this.choices(), aiClips = given.aiClips ?? before?.aiClips;
+        const { services } = await this.advice(), before = await this.choices(), aiPictures = given.aiPictures ?? before?.aiPictures, aiClips = given.aiClips ?? before?.aiClips;
         const choices: LocalChoices = {
             captions: given.captions ?? before?.captions ?? services.captions.recommended, clips: given.clips ?? before?.clips ?? services.clips.recommended, videos: given.videos ?? before?.videos ?? services.videos.recommended,
-            ...(aiClips ? { aiClips } : {}),
+            ...(aiPictures ? { aiPictures } : {}), ...(aiClips ? { aiClips } : {}),
         };
         await this.change((saved) => ({ ...saved, choices, ...(terms?.notIn && acceptsLicence ? { licences: { ...saved.licences, [model!]: new Date().toISOString() } } : {}) }));
         return choices;
     }
 
     /** Real work says more than a test: the average of the last time and those before it. */
-    async measured(speed: Speed, mediaSec: number, tookMs: number): Promise<void> {
+    async measured(speed: Speed, made: number, tookMs: number): Promise<void> {
         // Of something short, starting up is most of it.
-        if (mediaSec < (SPEECH_QUALITIES.includes(speed as SpeechQuality) ? 60 : LOCAL_VIDEO_MODELS.includes(speed as LocalVideoModel) ? 0.5 : 20) || tookMs <= 0) return;
-        const now = mediaSec / (tookMs / 1000);
+        const least = SPEECH_QUALITIES.includes(speed as SpeechQuality) ? 60 : LOCAL_VIDEO_MODELS.includes(speed as LocalVideoModel) ? 0.5 : LOCAL_IMAGE_MODELS.includes(speed as LocalImageModel) ? 1 : 20;
+        if (made < least || tookMs <= 0) return;
+        const now = made / (tookMs / 1000);
         await this.change((saved) => ({ ...saved, measured: { ...saved.measured, [speed]: Number((saved.measured?.[speed] ? (saved.measured[speed] + now) / 2 : now).toPrecision(3)) } }))
             .catch((error: unknown) => console.error("[fantasmai] the speed couldn't be noted", error));
     }
