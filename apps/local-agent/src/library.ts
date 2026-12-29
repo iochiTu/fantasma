@@ -83,6 +83,9 @@ export class Library {
     get images() { return join(this.home, "images"); }
     get sounds() { return join(this.home, "sounds"); }
     get transcripts() { return join(this.home, "transcripts"); }
+    /** How to make kinds of video, written here or added (recipes.ts), and the files made of them to pass on. */
+    get recipes() { return join(this.home, "recipes"); }
+    get sharedRecipes() { return join(this.home, "recipes to share"); }
     /** The speech model, kept for the next time. */
     get speech() { return join(this.home, "speech"); }
 

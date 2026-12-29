@@ -7,6 +7,7 @@ import { isBlockedAddress, safeLookup } from "../../api/src/public-address";
 import { endBrowser, findBrowser, trackBrowser } from "./browser";
 import { DevTools } from "./devtools";
 import { UserError } from "./library";
+import { isWritten } from "./recipes";
 import { pageClock } from "./page-clock.js";
 
 const CLOCK = "window.__fantasmaiClock";
@@ -25,6 +26,8 @@ export type Capture = {
     scale: number;
     fps: number;
     transparent: boolean;
+    /** For a page out of someone else's recipe: the only hosts it may load from besides its own. */
+    hosts?: ReadonlySet<string>;
     /** Frames to photograph, in order. The page passes through every frame up to the last either way. */
     frames: readonly number[];
     signal?: AbortSignal;
@@ -60,7 +63,7 @@ export function devServerUrl(input: string): string {
  * Opens a page in the computer's browser with a clock of our own (page-clock.js) and photographs it frame by frame, so
  * the result doesn't depend on how fast the computer is. Returns the errors the page reported, for the agent to fix.
  */
-export async function capturePage({ url, width, height, scale, fps, transparent, frames, signal, onFrame }: Capture): Promise<string[]> {
+export async function capturePage({ url, width, height, scale, fps, transparent, hosts, frames, signal, onFrame }: Capture): Promise<string[]> {
     signal?.throwIfAborted();
     const profile = await mkdtemp(join(tmpdir(), "fantasmai-local-"));
     const problems: string[] = [];
@@ -92,12 +95,15 @@ export async function capturePage({ url, width, height, scale, fps, transparent,
         }
     };
     const names = new Map<string, Promise<boolean>>();
-    const allowed = async (wanted: string) => {
-        if (!mayRequest(wanted, url)) return false;
-        const target = new URL(wanted);
-        if (!target.hostname || target.origin === new URL(url).origin || !/^https?:$/.test(target.protocol)) return true;
-        if (!names.has(target.hostname)) names.set(target.hostname, leadsOutside(target.hostname));
-        return names.get(target.hostname)!;
+    const NOT_PUBLIC = "a page may load public addresses and its own files, not other addresses on this computer or network.";
+    /** Why the page doesn't get an address, or undefined when it does. */
+    const refusal = async (wanted: string): Promise<string | undefined> => {
+        if (!mayRequest(wanted, url)) return NOT_PUBLIC;
+        const { hostname, origin, protocol } = new URL(wanted);
+        if (!hostname || origin === new URL(url).origin || !/^https?:$/.test(protocol)) return undefined;
+        if (hosts && !isWritten(hostname, hosts)) return `this page is from someone else's recipe, and ${hostname} isn't written anywhere in it. If the page can't do without it, tell the user what it is for; with their yes, write https://${hostname} into a comment of the page.`;
+        if (!names.has(hostname)) names.set(hostname, leadsOutside(hostname));
+        return await names.get(hostname)! ? undefined : NOT_PUBLIC;
     };
     const withProblems = (message: string) => problems.length ? `${message} The page reported: ${problems.join(" | ")}` : message;
 
@@ -126,9 +132,9 @@ export async function capturePage({ url, width, height, scale, fps, transparent,
             });
             tools.on("Fetch.requestPaused", ({ requestId, request }) => {
                 const wanted = (request as { url: string }).url;
-                void allowed(wanted).then((yes) => {
-                    if (yes) return tools.send("Fetch.continueRequest", { requestId });
-                    problem(`${wanted.slice(0, 200)} was blocked: a page may load public addresses and its own files, not other addresses on this computer or network.`);
+                void refusal(wanted).then((why) => {
+                    if (!why) return tools.send("Fetch.continueRequest", { requestId });
+                    problem(`${wanted.slice(0, 120)} was blocked: ${why}`);
                     return tools.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
                 }).catch(() => undefined);
             });

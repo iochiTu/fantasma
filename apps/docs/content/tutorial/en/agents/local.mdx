@@ -17,6 +17,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Find laughter, applause, cheering and loud action by their sound | `find_reactions` |
 | Turn a long video into short clips with captions | `make_clips` |
 | Study a video to make one like it | `study_video`, `save_format`, `list_formats`, `delete_format` |
+| Keep how a kind of video is made, share it, or add one from someone | `list_recipes`, `read_recipe`, `save_recipe`, `share_recipe`, `add_recipe`, `delete_recipe` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Add free music and sound effects, save a frame or page as a cover | `add_local_music`, `save_local_image` |
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
@@ -121,7 +122,25 @@ Your agent can draw part of a video, or all of it, with code: animated titles, c
 - **In time with a voice:** the agent makes the voice first, reads when each word is said (`transcribe_media`, then `read_transcript` with `words`), and draws each scene to those times, so things appear as they are named.
 - **Cost:** drawing and joining are free. New AI clips, and files kept in your account past the free amount, cost credits.
 - **Limits:** a clip made with code has no sound of its own, so the agent adds voices and music when it joins the video. Install Blender, Remotion and similar tools yourself; their own licences apply.
-- **Safety:** pages run in a separate, empty browser. They can load public files but nothing else on your computer or network. Still, only run code you or your agent wrote.
+- **Safety:** pages run in a separate, empty browser. They can load public files but nothing else on your computer or network. Still, only run code you or your agent wrote, or a [recipe](#recipes) from someone you trust.
+
+## Your own recipes [#recipes]
+
+The agent knows recipes for some kinds of video, such as cat memes, rankings and explainers on a map. For a kind it has no recipe for, it works one out, makes the video, and keeps how as a recipe on your computer. The next video of that kind is then quicker and starts from everything you corrected.
+
+| You want to | Say |
+| --- | --- |
+| Make a new kind of video | *Make one of those text message stories, where two people chat* |
+| Keep how a video was made | *Save this as a recipe* |
+| Use one again | *Make another one with my text message recipe, about a lost key* |
+| See what you have | *Which recipes do I have?* |
+| Pass one on | *Share the text message recipe* |
+| Add one from a friend | *Add this recipe: C:\Users\me\Downloads\Text message story.recipe.zip* |
+
+- **Sharing:** the agent makes one file, `….recipe.zip`, in the `recipes to share` folder. Send it to anyone who has the local agent. Nothing is published, and your videos and photos aren't in it unless you put them there. To add a recipe, a direct download link works too.
+- **Where they are:** each recipe is a folder in `Fantasmai/recipes` in your home folder. `RECIPE.md` has the steps in plain text, and you can edit it yourself. Copy the folder to keep a backup: recipes aren't stored in your account.
+- **Recipes from others:** only add ones from people you trust, as with a plugin. The agent tells you what is in it, which sites its pages load from, and which commands it asks for. Programs in it are left out, its pages can't load from addresses that aren't written in them, and the agent is told to ask you before it runs a command, installs something or spends credits because of a recipe.
+- **Chats in a browser or on a phone** can't keep recipes. There, ask the agent to write the recipe as text, and paste it into the next chat.
 
 ## AI pictures and clips on your own graphics card [#own-card]
 

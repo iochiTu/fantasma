@@ -15,6 +15,9 @@ const TYPES: Record<string, string> = {
     ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg",
 };
 
+/** Whether a page could load a file of this name. */
+export const isServed = (name: string) => Object.hasOwn(TYPES, extname(name).toLowerCase());
+
 /** The file a request path names inside `root` (already a real path), or undefined when it may not be served. */
 export async function servedFile(root: string, pathname: string): Promise<{ path: string; type: string } | undefined> {
     let decoded: string;

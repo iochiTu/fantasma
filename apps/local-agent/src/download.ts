@@ -58,19 +58,11 @@ function nameFrom(url: URL, response: http.IncomingMessage): string {
     return safeName(basename(name, extname(name)), "download");
 }
 
-/**
- * Saves a public link's file in the downloads folder: public addresses only (checked again on every redirect, and in
- * the connection's own DNS lookup), media files only (by their bytes), at most MAX_DOWNLOAD_BYTES and what the disk has room for. `trusted`: a link our own
- * API gave, which may be on this computer in development.
- */
-export async function downloadFile(library: Library, link: string, { signal, name, trusted = false, onProgress }: {
-    signal: AbortSignal; name?: string; trusted?: boolean; onProgress?: (progress: number) => void;
-}): Promise<string> {
+/** Follows a link to where it answers. Unless `trusted`, every address on the way must be public. */
+async function answerOf(link: string, signal: AbortSignal, trusted: boolean): Promise<{ url: URL; response: http.IncomingMessage }> {
     let url = trusted ? new URL(link) : checked(link);
-    let response: http.IncomingMessage;
     for (let hop = 0; ; hop++) {
-        response = await request(url, signal, trusted);
-        const status = response.statusCode ?? 0;
+        const response = await request(url, signal, trusted), status = response.statusCode ?? 0;
         if (status >= 300 && status < 400 && response.headers.location) {
             response.destroy();
             if (hop >= MAX_REDIRECTS) throw new UserError("That link redirects too many times.");
@@ -81,9 +73,40 @@ export async function downloadFile(library: Library, link: string, { signal, nam
             response.destroy();
             throw new UserError(`${url.hostname} answered with error ${status}${status === 401 || status === 403 ? ": it doesn't allow this download" : ""}.`);
         }
-        break;
+        return { url, response };
     }
-    if (/^(text\/html|application\/xhtml)/i.test(response.headers["content-type"] ?? "")) {
+}
+
+const isPage = (response: http.IncomingMessage) => /^(text\/html|application\/xhtml)/i.test(response.headers["content-type"] ?? "");
+
+/** A small file that isn't media, such as a recipe, straight from a public link. Nothing is saved here. */
+export async function downloadBytes(link: string, { signal, most }: { signal: AbortSignal; most: number }): Promise<Uint8Array> {
+    const { url, response } = await answerOf(link, signal, false), parts: Buffer[] = [];
+    let received = 0;
+    try {
+        if (isPage(response)) throw new UserError("That link opens a web page, not the file itself. Use the link of its download button (on GitHub: \"Raw\" or \"Download\"), or ask the user to save the file and give you its path.");
+        for await (const part of response as AsyncIterable<Buffer>) {
+            if ((received += part.length) > most) throw new UserError(`That file is larger than ${most / 1024 ** 2} MB.`);
+            parts.push(part);
+        }
+    } catch (error) {
+        response.destroy();
+        if (signal.aborted) throw signal.reason;
+        throw error instanceof UserError ? error : new UserError(`The download from ${url.hostname} stopped (${(error as Error).message}). Try again.`);
+    }
+    return new Uint8Array(Buffer.concat(parts));
+}
+
+/**
+ * Saves a public link's file in the downloads folder: public addresses only (checked again on every redirect, and in
+ * the connection's own DNS lookup), media files only (by their bytes), at most MAX_DOWNLOAD_BYTES and what the disk has room for. `trusted`: a link our own
+ * API gave, which may be on this computer in development.
+ */
+export async function downloadFile(library: Library, link: string, { signal, name, trusted = false, onProgress }: {
+    signal: AbortSignal; name?: string; trusted?: boolean; onProgress?: (progress: number) => void;
+}): Promise<string> {
+    const { url, response } = await answerOf(link, signal, trusted);
+    if (isPage(response)) {
         response.destroy();
         throw new UserError(PAGE_REFUSED);
     }
