@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { COLLAGE_PAGE, RANKING_PAGE, brandMark } from "@fantasmai/contracts";
+import { COLLAGE_PAGE, MAP_PAGE, RANKING_PAGE, brandMark } from "@fantasmai/contracts";
 import { png, wav } from "../fixtures";
 
 /**
@@ -205,6 +205,30 @@ test("the guide's list for rankings lies over the clips and names the one that p
     assert.deepEqual(await colours(video.path, at, 0.5), ["111", "010", "111", "010", "010"], "place 2 plays first");
     assert.deepEqual(await colours(video.path, at, 1.75), ["111", "111", "001", "100", "001"], "then place 1, with its ring");
     assert.deepEqual(await colours(video.path, at, 2.25), ["111", "111", "001", "001", "001"], "the ring is gone");
+});
+
+test("the guide's page for map explainers grows a line from station to station and runs a train on it", async () => {
+    const dir = join(folder, "map");
+    await mkdir(dir);
+    // OpenStreetMap's answer, made up: a line along the equator in two pieces, the first one last and backwards. MapLibre itself comes from its public address.
+    const at = (lon: number) => ({ lat: 0, lon }), way = (...lons: number[]) => ({ type: "way", role: "", geometry: lons.map(at) }), stop = (name: string, lon: number) => ({ type: "node", ...at(lon), tags: { name } });
+    const answer = { elements: [{ type: "relation", members: [way(0, 3), way(0, -3), { type: "way", role: "platform", geometry: [at(0), { lat: 2, lon: 0 }] }] }, stop("West", -3), stop("Middle", 0), stop("East", 3), { type: "count" }] };
+    const lines = { 1: { osm: '["ref"="1"]', color: "#c81e1e" } }, scene = [
+        { at: 0, look: [0, 0], across: 1000 }, { at: 0, for: 1, line: 1, from: "West", to: "Middle" }, { at: 1, for: 1, line: 1, from: "Middle", to: "East" }, { at: 2, for: 0.5, train: 1, from: "West", to: "East" },
+    ];
+    const page = MAP_PAGE.replace(/const STYLE = .*/, 'const STYLE = { version: 8, sources: {}, layers: [{ id: "paper", type: "background", paint: { "background-color": "#ffffff" } }] };')
+        .replace(/const LINES = \{.*?\n\};/s, () => `const LINES = ${JSON.stringify(lines)};`).replace(/const AREAS = \{.*?\n\};/s, "const AREAS = {};").replace(/const SCENE = \[.*?\n\];/s, () => `const SCENE = ${JSON.stringify(scene)};`)
+        .replace("window.fantasmaiReady = false;", () => `window.fantasmaiReady = false; window.fetch = async (url) => { if (!/overpass/.test(url)) throw new Error("asked for " + url); return new Response(${JSON.stringify(JSON.stringify(answer))}); };`);
+    assert.ok(page.includes(JSON.stringify(lines)) && page.includes(JSON.stringify(scene)) && !page.includes("tiles.openfreemap.org") && page.includes("asked for"));
+    await writeFile(join(dir, "index.html"), page);
+    const made = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, aspectRatio: "16:9", durationSec: 3, resolution: "720p", name: "Map" })).structuredContent!.job);
+    assert.deepEqual(made.pageErrors ?? [], []);
+    // In 720p pixels, 3 degrees are 427: the line's first half, its second half, and the train's side near the end of it.
+    const where: [number, number][] = [[400, 360], [900, 360], [1030, 367]];
+    assert.deepEqual(await colours(made.file!.path, where, 0.1), ["111", "111", "111"], "the line has only begun");
+    assert.deepEqual(await colours(made.file!.path, where, 1.1), ["100", "111", "111"], "it has reached the station in the middle");
+    assert.deepEqual(await colours(made.file!.path, where, 1.95), ["100", "100", "111"], "and then the last one");
+    assert.deepEqual(await colours(made.file!.path, where, 2.8), ["100", "100", "110"], "the train has arrived");
 });
 
 test("a video's frame and a page's moment are saved as pictures", async () => {

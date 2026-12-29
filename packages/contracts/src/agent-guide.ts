@@ -1,6 +1,7 @@
 import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
 import { SPEECH_VOICES } from "./catalog";
 import { COLLAGE_PAGE } from "./collage-page";
+import { MAP_PAGE } from "./map-page";
 import { PRODUCTION_DEFAULTS, type ProductionKind } from "./productions";
 import { RANKING_PAGE } from "./ranking-page";
 import { STORY_LIMITS } from "./story";
@@ -124,6 +125,7 @@ ${[
         mode === "hosted" ? "" : `- "An animated film that explains how a lock works, with a voice": you draw it. Topic "code": the voice first, then every scene to its times.`,
         mode === "hosted" ? `- "A cat meme: POV, opening gifts with the family": cut-out cats in one room need the local agent (topic "code"). Here: the same joke as a short, one cat per shot, with plan_video.` : `- "A cat meme: POV, opening gifts with the family": topic "code", cut-out memes. The joke as a list of moments, green-screen clips on one picture, labels, and a sound for every reaction.`,
         mode === "hosted" ? `- "Rank the funniest cat moments": real clips under a list that counts down need the local agent (topic "code"). Here they can join their own clips with "Add my video" in Shorts in the web app. Never fill a ranking of real animals with AI pictures.` : `- "Rank the funniest cat moments": topic "code", rankings. Real videos, which you find and look at one by one, not generated ones; then the list over them.`,
+        mode === "hosted" ? `- "Explain how this metro line grew, on a map": an animated map needs the local agent (topic "code"). Don't generate maps: their lines and names come out wrong.` : `- "Explain how this metro line grew, on a map": topic "code", map explainers. Real lines and places from OpenStreetMap, drawn by a page you fill in, never by an image or video model.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
         mode === "local" ? "" : `- "The same video in Portuguese": get_video without an id finds it; change_video with copyInLanguage "pt" and every shot's line translated, then start_video. The pictures are used again, so only the voices cost. Not made with plan_video: topic "recipes" (dubbing).`,
         mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again. In neither: list_app_projects, topic "projects".`,
@@ -327,6 +329,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - Dubbing: transcribe_media, translate each line to about the same length, and use voice files the user recorded; sound: false on the clips and the translated .srt as subtitles.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
+- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains that run): topic "code".
 - Music and effects: add_local_music; whoosh on a cut, boom on a reveal, ding on a tip.` : `# Techniques
 - Three hooks: write three different first lines (a question, a bold claim, a scene already under way), make only the first shot three times, and join three versions. The rest is reused, so it costs little.
 - A character who talks on camera: generate_video from a still of the person's face, generateAudio: true, and in the prompt: Speaking directly on camera with natural synchronized lip movement saying: "…". Keep the line short enough for the clip, and give that clip sound: true and no voiceAssetId. Only invented people, or people who agreed to it.
@@ -340,6 +343,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - Real footage next to AI: ${mode === "both" ? "local files in render_local_video" : "upload_video, then use it like any clip"}, with sound: true so the person is heard and no voiceAssetId on that clip.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
+- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains that run): topic "code".
 - Sound: ${mode === "both" ? "add_local_music or add_music" : "add_music"} has music (${BUILTIN_BGM_IDS.join(", ")}) and effects (${BUILTIN_SFX_IDS.join(", ")}). Whoosh on a cut, boom on a reveal, ding on a tip; two or three in a short are enough${mode === "both" ? "" : " (render_video's audioCues)"}.
 
 ## Before you hand over a short
@@ -355,6 +359,7 @@ ${mode === "hosted" ? `You are connected to the hosted server, which doesn't run
 - Better on the user's computer: with the local agent (web app, account menu, Agents & API, "On this computer") you write a web page and it becomes a clip, free, with see-through graphics over other clips.
 - A cut-out meme (several green-screen cats in one room, "POV: …" on top) needs the local agent too: it takes the green out and layers the clips. Without it, make the same joke as a short, one cat per shot (plan_video).
 - A ranking (real clips from place 7 to 1 under a title and a list) needs the local agent as well, which finds, looks at and joins the clips.
+- A map explainer (real metro lines, borders and routes that move) needs the local agent too. Never generate a map: its lines and names come out wrong.
 The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
 1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
 2. Numbered pictures: add_frame_sequence for what Blender, After Effects and others render. Blender: blender -b scene.blend -o //frames/frame_#### -F PNG -a (for see-through parts, turn on Film > Transparent and RGBA first).
@@ -415,6 +420,22 @@ ${RANKING_PAGE}
 6. render_local_video: { "title": "Funniest cats", "hasAiMedia": false, "aspectRatio": "9:16", "clips": [ { "media": "m_third", "startSec": 4, "endSec": 10, "sound": true }, { "media": "m_second", "startSec": 0, "endSec": 7, "sound": true }, { "media": "m_first", "startSec": 12, "endSec": 21, "sound": true } ], "overlays": [ { "media": "m_list", "atSec": 0 } ] }. Their own sound is the best part; quiet music under it (0.1) and a ding or boom on a new place if it helps.
 7. Look at the result at every place: does the list name the clip that plays? Give the user the attribution of every clip for their post.
 ${mode === "both" ? `Only if the user asks for AI clips, or agrees after you said that too few real ones were found: generate_video with the best video model in list_models (a Seedance model if it has one, otherwise minimax-h3), a filmed look, with sound, the price first. No moving stills and no weaker model: they look fake at once. Then hasAiMedia: true, and tell the user to use the platform's AI label; never pass them off as real.` : `No AI clips in between: they look fake at once, and people watch this for what really happened.`}
+
+## Map explainers: how a metro, a border or a route changed, told on a moving map
+Maps with lines that grow, trains that run and areas that fill, and flat drawn scenes in between. All of it is drawn by code, never by an image or video model, which gets lines and names wrong.
+1. The facts first, from sources you looked up: what opened, closed or moved, where, and when. Write each date down with its source; leave out what you can't confirm, or ask the user. The map only knows today.
+2. The script, one line per scene of 5-12 s, and for each: map or drawing? A map says where, a drawing says how it felt or worked (a platform, a checkpoint, a ticket). Change between them every 2-4 scenes. Then the voice, and the words' times, as above.
+3. For each map scene, save this page as an index.html in its own folder and change only STYLE, WATER, LINES, AREAS and SCENE:
+${MAP_PAGE}
+   - osm finds a line or area inside the widest look, by its tags: '["route"="subway"]["ref"="U6"]' (or light_rail, tram, train), '["waterway"="river"]["name"="La Seine"]', '["boundary"="administrative"]["name"="Hauts-de-Seine"]'. Names are as people there write them. It suits cities and regions.
+   - What no longer exists, sea routes, and anything on a map of a country or the world: points, [latitude, longitude], as many as the course needs. A rough course is fine if the note says so ("simplified"); a wrong one isn't.
+   - A line that grew: one entry per opening, each from station to station. A closed part: the same stretch again with color: "#888888", and closed: "Station" for a station. dashed: true for planned or under construction. name with place writes a word on the map, such as "East".
+   - One thing moves at a time: camera, then line, then train. across stays the same while something is explained. Stations and names keep out of the lowest quarter, where the captions are; side: "left" if a label covers the line.
+   - The credit in the corner stays: the map's licence asks for it. Put it into the post too.
+4. preview_code_clip at the start and end of every entry. pageErrors tells you a station's real name if yours isn't found, and when OpenStreetMap is busy: then wait a minute. Look at the course: is it the right line, whole, in the right place?
+5. The drawn scenes are your own pages, SVG or canvas. Decide the look once, in one file that every scene loads: 5-6 colors, with a line the same color as on the map, and one way to draw people, trains and signs, as functions. A street above and a tunnel below in one picture explains a lot. In every scene something moves all the time: a train passes, people walk, a barrier falls.
+6. render_code_clip, one clip per scene, then render_local_video with each clip's voice, cuts, captionLook "minimal", and a whoosh or ding on a new date. Built-in music repeats every few seconds: under a video of over two minutes, ask for the user's own track.
+7. Watch all of it: does every date, name and line say what your sources say? Hand it over with the sources and the map's credit.
 ${mode === "both" ? `
 ## With AI clips and stories
 - Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.
