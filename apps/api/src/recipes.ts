@@ -1,0 +1,94 @@
+import { randomUUID } from "node:crypto";
+import { RECIPE_SECRET, accountRecipeSchema, type AccountRecipe } from "@fantasmai/contracts";
+import type { Database, Row, Sql } from "./db";
+import { ApiError } from "./errors";
+
+const refuse = (issue: string) => new ApiError("VALIDATION_FAILED", { recipe: [issue] });
+const timestamp = (value: unknown) => new Date(value as Date | string).toISOString();
+const revision = (row: Row) => ({
+    version: Number(row.version), summary: String(row.summary), savedAt: timestamp(row.created_at),
+});
+export type RecipeEdit = { id: string; expectedVersion: number };
+
+export class RecipeService {
+    constructor(private db: Database, private now: () => number) {}
+
+    async list(userId: string, query = "") {
+        const { rows } = await this.db.query(`SELECT r.id, r.title, r.version, r.updated_at, v.content->>'description' AS description,
+            v.content->>'category' AS category, v.content->'requires' AS requires
+            FROM video_recipes r JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = r.version
+            WHERE r.user_id = $1 ORDER BY r.updated_at DESC, r.id`, [userId]);
+        const words = query.toLowerCase().trim().split(/\s+/);
+        return rows.filter(row => {
+            const text = [row.title, row.description, row.category].join(" ").toLowerCase();
+            return words.every(word => text.includes(word));
+        }).map(row => ({
+            id: String(row.id), title: String(row.title), version: Number(row.version), description: String(row.description),
+            category: row.category, requires: row.requires, updatedAt: timestamp(row.updated_at),
+        }));
+    }
+
+    async read(userId: string, id: string, version?: number) {
+        const { rows: [row] } = await this.db.query(`SELECT v.*, r.version AS current_version FROM video_recipes r
+            JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = COALESCE($3, r.version)
+            WHERE r.user_id = $1 AND r.id = $2`, [userId, id, version ?? null]);
+        if (!row) throw refuse("no_such_recipe");
+        const recipe = accountRecipeSchema.parse(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
+        return { id, ...revision(row), currentVersion: Number(row.current_version), recipe };
+    }
+
+    async history(userId: string, id: string) {
+        const { rows } = await this.db.query(`SELECT v.version, v.summary, v.created_at FROM video_recipes r
+            JOIN video_recipe_versions v ON v.recipe_id = r.id WHERE r.user_id = $1 AND r.id = $2 ORDER BY v.version DESC`, [userId, id]);
+        if (!rows.length) throw refuse("no_such_recipe");
+        return rows.map(revision);
+    }
+
+    private async current(tx: Sql, userId: string, edit: RecipeEdit) {
+        const { rows: [row] } = await tx.query("SELECT version FROM video_recipes WHERE user_id = $1 AND id = $2 FOR UPDATE", [userId, edit.id]);
+        if (!row) throw refuse("no_such_recipe");
+        if (row.version !== edit.expectedVersion) throw refuse("recipe_changed");
+    }
+
+    async save(userId: string, content: AccountRecipe, summary: string, edit?: RecipeEdit) {
+        const recipe = accountRecipeSchema.parse(content);
+        const names = recipe.inputs?.map(input => input.name.toLowerCase()) ?? [];
+        if (new Set(names).size !== names.length) throw refuse("recipe_inputs");
+        if (RECIPE_SECRET.test(JSON.stringify([recipe, summary]))) throw refuse("recipe_private");
+        const id = edit?.id ?? `vr_${randomUUID()}`, version = (edit?.expectedVersion ?? 0) + 1;
+        return this.db.transaction(async tx => {
+            // Serialize with account removal as well as other saves using the same title.
+            const owner = await tx.query("SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [userId]);
+            if (!owner.rowCount) throw new ApiError("NOT_FOUND");
+            if (edit) await this.current(tx, userId, edit);
+            const taken = await tx.query("SELECT id FROM video_recipes WHERE user_id = $1 AND lower(title) = lower($2) AND id <> $3", [userId, recipe.title, id]);
+            if (taken.rowCount) throw refuse("recipe_name_taken");
+            if (recipe.formatId) {
+                const format = await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, recipe.formatId]);
+                if (!format.rowCount) throw refuse("no_such_format");
+            }
+            const at = new Date(this.now()).toISOString();
+            const params = [userId, id, recipe.title, version, at];
+            if (edit) {
+                await tx.query("UPDATE video_recipes SET title = $3, version = $4, updated_at = $5 WHERE user_id = $1 AND id = $2", params);
+            } else {
+                await tx.query("INSERT INTO video_recipes (user_id, id, title, version, updated_at) VALUES ($1,$2,$3,$4,$5)", params);
+            }
+            await tx.query("INSERT INTO video_recipe_versions (recipe_id, version, content, summary, created_at) VALUES ($1,$2,$3::jsonb,$4,$5)",
+                [id, version, JSON.stringify(recipe), summary, at]);
+            return { id, version, title: recipe.title, savedAt: at };
+        });
+    }
+
+    async restore(userId: string, edit: RecipeEdit, version: number) {
+        const previous = await this.read(userId, edit.id, version);
+        return this.save(userId, previous.recipe, `Restored version ${version}`, edit);
+    }
+
+    async remove(userId: string, edit: RecipeEdit) {
+        await this.db.transaction(async tx => {
+            await this.current(tx, userId, edit);
+            await tx.query("DELETE FROM video_recipes WHERE user_id = $1 AND id = $2", [userId, edit.id]);
+        });
+    }
+}

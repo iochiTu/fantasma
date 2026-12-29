@@ -931,4 +931,24 @@ export const MIGRATIONS = [
     );
     ALTER TABLE clipping_projects ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    CREATE TABLE video_recipes (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE UNIQUE INDEX video_recipes_name ON video_recipes(user_id, lower(title));
+    CREATE TABLE video_recipe_versions (
+        recipe_id TEXT NOT NULL REFERENCES video_recipes(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        content JSONB NOT NULL,
+        summary TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (recipe_id, version)
+    );
+    ALTER TABLE video_recipes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE video_recipe_versions ENABLE ROW LEVEL SECURITY;
+    `,
 ];

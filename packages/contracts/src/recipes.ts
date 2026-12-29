@@ -1,0 +1,43 @@
+import { z } from "zod";
+import { BUILTIN_BGM_IDS } from "./builtin-audio";
+import { aspectRatioSchema, speechVoiceSchema } from "./catalog";
+import { PRODUCTION_KINDS, PRODUCTION_VERSIONS } from "./productions";
+import { STORY_LIMITS } from "./story";
+
+// Same text fields in local RECIPE.md and account recipes.
+export const RECIPE_TEXT_LIMITS = { title: 80, description: 400, steps: 30_000 } as const;
+export const RECIPE_SECRET = /\b(?:fm_[\w-]{20,}|sk-[\w-]{20,}|AIza[\w-]{30,}|gh[pousr]_\w{30,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+
+const label = z.string().trim().min(1);
+export const accountRecipeId = label.describe("Private account recipe id from list_account_recipes.");
+export const recipeVersion = z.number().int().positive();
+export const recipeDefaults = z.object({
+    kind: z.enum(PRODUCTION_KINDS).optional(),
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional(),
+    language: z.string().min(2).max(35).optional(),
+    aspectRatio: aspectRatioSchema.optional(),
+    voice: speechVoiceSchema.optional(),
+    captions: z.enum(["off", "viral", "karaoke", "drama", "minimal"]).optional(),
+    music: z.enum([...BUILTIN_BGM_IDS, "none"]).optional(),
+    version: z.enum(PRODUCTION_VERSIONS).optional().describe("How much moves, as in plan_video."),
+    look: z.object({
+        preset: label.max(40).optional(), palette: label.max(300).optional(), lighting: label.max(300).optional(),
+        lens: label.max(300).optional(), avoid: label.max(300).optional(),
+    }).strict().optional(),
+}).strict();
+
+/** Only reusable creative directions and supported settings. Episode values, files and spending stay outside the recipe. */
+export const accountRecipeSchema = z.object({
+    title: label.max(RECIPE_TEXT_LIMITS.title).describe("A name for the format, independent of this episode."),
+    description: label.max(RECIPE_TEXT_LIMITS.description).describe("When to use it, what the user might call it, and what it makes."),
+    steps: label.max(RECIPE_TEXT_LIMITS.steps).describe("Reusable directions in order, including creative rules and what to check. Omit sample facts, private details, file ids, links and code."),
+    category: label.optional(),
+    inputs: z.array(z.object({
+        name: label, optional: z.boolean().optional(), help: label.optional(),
+    }).strict()).optional().describe("Things that change per episode. Give each a distinct name, e.g. country."),
+    defaults: recipeDefaults.optional(),
+    requires: z.array(z.enum(["images", "clips", "voice", "music", "captions", "footage", "custom_graphics", "local_files"])).optional()
+        .describe("Essential techniques. Use custom_graphics for animated maps, countdowns, code or layered overlays requiring a computer."),
+    formatId: label.optional().describe("Keep the source format for a studied reference, so the same originality checks apply."),
+}).strict();
+export type AccountRecipe = z.infer<typeof accountRecipeSchema>;

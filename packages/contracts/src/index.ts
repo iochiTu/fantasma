@@ -24,6 +24,7 @@ export * from "./map-page";
 export * from "./productions";
 export * from "./push";
 export * from "./ranking-page";
+export * from "./recipes";
 export * from "./referrals";
 export * from "./render";
 export * from "./retention";
