@@ -1,5 +1,6 @@
 import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
 import { SPEECH_VOICES } from "./catalog";
+import { COLLAGE_PAGE } from "./collage-page";
 import { PRODUCTION_DEFAULTS, type ProductionKind } from "./productions";
 import { STORY_LIMITS } from "./story";
 import { templateList } from "./video-templates";
@@ -119,6 +120,7 @@ ${[
         mode === "local" ? `- "An ad for my toy trains, from these photos": add_local_files, look at them, then plan_video with the photos as shots, captions, and the price at the end.` : `- "An ad for my toy trains, from these photos": ${mode === "both" ? "add_local_files and look at them" : "upload_image for each (a public link)"}, then plan_video, kind "ad", with the train in cast and its best photo in refAssetIds, and a real photo as pictureAssetId of the shot with the price. Facts, price and address come from the user, and are said and captioned, never drawn by an image model.`,
         mode === "hosted" ? `- "Make something nice out of my birthday videos": needs their files, so the local agent, or "Add my video" in Shorts in the web app.` : `- "Make something nice out of my birthday videos": topic "local". Look at every file, start with the strongest picture, 2-4 s a shot, add_local_music, render_local_video.`,
         mode === "hosted" ? "" : `- "An animated film that explains how a lock works, with a voice": you draw it. Topic "code": the voice first, then every scene to its times.`,
+        mode === "hosted" ? `- "A cat meme: POV, opening gifts with the family": cut-out cats in one room need the local agent (topic "code"). Here: the same joke as a short, one cat per shot, with plan_video.` : `- "A cat meme: POV, opening gifts with the family": topic "code", cut-out memes. The joke as a list of moments, green-screen clips on one picture, labels, and a sound for every reaction.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
         mode === "local" ? "" : `- "The same video in Portuguese": get_video without an id finds it; change_video with copyInLanguage "pt" and every shot's line translated, then start_video. The pictures are used again, so only the voices cost. Not made with plan_video: topic "recipes" (dubbing).`,
         mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again. In neither: list_app_projects, topic "projects".`,
@@ -319,6 +321,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - Three hooks: write three different first lines, make three versions of only the first clip, and render each. The user posts the best or tests them.
 - A cover: save_local_image from the strongest moment, or from a page you wrote with a big title.
 - Dubbing: transcribe_media, translate each line to about the same length, and use voice files the user recorded; sound: false on the clips and the translated .srt as subtitles.
+- A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - Music and effects: add_local_music; whoosh on a cut, boom on a reveal, ding on a tip.` : `# Techniques
 - Three hooks: write three different first lines (a question, a bold claim, a scene already under way), make only the first shot three times, and join three versions. The rest is reused, so it costs little.
 - A character who talks on camera: generate_video from a still of the person's face, generateAudio: true, and in the prompt: Speaking directly on camera with natural synchronized lip movement saying: "…". Keep the line short enough for the clip, and give that clip sound: true and no voiceAssetId. Only invented people, or people who agreed to it.
@@ -330,6 +333,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - A cover: generate_image in the video's shape with the video's character as reference, an expressive face, and room for a title${mode === "both" ? "; or a frame with save_local_image, or a page with the title drawn by code" : ". Models misspell long text, so keep words in the picture short or leave them out"}.
 - A series: the same hook style, voice, captions and music each time; stories with previousStoryId. End each part on an open question.
 - Real footage next to AI: ${mode === "both" ? "local files in render_local_video" : "upload_video, then use it like any clip"}, with sound: true so the person is heard and no voiceAssetId on that clip.
+- A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - Sound: ${mode === "both" ? "add_local_music or add_music" : "add_music"} has music (${BUILTIN_BGM_IDS.join(", ")}) and effects (${BUILTIN_SFX_IDS.join(", ")}). Whoosh on a cut, boom on a reveal, ding on a tip; two or three in a short are enough${mode === "both" ? "" : " (render_video's audioCues)"}.
 
 ## Before you hand over a short
@@ -343,6 +347,7 @@ ${mode === "hosted" ? `You are connected to the hosted server, which doesn't run
 - Render the clip with your own tools (Remotion, HyperFrames, three.js, Blender, Manim, FFmpeg) to an MP4 (H.264, at most 5 minutes and 200 MB), put it at a public link, and call upload_video. Then use its asset id in render_video's clips, or in a story's shot with use_story_clip.
 - With a voice over it, make the voice first: generate_speech, one line per scene. Each result's durationSec, plus 0.3 s, is how long you draw that scene. This server can't say when each word is spoken: measure it in the sound file (its url) if you can run code there, else let things happen at the start of a line. Then give each clip its voiceAssetId in render_video.
 - Better on the user's computer: with the local agent (web app, account menu, Agents & API, "On this computer") you write a web page and it becomes a clip, free, with see-through graphics over other clips.
+- A cut-out meme (several green-screen cats in one room, "POV: …" on top) needs the local agent too: it takes the green out and layers the clips. Without it, make the same joke as a short, one cat per shot (plan_video).
 The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
 1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
 2. Numbered pictures: add_frame_sequence for what Blender, After Effects and others render. Blender: blender -b scene.blend -o //frames/frame_#### -F PNG -a (for see-through parts, turn on Film > Transparent and RGBA first).
@@ -374,6 +379,19 @@ Example: an AI clip with a code-made title over it, then a code-made chart, then
   { "aspectRatio": "9:16", "hasAiMedia": true, "clips": [
     { "media": "m_h3clip", "voice": "m_line1" }, { "media": "m_chart", "voice": "m_line2", "crossfade": true }, { "media": "m_talk", "endSec": 8, "sound": true } ],
     "overlays": [ { "media": "m_title", "overClip": 1, "atSec": 0.3, "fadeSec": 0.3 } ] }
+
+## Cut-out memes: cats (or anyone) from green-screen clips in one picture
+The kind with "POV: …" on top, a room, and several cut-out cats named *Mom:, *Dad:, *Me:. One page draws all of it.
+1. The joke first, as a list of moments: who appears or changes, when, the words in quotes, the sound. One situation everybody knows, 3-4 characters, 15-40 s, something new every 2-4 s, the twist last. The title and at least one cat are there in the first frame.
+2. The clips: the user's own green-screen files, or openly licensed ones. Well-known meme cats belong to whoever filmed them, so ask where the files are from if the user didn't say, and don't take them from other people's videos.${mode === "both" ? " None? generate_image: \"a grey cat sitting, whole body, facing the camera, on a plain, evenly lit, bright green background, no shadow\", or generate_video from that picture; then save_to_computer. Say the price first. The room too: one empty room in 9:16, with free space where the cats go." : " The room: a photo of the user's."} Look at every file (view_local_media): is the green even, does the cat stay in the picture, which seconds are funny?
+3. Copy the files into one folder beside the page (links to files elsewhere aren't served), and save this as index.html. Change only SCENE:
+${COLLAGE_PAGE}
+   - The color that is taken out is the one in the clip's top left corner. Something else there, or a hard edge left over: keyColor: [r, g, b]. Files that are see-through already (PNG, WebM with alpha) need no key. A green or blue thing on the cat disappears with the background.
+   - A reaction is another entry: end the calm clip (until) where the shocked one begins (at). Cats behind the table come before it in the list.
+   - Nothing important below y = 1540 or right of x = 940: the apps put their buttons there.
+4. preview_code_clip at every moment of your list. Is each cat cut out cleanly, does each label belong to its cat, can every word be read? Then render_code_clip (aiGenerated: true if a cat or the room is AI).
+5. Sound is half of the joke, and the page has none. A clip's own sound: ffmpeg -ss 0.5 -t 1 -i me.mp4 -vn meow.m4a, then add_local_files; without FFmpeg, the user's sound files. add_local_music for music and for boom, sting, whoosh and ding.
+   { "title": "Opening gifts", "hasAiMedia": false, "clips": [ { "media": "m_scene" } ], "music": { "media": "m_music", "volume": 0.2 }, "soundEffects": [ { "media": "m_meow", "atSec": 1.5 }, { "media": "m_boom", "atSec": 4 } ] } goes to render_local_video. No captions: the words are in the picture.
 ${mode === "both" ? `
 ## With AI clips and stories
 - Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.

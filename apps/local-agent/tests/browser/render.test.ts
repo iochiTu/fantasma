@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { brandMark } from "@fantasmai/contracts";
+import { COLLAGE_PAGE, brandMark } from "@fantasmai/contracts";
 import { png, wav } from "../fixtures";
 
 /**
@@ -162,6 +162,25 @@ test("code becomes a clip, a see-through overlay and part of a mixed video", asy
     // Second clip at 2.5 s, half a second into the overlay: its bar over the blue picture, which shows through beside it.
     assert.deepEqual(await colours(mixed.path, [[133 + 60, 60], [600, 60]], 2.5), ["100", "001"]);
     assert.deepEqual(await colours(mixed.path, [[600, 60]], 1.7), ["001"], "before the overlay appears");
+});
+
+test("the guide's page for cut-out memes takes the green out of a clip and shows its right moment", async () => {
+    const dir = join(folder, "meme"), square = "<!doctype html><style>body{margin:0;background:#14c832}div{position:absolute;inset:120px;background:#dc1e1e;animation:a 2s steps(1) both}@keyframes a{50%{background:#fff}}</style><div></div>";
+    const green = await finish((await call<{ job: Job }>("render_code_clip", { html: square, width: 360, height: 360, durationSec: 2, name: "Green" })).structuredContent!.job);
+    await mkdir(dir);
+    await writeFile(join(dir, "cat.mp4"), await readFile(green.file!.path));
+    await writeFile(join(dir, "room.png"), png(1080, 1920, [30, 30, 200]));
+    const scene = [{ file: "room.png", x: 540, y: 960, w: 1080 }, { file: "cat.mp4", key: true, at: 0.5, x: 540, y: 960, w: 720, label: "*Cat:" }, { title: "POV: a test", y: 330 }];
+    const page = COLLAGE_PAGE.replace(/const SCENE = \[.*?\n\];/s, `const SCENE = ${JSON.stringify(scene)};`);
+    assert.ok(page.includes("POV: a test") && !page.includes("mom.mp4"));
+    await writeFile(join(dir, "index.html"), page);
+    const made = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 2.2, resolution: "720p", name: "Meme" })).structuredContent!.job);
+    assert.deepEqual(made.pageErrors ?? [], []);
+    // In 720p pixels: the middle of the cat, the green beside it, and the title's box above its words.
+    const at: [number, number][] = [[360, 640], [160, 640], [360, 185]];
+    assert.deepEqual(await colours(made.file!.path, at, 0.2), ["001", "001", "111"], "the cat isn't there yet");
+    assert.deepEqual(await colours(made.file!.path, at, 1), ["100", "001", "111"], "the room shows where the clip was green");
+    assert.deepEqual(await colours(made.file!.path, at, 1.9), ["111", "001", "111"], "the clip has moved on");
 });
 
 test("a video's frame and a page's moment are saved as pictures", async () => {
