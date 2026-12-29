@@ -22,6 +22,7 @@ export * from "./json-schema";
 export * from "./legal";
 export * from "./productions";
 export * from "./push";
+export * from "./ranking-page";
 export * from "./referrals";
 export * from "./render";
 export * from "./retention";
