@@ -1,8 +1,18 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are implemented locally on `feat/recipe-studio`. The next step is a real cross-device trial. No deployment, publication, merge or live assistant trial has been performed.
+**Current checkpoint** — Phases 1A through 2C are committed locally on `feat/recipe-studio` through `40373529`. Keep the implementation, trial notes and follow-up fixes on this branch. No push, deployment, merge or live assistant trial has been performed.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
+
+## Next session
+
+**First milestone** — Save a recipe on a phone, then find it and preview a new episode in a fresh chat with a different assistant. The creator should never have to paste the recipe again. The credit balance should stay unchanged.
+
+- [ ] Confirm `git status --short --branch` shows `feat/recipe-studio`. Check which revision the test API and web app are running and whether the recipe migration is applied.
+- [ ] Connect ChatGPT and Claude to the same Fantasmai test account where supported. Verify that each can list and read account recipes and that the phone can save one. Record any unavailable tools or sign-in blockers in the [trial log](#trial-log).
+- [ ] Run steps 1–3 of the [creator trial](#creator-trial-to-run-next). Compare the saved version and credit balance before and after each request. Verify a one-off language change leaves the recipe unchanged.
+- [ ] Check phone uploads, unavailable graphics and account isolation with disposable data. Keep generation and paid samples pending until the owner approves a budget.
+- [ ] Record failures with the exact prompt, expected outcome and observed result. Commit each fix separately on this branch and repeat the affected check. Review the results with the owner before deciding on Phase 3.
 
 ## Continue with ChatGPT, Gemini or Claude
 
@@ -45,7 +55,7 @@ The patch is a readable view of the same changes. Do not apply it on top of the 
 | 2A · `cf92fffe` | Original episode scripts, named inputs, inherited defaults, quote and saved version | Preview and validation charged zero. A plan survived recipe changes and deletion |
 | 2B · `3d7f508f` | Extract settings from a finished video, optional example, refine, copy and combine via the assistant | Mock production completed at its 40-credit quote. Unfinished source rejected |
 | 2C · `b0cead36` | Signed-in MP4 upload fallback for phones in five languages | Mock upload, cross-origin headers and non-English filename lookup checked |
-| 2C · final stage commit | Preview and sample guidance, required media checks, one-episode alternatives, plugin cases 19–22 | Missing footage, local files and graphics blocked. Agreed alternatives left saved recipes unchanged |
+| 2C · `40373529` | Preview and sample guidance, required media checks, one-episode alternatives, plugin cases 19–22 | Missing footage, local files and graphics blocked. Agreed alternatives left saved recipes unchanged |
 
 Find the commits with `git log --oneline -- RECIPE_STUDIO_PLAN.md`. Keep future changes separately reviewable. Update the ledger, `apps/docs/content/docs/progress/todo.mdx`, `pending-test.mdx` and the Chinese changelog as appropriate. Move accepted features into the feature documentation after owner review.
 
@@ -61,10 +71,16 @@ Use a test environment with the updated API, database migration, web app and hos
 6. **Only with an approved budget.** Try a paid sample, reuse its asset and compare the remaining quote with actual charges. Produce one episode, close the chat and retrieve it on another device. Review visuals, pacing, captions and audio. Save the method from the finished episode, explicitly choosing whether to link the example. Check the next episode uses fresh facts and wording.
 7. **Check privacy with disposable data.** A second account cannot read or edit the recipe. Revoking access stops that connection. Deleting a recipe keeps prior videos. Local files never transfer in the background.
 
+### Trial log
+
 | Live check | Status | Evidence to add |
 | --- | --- | --- |
-| ChatGPT, Claude and any other intended client | Pending | Connection method, available tools, device and cross-chat outcome |
+| ChatGPT connection | Pending | Device, sign-in method, test revision and available recipe tools |
+| Claude connection | Pending | Device, sign-in method, test revision and available recipe tools |
+| Phone to second assistant | Pending | Source and destination, recipe version, preview language and credit change |
+| Episode edits and permanent changes | Pending | Version after each edit, restore outcome and stale edit behavior |
 | Phone upload and web review | Pending | iOS and Android results, sign-in, file lookup, theme and accessibility |
+| Missing media and privacy | Pending | Alternative offered, original recipe preserved, second account denied and revoked session blocked |
 | Real generation and billing | Pending owner approval | Quote, actual credits, sample reuse, render quality and creator feedback |
 
 ## Where the code lives
