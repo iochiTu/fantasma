@@ -5,6 +5,7 @@ import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRe
 import { ZodError, z } from "zod";
 import type { Cloud } from "./cloud";
 import { UserError } from "./library";
+import type { LocalChoices } from "./performance";
 import { adviceHere, mayOpenHere, voiceAdvice } from "./open-app";
 import { ok, type LocalTool } from "./tools";
 
@@ -22,7 +23,8 @@ ${cloud ? `- Any new video up to 20 minutes (short, ad, explainer, drama, next e
 ${cloud ? `- One picture, clip or voice made by AI: generate_image, generate_video, generate_speech; then save_to_computer, and render here, not with render_video.
 - What the account makes spends the user's credits: say the price first and ask once, or start at once when it fits a budget the user named.
 ` : `- AI images, clips and voices need an API key from the Fantasmai web app (Agents & API); everything else works without one.
-`}
+`}- AI clips without the account: generate_local_video, on a computer with a strong graphics card.
+
 This computer: the first long job answers with what it does well instead of starting. What to run here is the user's decision: ask them once, wait for the answer, save it with choose_local_services, and go on. check_computer shows it again.
 
 Rules:
@@ -50,6 +52,9 @@ const CHOSE_ONLINE: Record<string, string> = {
     ...Object.fromEntries(["render_video", "render_story", "render_story_animatic"].map((name) => [name, "The user chose to have videos joined online, so use this one, unless files that are only on this computer play in it. "])),
 };
 
+/** The same for one who has AI clips made on their graphics card. */
+const CHOSE_OWN_CARD = "The user chose to have AI clips made on this computer, free: use generate_local_video, and this one only when they want it faster or in the account. ";
+
 /** Not offered here: studying a video on the server knows nothing of its words, and study_video does. The cards of the others are only on the hosted server. */
 const NOT_HERE = new Set(["study_upload", "show_video", "show_files"]);
 
@@ -57,14 +62,15 @@ const NOT_HERE = new Set(["study_upload", "show_video", "show_files"]);
 const plain = ({ _meta: _card, outputSchema: _answer, ...tool }: Tool): Tool => tool;
 
 /** The MCP server: local tools, plus the hosted ones passed through as they are. */
-export function createLocalServer(tools: LocalTool[], cloud: Cloud | null, joinsOnline: () => Promise<boolean> = async () => false): Server {
+export function createLocalServer(tools: LocalTool[], cloud: Cloud | null, chosen: () => Promise<LocalChoices | undefined> = async () => undefined): Server {
     const server = new Server({ name: "fantasmai-local", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS(Boolean(cloud)) });
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: withoutRefs(toJsonSchemaCompat(z.object(input) as never)) as Tool["inputSchema"] }));
-        const online = cloud && await joinsOnline();
+        const choices = cloud ? await chosen() : undefined;
+        const notes = { ...(choices?.videos === "online" ? CHOSE_ONLINE : PREFER_LOCAL), ...(choices?.aiClips && choices.aiClips !== "off" ? { generate_video: CHOSE_OWN_CARD } : {}) };
         const hosted = (await cloud?.listTools() ?? []).filter((tool) => !NOT_HERE.has(tool.name) && (byName.get(tool.name)?.hosted || !byName.has(tool.name)))
-            .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${(online ? CHOSE_ONLINE : PREFER_LOCAL)[tool.name] ?? ""}${tool.description ?? ""}` });
+            .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${(notes as Record<string, string>)[tool.name] ?? ""}${tool.description ?? ""}` });
         // The ones that make a whole video come first: some assistants read only the beginning of a long list.
         const whole = (tool: Tool) => /^(plan|start|get|change|stop|study)_video$/.test(tool.name);
         const all = [...local, ...hosted];

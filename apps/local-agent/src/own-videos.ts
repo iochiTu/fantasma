@@ -20,6 +20,7 @@ const shotInput = {
     find: z.string().trim().min(1).max(200).optional().describe("Or what a free video should show, in two to four plain English words, e.g. \"ocean waves\". One is searched on Wikimedia Commons."),
     html: z.string().min(1).max(500_000).optional().describe("Or a page you write, as text: titles, numbers, charts, maps, drawings, anything that moves exactly (get_guide, topic \"code\")."),
     file: z.string().min(1).max(2000).optional().describe("Or the full path of such a page on this computer."),
+    ai: z.string().trim().min(1).max(4000).optional().describe("Or what an AI clip should show, made on this computer's graphics card (only if check_computer says it can; minutes for each): one shot, who or what, doing what, where, the light, how the camera moves."),
     startSec: seconds.optional().describe("Videos: play from here."),
     endSec: seconds.optional().describe("Videos: …to here."),
     durationSec: z.number().positive().max(60).optional().describe("Leave it out: the shot is then as long as its caption takes to read, or its voice to speak."),
@@ -39,14 +40,14 @@ const videoInput = {
 
 export const planOwnVideoInput = {
     title: z.string().trim().min(1).max(200),
-    shots: z.array(z.object(shotInput).strict()).min(1).max(RENDER_LIMITS.clips).describe("In order. Each has one of media, find, html or file."),
+    shots: z.array(z.object(shotInput).strict()).min(1).max(RENDER_LIMITS.clips).describe("In order. Each has one of media, find, html, file or ai."),
     ...videoInput,
 };
 export const changeOwnVideoInput = {
     id: z.string().min(1).describe("The video's id (v_…)."),
     shots: z.array(z.object({
         shot: z.number().int().positive().describe("Its number, from 1."), ...shotInput,
-        another: z.boolean().optional().describe("true: take the next free video that was found for it."), remove: z.boolean().optional(),
+        another: z.boolean().optional().describe("true: take the next free video that was found for it, or make its AI clip anew."), remove: z.boolean().optional(),
     }).strict()).max(RENDER_LIMITS.clips).optional().describe("Only the shots that change, and in them only what changes."),
     add: z.array(z.object({ after: z.number().int().nonnegative().describe("The number of the shot it follows; 0 for the opening."), ...shotInput }).strict()).max(RENDER_LIMITS.clips).optional(),
     title: z.string().trim().min(1).max(200).optional(), ...videoInput,
@@ -60,7 +61,7 @@ export type OwnVideoShot = ShotInput & {
     pick?: number;
     /** Why they couldn't be searched; start_video tries again. */
     unsearched?: string;
-    /** The clip a page became, and from what. */
+    /** The clip a page or an AI prompt became, and from what. */
     made?: { media: string; from: string };
 };
 export type OwnVideo = {
@@ -71,7 +72,7 @@ export type OwnVideo = {
 
 /** How long one call searches for free videos before the rest is left to the next. */
 const SEARCH_MS = 35_000;
-const SOURCES = ["media", "find", "html", "file"] as const;
+const SOURCES = ["media", "find", "html", "file", "ai"] as const;
 /** A shot with a caption is on screen at least this long. */
 export const LEAST_SHOT_SEC = 2.5;
 const tenth = (value: number) => Math.round(value * 10) / 10;
@@ -118,6 +119,9 @@ export type OwnVideosDeps = {
     find(query: string, limit: number): Promise<FreeVideo[]>;
     download(video: FreeVideo, work: Work): Promise<LocalMedia>;
     codeClip(input: { html?: string; file?: string; name: string; durationSec: number; aspectRatio: NonNullable<OwnVideo["settings"]["aspectRatio"]>; aiGenerated?: boolean }, work: Work): Promise<{ media: string; problems: string[] }>;
+    /** Whether this computer makes AI clips now, and how long they get. `notReady`: what has to happen first. */
+    aiReady(): Promise<{ mostSec: number; notReady?: string }>;
+    aiClip(input: { prompt: string; name: string; seconds: number; aspectRatio: NonNullable<OwnVideo["settings"]["aspectRatio"]> }, work: Work): Promise<{ media: string }>;
     music(sound: BuiltinBgmId): Promise<{ id: string; volume: number }>;
     render(input: LocalRenderInput, work: Work): Promise<{ result: NonNullable<OwnVideo["result"]>; warnings: string[] }>;
 };
@@ -175,8 +179,9 @@ export class OwnVideos {
             // What it showed before goes when it gets something else to show.
             if (source) { for (const key of [...SOURCES, "startSec", "endSec", "found", "pick", "unsearched", "made"] as const) delete shot[key]; }
             Object.assign(shot, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
-            if (another) {
-                if (!shot.found?.length) throw new UserError(`Shot ${number} shows no free video, so there is no other one. Give it media, find, html or file.`);
+            if (another && shot.ai) delete shot.made;
+            else if (another) {
+                if (!shot.found?.length) throw new UserError(`Shot ${number} shows no free video, so there is no other one. Give it media, find, html, file or ai.`);
                 if ((shot.pick ?? 0) + 1 >= shot.found.length) throw new UserError(`Shot ${number}: that was the last video found for "${shot.find}". Give it other words in find.`);
                 shot.pick = (shot.pick ?? 0) + 1;
                 delete shot.startSec; delete shot.endSec;
@@ -218,6 +223,10 @@ export class OwnVideos {
             }
             const empty = video.shots.flatMap((shot, index) => shot.find && !shot.found?.length ? [index + 1] : []);
             if (empty.length) throw new UserError(`Shot ${empty.join(", ")} shows nothing yet: no free video was found. Give it other words in find, or media or html, with change_video.`);
+            if (video.shots.some((shot) => shot.ai)) {
+                const { notReady } = await this.deps.aiReady();
+                if (notReady) throw new UserError(`Shots with ai can't be made yet; the plan is kept. ${notReady}`);
+            }
             video.status = "running";
             delete video.error; delete video.result;
             await this.save(video);
@@ -270,7 +279,7 @@ export class OwnVideos {
         if (like) await this.checkWords(video, like);
         for (const shot of shots) {
             const at = `Shot ${video.shots.indexOf(shot) + 1}`, given = SOURCES.filter((key) => shot[key] !== undefined);
-            if (given.length !== 1) throw new UserError(`${at} needs exactly one of media, find, html or file${given.length ? `, not ${given.join(" and ")}` : ""}.`);
+            if (given.length !== 1) throw new UserError(`${at} needs exactly one of media, find, html, file or ai${given.length ? `, not ${given.join(" and ")}` : ""}.`);
             if (shot.media) {
                 const item = await library.get(shot.media);
                 if ((item.kind !== "video" && item.kind !== "image") || !item.usable) throw new UserError(`${at}: "${item.name}" isn't a video or picture this computer can read.`);
@@ -302,7 +311,8 @@ export class OwnVideos {
             shot.pick = Math.max(0, free);
         }
         const lengths = await this.lengths(video);
-        video.warnings = [...ownVideoWarnings(video.shots, lengths, video.settings.targetSec), ...(like ? formatWarnings(like.format, {
+        const own = video.shots.flatMap((shot, index) => shot.ai ? [index + 1] : []), ai = own.length ? await this.deps.aiReady() : undefined;
+        video.warnings = [...(ai ? [ai.notReady ? `Shot ${own.join(", ")}: AI clips can't be made here yet. ${ai.notReady}` : `${own.length === 1 ? "One AI clip is" : `${own.length} AI clips are`} made on this computer, which takes minutes for each and keeps its graphics card busy: tell the user.`] : []), ...ownVideoWarnings(video.shots, lengths, video.settings.targetSec), ...(like ? formatWarnings(like.format, {
             lengthSec: lengths.reduce((sum, value) => sum + value, 0), shots: lengths.length, firstSec: lengths[0] ?? 0,
             words: spokenWords(video.shots.map((shot) => shot.caption ?? "").join(" ")),
         }, LEAST_SHOT_SEC) : [])];
@@ -326,9 +336,9 @@ export class OwnVideos {
     }
 
     private async lengths(video: OwnVideo): Promise<number[]> {
-        const { library } = this.deps;
+        const { library } = this.deps, aiSec = video.shots.some((shot) => shot.ai) ? (await this.deps.aiReady()).mostSec : undefined;
         const timings = await Promise.all(video.shots.map(async (shot): Promise<ShotTiming> => {
-            const item = shot.media ? await library.get(shot.media) : undefined, whole = item ? item.kind === "video" ? item.durationSec : undefined : shot.found?.[shot.pick ?? 0]?.durationSec;
+            const item = shot.media ? await library.get(shot.media) : undefined, whole = item ? item.kind === "video" ? item.durationSec : undefined : shot.ai ? aiSec : shot.found?.[shot.pick ?? 0]?.durationSec;
             const from = shot.startSec ?? 0, to = Math.min(shot.endSec ?? Infinity, whole ?? Infinity);
             return {
                 caption: shot.caption, durationSec: shot.durationSec, voiceSec: shot.voice ? (await library.get(shot.voice)).durationSec : undefined,
@@ -341,7 +351,7 @@ export class OwnVideos {
     // ── Making it ──
 
     private async make(video: OwnVideo, { signal, onProgress }: Work) {
-        const { library, download, codeClip, music, render } = this.deps, { settings } = video;
+        const { library, download, codeClip, aiClip, music, render } = this.deps, { settings } = video;
         const aspectRatio = settings.aspectRatio ?? "9:16", lengths = await this.lengths(video), problems: string[] = [];
         const clips: LocalRenderInput["clips"] = [];
         for (const [index, shot] of video.shots.entries()) {
@@ -358,6 +368,18 @@ export class OwnVideos {
                     await this.save(video);
                 }
                 clips.push({ media: shot.made.media, ...words });
+                continue;
+            }
+            if (shot.ai) {
+                const wanted = Math.ceil(length), from = createHash("sha256").update(`ai|${shot.ai}|${wanted}|${aspectRatio}`).digest("hex");
+                let item = shot.made?.from === from ? await library.get(shot.made.media).catch(() => null) : null;
+                if (!item) {
+                    const { media } = await aiClip({ prompt: shot.ai, name: `${video.title} - shot ${index + 1}`, seconds: wanted, aspectRatio }, work);
+                    shot.made = { media, from };
+                    await this.save(video);
+                    item = await library.get(media);
+                }
+                clips.push({ media: item.id, startSec: 0, endSec: tenth(Math.min(length, item.durationSec ?? length)), sound: shot.sound ?? Boolean(item.hasSound && !shot.voice), ...words });
                 continue;
             }
             const item = shot.media ? await library.get(shot.media) : await this.free(shot, index + 1, download, work);
@@ -407,7 +429,7 @@ export class OwnVideos {
                 const found = shot.found?.[shot.pick ?? 0];
                 return {
                     shot: index + 1, seconds: lengths[index], ...(shot.caption ? { caption: shot.caption } : {}), ...(shot.media ? { media: shot.media } : {}),
-                    ...(shot.html || shot.file ? { shows: "your page" } : {}), ...(found ? { shows: { title: found.title, author: found.author, license: found.license, lengthSec: found.durationSec, page: found.pageUrl }, othersFound: shot.found!.length - 1 } : {}),
+                    ...(shot.html || shot.file ? { shows: "your page" } : {}), ...(shot.ai ? { shows: "an AI clip made on this computer", ai: shot.ai } : {}), ...(found ? { shows: { title: found.title, author: found.author, license: found.license, lengthSec: found.durationSec, page: found.pageUrl }, othersFound: shot.found!.length - 1 } : {}),
                 };
             }) } : {}),
             ...(video.warnings.length ? { warnings: video.warnings } : {}),

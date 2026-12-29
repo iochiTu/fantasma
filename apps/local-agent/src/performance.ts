@@ -5,6 +5,7 @@ import { Worker } from "node:worker_threads";
 import type { RenderResolution } from "@fantasmai/contracts";
 import { SPEECH_QUALITIES, modelBytes, type SpeechQuality } from "@fantasmai/transcribe";
 import { UserError } from "./library";
+import { LOCAL_VIDEO_MODELS, VIDEO_MODELS, modelGb, type Graphics, type LocalVideoModel } from "./video-models";
 
 /**
  * What this computer does well, and what the user wants it to do. It is tested once, in the background, when an assistant
@@ -15,15 +16,18 @@ export const LOCAL_CHOICES = {
     captions: ["accurate", "fast", "off"],
     clips: ["1080p", "720p", "off"],
     videos: ["1080p", "720p", "online"],
+    aiClips: [...LOCAL_VIDEO_MODELS, "off"],
 } as const;
 export type LocalService = keyof typeof LOCAL_CHOICES;
-export type LocalChoices = { [Service in LocalService]: (typeof LOCAL_CHOICES)[Service][number] };
+type Choice<Service extends LocalService> = (typeof LOCAL_CHOICES)[Service][number];
+/** `aiClips` is only there once the user was asked about it: few computers can do that. */
+export type LocalChoices = { [Service in Exclude<LocalService, "aiClips">]: Choice<Service> } & { aiClips?: Choice<"aiClips"> };
 
 export type ComputerFacts = { processor: string; cores: number; memoryGb: number; system: string; arch: string };
-export type Speed = SpeechQuality | RenderResolution;
+export type Speed = SpeechQuality | RenderResolution | LocalVideoModel;
 /** `processor`: billions of small multiplications a second, on as many cores as writing down speech uses. `videos`: seconds of video made in a second. */
 export type ComputerTest = { version: number; facts: ComputerFacts; processor?: number; videos?: Partial<Record<RenderResolution, number>>; /** This browser can't make MP4 files. */ noVideos?: true };
-type Saved = { test?: ComputerTest; /** Seconds of media done in a second of real work. */ measured?: Partial<Record<Speed, number>>; choices?: LocalChoices };
+type Saved = { test?: ComputerTest; /** Seconds of media done in a second of real work. */ measured?: Partial<Record<Speed, number>>; choices?: LocalChoices; /** When the user accepted the licence of a model that has conditions. */ licences?: Partial<Record<LocalVideoModel, string>> };
 
 /** Raised when the test itself changes, so that computers are tested again. */
 const TEST_VERSION = 1;
@@ -75,15 +79,34 @@ export type Option<Choice extends string = string> = {
     /** For the user, in plain words. */
     note: string;
 };
-export type Advice = { [Service in LocalService]: { recommended: LocalChoices[Service]; options: Option<LocalChoices[Service]>[] } };
+export type Advice = { [Service in LocalService]: { recommended: Choice<Service>; options: Option<Choice<Service>>[] } };
 
 const minutes = (value: number) => (value < 1.5 ? "about a minute" : `about ${value < 10 ? Math.round(value) : Math.round(value / 5) * 5} minutes`);
 const seconds = (value: number) => (value < 90 ? `about ${Math.max(5, Math.round(value / 5) * 5)} seconds` : minutes(value / 60));
 /** The model and what runs it (14 MB). */
 const download = (quality: SpeechQuality) => `${Math.round((modelBytes(quality) + 14e6) / 1e6)} MB`;
 
+/** The graphics card, and whether ComfyUI, which runs AI models on it, is open. */
+export type Studio = { graphics?: Graphics; comfyui?: boolean };
+/** `memoryGb`: this computer's now, whether it was tested or not. */
+type Around = { cloud: boolean; freeDiskGb?: number; memoryGb?: number } & Studio;
+
+/** AI video on the user's own graphics card. `measured`: seconds of a clip in full size made in a second. */
+function adviseAiClips(memoryGb: number, { graphics, comfyui }: Studio, measured: NonNullable<Saved["measured"]>, freeDiskGb?: number): Advice["aiClips"] {
+    const options = LOCAL_VIDEO_MODELS.map((choice): Option<LocalVideoModel> => {
+        const model = VIDEO_MODELS[choice], speed = measured[choice], gb = modelGb(choice), full = !comfyui && freeDiskGb !== undefined && freeDiskGb < gb + 5;
+        const works = speed ? (5 / speed < 15 * 60 ? "well" : "slow") : graphics ? model.works(graphics, memoryGb) : "no";
+        const here = speed ? `A ${model.leastSec > 5 ? model.leastSec : 5}-second clip takes ${seconds(5 / speed)} here.` : works === "no" ? `This computer isn't strong enough for it: it needs ${model.needs}.`
+            : `${works === "slow" ? "It should work here, but slowly: count on many minutes for each clip." : "This graphics card is strong enough: count on some minutes for each clip."} The first one shows how long exactly.`;
+        return { choice, works: full && works !== "no" ? "slow" : works, note: `${model.name}. ${model.about} ${here}${full && works !== "no" ? ` The disk has too little room for its ${gb} GB.` : ""} Runs in ComfyUI, a free program; its files are ${gb} GB. Licence: ${model.licence}.${model.notIn ? ` Not in ${model.notIn}, though: there neither the model nor its clips may be used.` : ""}` };
+    });
+    // Never the one with conditions: only the user knows where they are.
+    const best = options.find(({ choice, works }) => works === "well" && !VIDEO_MODELS[choice].notIn);
+    return { recommended: comfyui && best ? best.choice : "off", options: [...options, { choice: "off", works: "well", note: "No AI clips are made on this computer. With a Fantasmai account they are made online, for credits." }] };
+}
+
 /** What each service would be like here, and what suits this computer best. Pure. */
-export function adviseServices({ test, measured = {} }: Pick<Saved, "test" | "measured">, { cloud, freeDiskGb }: { cloud: boolean; freeDiskGb?: number }): Advice {
+export function adviseServices({ test, measured = {} }: Pick<Saved, "test" | "measured">, { cloud, freeDiskGb, memoryGb: memoryNow, ...studio }: Around): Advice {
     const facts = test?.facts, memoryGb = facts?.memoryGb ?? 8, unit = (test?.processor ?? 0) * (facts?.arch === "arm64" ? 1 : NOT_ARM);
     const speech = (quality: SpeechQuality) => measured[quality] ?? (unit ? unit * SPEECH_PER_UNIT[quality] : undefined);
     const video = (resolution: RenderResolution) => measured[resolution] ?? test?.videos?.[resolution] ?? (resolution === "720p" ? measured["1080p"] ?? test?.videos?.["1080p"] : undefined);
@@ -119,11 +142,20 @@ export function adviseServices({ test, measured = {} }: Pick<Saved, "test" | "me
             recommended: cloud && (test?.noVideos || crawls) ? "online" : size(videos),
             options: [...videos, ...(cloud ? [{ choice: "online" as const, works: "well" as const, note: "Fantasmai's server joins videos made in the account: nothing runs here, it costs credits, at most 5 minutes a video. Videos with files that are only on this computer are still made here." }] : [])],
         },
+        aiClips: adviseAiClips(memoryNow ?? memoryGb, studio, measured, freeDiskGb),
     };
 }
 
+/** What to ask before a model with conditions is used. */
+export const licenceQuestion = (model: LocalVideoModel) => {
+    const { name, maker, notIn, licence, licenceUrl } = VIDEO_MODELS[model];
+    return `${name} has conditions that only the user can answer for. ${maker}'s licence doesn't allow using it, or showing its clips, in ${notIn}. Tell the user that, with the licence (${licence}; ${licenceUrl}), and ask whether they are elsewhere and accept it. Never guess. If yes, call choose_local_services with aiClips "${model}" and acceptsLicence true; if not, offer "wan-2.2", which may be used everywhere.`;
+};
+
 export type ComputerDeps = {
     cloud: boolean;
+    /** Looks for the graphics card and ComfyUI, each time: the user may just have opened it. */
+    studio?: () => Promise<Studio>;
     /** Tests how fast this computer's browser makes video. */
     testVideos(signal?: AbortSignal): Promise<Pick<ComputerTest, "videos" | "noVideos">>;
     testProcessor?: () => Promise<number>;
@@ -172,7 +204,7 @@ export class Computer {
             const processor = await (this.deps.testProcessor ?? testProcessor)().catch(() => undefined);
             const videos = await this.deps.testVideos(signal);
             // What was measured belongs to the computer as it was.
-            await this.change(({ choices }) => ({ test: { version: TEST_VERSION, facts, ...(processor ? { processor } : {}), ...videos }, ...(choices ? { choices } : {}) }));
+            await this.change(({ choices, licences }) => ({ test: { version: TEST_VERSION, facts, ...(processor ? { processor } : {}), ...videos }, ...(choices ? { choices } : {}), ...(licences ? { licences } : {}) }));
             return undefined;
         } catch (error) {
             if (!(error instanceof UserError) && !signal?.aborted) console.error("[fantasmai] the computer couldn't be tested", error);
@@ -193,29 +225,36 @@ export class Computer {
         return (await this.read()).choices;
     }
 
-    async advice(): Promise<{ computer: ComputerFacts & { freeDiskGb?: number }; services: Advice }> {
-        const saved = await this.read();
+    async accepted(model: LocalVideoModel): Promise<boolean> {
+        return !VIDEO_MODELS[model].notIn || Boolean((await this.read()).licences?.[model]);
+    }
+
+    async advice(): Promise<{ computer: ComputerFacts & Studio & { freeDiskGb?: number }; services: Advice }> {
+        const [saved, studio] = await Promise.all([this.read(), this.deps.studio?.() ?? {}]);
         const freeDiskGb = await statfs(this.home).then(({ bavail, bsize }) => Math.round((bavail * bsize) / 1024 ** 3), () => undefined);
-        return { computer: { ...this.facts, ...(freeDiskGb === undefined ? {} : { freeDiskGb }) }, services: adviseServices(saved, { cloud: this.deps.cloud, freeDiskGb }) };
+        return { computer: { ...this.facts, ...studio, ...(freeDiskGb === undefined ? {} : { freeDiskGb }) }, services: adviseServices(saved, { cloud: this.deps.cloud, freeDiskGb, memoryGb: this.facts.memoryGb, ...studio }) };
     }
 
     /** Keeps what the user chose. What they didn't mention stays as it was, or gets what suits the computer. */
-    async choose(given: Partial<LocalChoices>): Promise<LocalChoices> {
+    async choose(given: Partial<LocalChoices>, acceptsLicence = false): Promise<LocalChoices> {
         if (given.videos === "online" && !this.deps.cloud) throw new UserError("Videos can only be joined online with a Fantasmai account (an API key from the web app, Agents & API). Choose 1080p or 720p.");
-        const { services } = await this.advice(), before = await this.choices();
+        const model = given.aiClips === "off" ? undefined : given.aiClips, terms = model && VIDEO_MODELS[model];
+        if (terms?.notIn && !acceptsLicence && !await this.accepted(model!)) throw new UserError(licenceQuestion(model!));
+        const { services } = await this.advice(), before = await this.choices(), aiClips = given.aiClips ?? before?.aiClips;
         const choices: LocalChoices = {
             captions: given.captions ?? before?.captions ?? services.captions.recommended, clips: given.clips ?? before?.clips ?? services.clips.recommended, videos: given.videos ?? before?.videos ?? services.videos.recommended,
+            ...(aiClips ? { aiClips } : {}),
         };
-        await this.change((saved) => ({ ...saved, choices }));
+        await this.change((saved) => ({ ...saved, choices, ...(terms?.notIn && acceptsLicence ? { licences: { ...saved.licences, [model!]: new Date().toISOString() } } : {}) }));
         return choices;
     }
 
     /** Real work says more than a test: the average of the last time and those before it. */
     async measured(speed: Speed, mediaSec: number, tookMs: number): Promise<void> {
         // Of something short, starting up is most of it.
-        if (mediaSec < (SPEECH_QUALITIES.includes(speed as SpeechQuality) ? 60 : 20) || tookMs <= 0) return;
+        if (mediaSec < (SPEECH_QUALITIES.includes(speed as SpeechQuality) ? 60 : LOCAL_VIDEO_MODELS.includes(speed as LocalVideoModel) ? 0.5 : 20) || tookMs <= 0) return;
         const now = mediaSec / (tookMs / 1000);
-        await this.change((saved) => ({ ...saved, measured: { ...saved.measured, [speed]: Math.round((saved.measured?.[speed] ? (saved.measured[speed] + now) / 2 : now) * 100) / 100 } }))
+        await this.change((saved) => ({ ...saved, measured: { ...saved.measured, [speed]: Number((saved.measured?.[speed] ? (saved.measured[speed] + now) / 2 : now).toPrecision(3)) } }))
             .catch((error: unknown) => console.error("[fantasmai] the speed couldn't be noted", error));
     }
 }

@@ -52,12 +52,35 @@ function maker(library: Library, mp4: (tag: string) => Buffer, over: Partial<Own
         find: async (query) => { did.searched.push(query); return query === "nothing" ? [] : [1, 2, 3].map((n) => ({ title: `${query} ${n}`, downloadUrl: `https://x/${query}${n}.webm`, pageUrl: "https://x", license: "CC BY 4.0", durationSec: 12, width: 1920, height: 1080 })); },
         download: async (video) => { did.downloaded.push(video.title); return add(`${video.title}.mp4`, { source: { url: video.downloadUrl } }); },
         codeClip: async ({ html, durationSec }) => { did.pages.push({ html, durationSec }); return { media: (await add(`page${did.pages.length}.mp4`)).id, problems: [] }; },
+        aiReady: async () => ({ mostSec: 5, notReady: "not in this test" }), aiClip: async () => { throw new Error("not in this test"); },
         music: async () => ({ id: "m_music", volume: 0.2 }),
         render: async (input) => { did.renders.push(input); return { result: { media: "m_done", path: "/videos/done.mp4", durationSec: 14 }, warnings: [] }; },
         ...over,
     };
     return { did, jobs, videos: new OwnVideos(deps) };
 }
+test("shots made by AI on this computer are made once, no longer than the model can, and anew when asked", async (t) => {
+    const { library, mp4 } = await files(t);
+    const asked: { prompt: string; seconds: number }[] = [];
+    const { did, videos } = maker(library, mp4, {
+        aiReady: async () => ({ mostSec: 5 }),
+        aiClip: async ({ prompt, seconds }) => { asked.push({ prompt, seconds }); const path = join(library.home, `ai${asked.length}.mp4`); await writeFile(path, mp4(`ai${asked.length}`)); return { media: (await library.add([path], { ai: true })).added[0]!.id }; },
+    });
+    const plan = await videos.plan({ title: "Foxes", shots: [{ ai: "A fox in snow", caption: "Foxes hear mice under the snow from forty metres away, all through the long winter" }, { html: "<p>", durationSec: 3 }] }) as View;
+    assert.match(plan.warnings!.join(" "), /One AI clip is made on this computer/);
+    const { id } = plan.video;
+    assert.equal((await videos.start(id, 5) as View).video.status, "done");
+    assert.deepEqual(asked, [{ prompt: "A fox in snow", seconds: 5 }]);
+    assert.ok(did.renders[0]!.clips[0]!.endSec! <= 5);
+    await videos.change({ id, shots: [{ shot: 2, durationSec: 4 }] });
+    await videos.start(id, 5);
+    assert.equal(asked.length, 1, "it isn't made a second time");
+    await videos.change({ id, shots: [{ shot: 1, another: true }] });
+    await videos.start(id, 5);
+    assert.deepEqual([asked.length, did.renders.length], [2, 3]);
+    await assert.rejects(videos.plan({ title: "x", shots: [{ ai: "x", find: "y" }] }), /exactly one of media, find, html, file or ai/);
+});
+
 type View = { video: { id: string; status: string; error?: string; file?: { path: string } }; script?: { shot: number; shows?: { title: string } }[]; warnings?: string[]; next: string };
 
 test("without an account: found videos, own files and pages become one video, and a change makes only what changed", async (t) => {

@@ -55,7 +55,7 @@ ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload
 
 const LOCAL_TOOLS = (mode: AgentGuideMode) => `## Local tools (run on the user's own computer; no account, no credits, nothing uploaded)
 ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: their files, free videos found by a few words, pages you write), start_video, get_video, change_video, stop_video.\n" : ""}\
-- check_computer: how powerful this computer is, how long captions, clips and videos take on it, and what is recommended; choose_local_services: save what the user wants done here (topic "local").
+- check_computer: how powerful this computer is, how long captions, clips and videos take on it, whether it can make AI clips, and what is recommended; choose_local_services: save what the user wants done here (topic "local").
 - add_local_files: use videos, images, audio or subtitle files that are already on this computer, or a whole folder.
 - find_free_videos: search openly licensed videos (Wikimedia Commons), with their licence and author.
 - download_media: save a video, image, audio or subtitle file from a direct public link.
@@ -68,6 +68,7 @@ ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: 
 - add_local_music: free music beds and sound effects.
 - save_local_image: save a video's frame, or a moment of a page you wrote, as a picture: a cover, a thumbnail, a first frame for an AI clip.
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
+- generate_local_video: a new AI clip from words or a picture, on the graphics card of a strong computer, free (topic "local").
 - render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
 - get_local_job (follow a download, render or transcript), cancel_local_job.
 - open_app: open a finished video or picture in the user's own player (file), the web app, one of its pages, a project, or the page of something made in the account (made).`;
@@ -223,10 +224,11 @@ A story: get_story, save_story_script, update_story, update_story_cast and updat
 
     local: (mode) => mode === "hosted" ? `# Working on the user's computer
 The hosted server you are connected to has no local tools. The local agent does: it is a small program (one file, needs Node.js 22+ and Chrome or Edge) that an assistant on the user's computer starts: ${RUNS_LOCAL_AGENT}. Setup is in the Fantasmai web app: account menu, Agents & API, "On this computer". Chats in a browser or on a phone (claude.ai, ChatGPT, Gemini, Grok, Muse) can't start local programs.` : `# Working on the user's computer
-0. What runs here. The app tests the computer by itself. The first long job (transcribe_media, make_clips, render_local_video) answers "started": false with what the computer does well; plan_video says it beside the plan as thisComputer. This is the user's decision: ask once, for all three together, with your recommendation first, wait for the answer, and save it with choose_local_services:
+0. What runs here. The app tests the computer by itself. The first long job (transcribe_media, make_clips, render_local_video) answers "started": false with what the computer does well; plan_video says it beside the plan as thisComputer. This is the user's decision: ask once, for all of them together, with your recommendation first, wait for the answer, and save it with choose_local_services:
    - captions: "accurate" or "fast" model, or "off". Only on this computer; without it, captions come from a subtitle file or the user's text.
    - clips: "1080p", "720p" or "off". Only on a computer, this one or another with the web app open.
    - videos: "1080p" or "720p"${mode === "both" ? `, or "online": the server joins what is made in the account, for credits and up to 5 minutes` : ""}.
+   - aiClips, named only when the graphics card is strong enough: a model that makes AI video here ("wan-2.2", "minimax-h3") or "off". See "AI clips on this computer" below.
    Example: "Your computer is fast enough for all of it: captions for an hour of talk take about 9 minutes, a minute of video about 20 seconds. Shall I do everything here?" After that the tools follow the choice by themselves. When something is slow or the user changes their mind: check_computer, then choose_local_services.
 1. Get the material.
    - The user's files: add_local_files with full paths or a folder. Files stay where they are and are never changed or uploaded.
@@ -241,7 +243,13 @@ Example: a 30 s real clip, then two AI clips
   { "aspectRatio": "9:16", "frameMode": "fill", "clips": [
     { "media": "m_talk", "endSec": 30, "sound": true, "caption": "I tried this for 30 days" },
     { "media": "m_ai1", "voice": "m_line1", "sound": false, "caption": "Here is what changed", "crossfade": true },
-    { "media": "m_ai2", "voice": "m_line2", "sound": false, "caption": "Would you try it?" } ] }`,
+    { "media": "m_ai2", "voice": "m_line2", "sound": false, "caption": "Would you try it?" } ] }
+
+AI clips on this computer (generate_local_video)
+Free${mode === "both" ? ", where generate_video costs credits" : " and without an account"}, but only for a strong graphics card (check_computer says), and slow: one to many minutes a clip, one after another. It runs in ComfyUI, a free program the user installs and leaves open. When something is missing the answer says what the user has to do; tell them, and don't install or download anything yourself unless they ask.
+- wan-2.2: silent, 2-5 s, 720p, for any use everywhere. minimax-h3: better, with voices and sound, 5-15 s, but its licence leaves out the US, the EU, the UK and South Korea: the user has to say that they are elsewhere and accept it.
+- Write one shot per clip: who or what, doing what, where, the light, the camera. For people or things that must look the same in every clip, start each from a picture (image), and look at each one before the next. Try the idea with size "draft" first when a clip takes long.
+- Then use them like any clip: render_local_video, or ${mode === "both" ? "a shot's videoAssetId in plan_video (they stay on this computer)" : "media in plan_video; there a shot may also be written as ai, and start_video makes it"}.`,
 
     clipping: (mode) => mode === "hosted" ? `# Long video to short clips
 The video stays on the user's computer. Three ways:
