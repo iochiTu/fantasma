@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { COLLAGE_PAGE, brandMark } from "@fantasmai/contracts";
+import { COLLAGE_PAGE, RANKING_PAGE, brandMark } from "@fantasmai/contracts";
 import { png, wav } from "../fixtures";
 
 /**
@@ -181,6 +181,30 @@ test("the guide's page for cut-out memes takes the green out of a clip and shows
     assert.deepEqual(await colours(made.file!.path, at, 0.2), ["001", "001", "111"], "the cat isn't there yet");
     assert.deepEqual(await colours(made.file!.path, at, 1), ["100", "001", "111"], "the room shows where the clip was green");
     assert.deepEqual(await colours(made.file!.path, at, 1.9), ["111", "001", "111"], "the clip has moved on");
+});
+
+test("the guide's list for rankings lies over the clips and names the one that plays", async () => {
+    const dir = join(folder, "ranking");
+    await mkdir(dir);
+    // A clip's note is a white block, so that a pixel tells whether it is there.
+    const ranks = [{ place: 2, sec: 1, note: "█████" }, { place: 1, sec: 1.5, note: "█████" }], extras = [{ place: 1, at: 0.5, for: 0.5, ring: 480, x: 560, y: 1200 }];
+    const page = RANKING_PAGE.replace(/const RANKS = \[.*?\n\];/s, `const RANKS = ${JSON.stringify(ranks)};`).replace(/const EXTRAS = \[.*?\n\];/s, `const EXTRAS = ${JSON.stringify(extras)};`);
+    assert.ok(page.includes(JSON.stringify(ranks)) && page.includes(JSON.stringify(extras)));
+    await writeFile(join(dir, "index.html"), page);
+    const list = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 2.5, transparent: true, resolution: "720p", name: "List" })).structuredContent!.job);
+    assert.equal(list.file!.transparent, true);
+    await writeFile(join(dir, "one.png"), png(720, 1280, [20, 160, 20]));
+    await writeFile(join(dir, "two.png"), png(720, 1280, [20, 20, 200]));
+    const { files } = (await call<{ files: Media[] }>("add_local_files", { paths: [join(dir, "one.png"), join(dir, "two.png")] })).structuredContent!;
+    const video = await finish((await call<{ job: Job }>("render_local_video", {
+        title: "Ranking", hasAiMedia: false, aspectRatio: "9:16", resolution: "720p",
+        clips: files.map((file, index) => ({ media: file.id, durationSec: ranks[index]!.sec, motion: "none" })), overlays: [{ media: list.file!.id, atSec: 0 }],
+    })).structuredContent!.job);
+    // In 720p pixels: the title's white, the notes of places 1 and 2 (110 page pixels apart), the ring's left edge, the clip itself.
+    const at: [number, number][] = [[20, 20], [190, 360], [190, 433], [218, 800], [600, 1000]];
+    assert.deepEqual(await colours(video.path, at, 0.5), ["111", "010", "111", "010", "010"], "place 2 plays first");
+    assert.deepEqual(await colours(video.path, at, 1.75), ["111", "111", "001", "100", "001"], "then place 1, with its ring");
+    assert.deepEqual(await colours(video.path, at, 2.25), ["111", "111", "001", "001", "001"], "the ring is gone");
 });
 
 test("a video's frame and a page's moment are saved as pictures", async () => {

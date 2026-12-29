@@ -2,6 +2,7 @@ import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
 import { SPEECH_VOICES } from "./catalog";
 import { COLLAGE_PAGE } from "./collage-page";
 import { PRODUCTION_DEFAULTS, type ProductionKind } from "./productions";
+import { RANKING_PAGE } from "./ranking-page";
 import { STORY_LIMITS } from "./story";
 import { templateList } from "./video-templates";
 import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SERVER_RENDER_LIMITS } from "./render";
@@ -121,6 +122,7 @@ ${[
         mode === "hosted" ? `- "Make something nice out of my birthday videos": needs their files, so the local agent, or "Add my video" in Shorts in the web app.` : `- "Make something nice out of my birthday videos": topic "local". Look at every file, start with the strongest picture, 2-4 s a shot, add_local_music, render_local_video.`,
         mode === "hosted" ? "" : `- "An animated film that explains how a lock works, with a voice": you draw it. Topic "code": the voice first, then every scene to its times.`,
         mode === "hosted" ? `- "A cat meme: POV, opening gifts with the family": cut-out cats in one room need the local agent (topic "code"). Here: the same joke as a short, one cat per shot, with plan_video.` : `- "A cat meme: POV, opening gifts with the family": topic "code", cut-out memes. The joke as a list of moments, green-screen clips on one picture, labels, and a sound for every reaction.`,
+        mode === "hosted" ? `- "Rank the funniest cat moments": real clips under a list that counts down need the local agent (topic "code"). Here they can join their own clips with "Add my video" in Shorts in the web app. Never fill a ranking of real animals with AI pictures.` : `- "Rank the funniest cat moments": topic "code", rankings. Real videos, which you find and look at one by one, not generated ones; then the list over them.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
         mode === "local" ? "" : `- "The same video in Portuguese": get_video without an id finds it; change_video with copyInLanguage "pt" and every shot's line translated, then start_video. The pictures are used again, so only the voices cost. Not made with plan_video: topic "recipes" (dubbing).`,
         mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again. In neither: list_app_projects, topic "projects".`,
@@ -322,6 +324,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - A cover: save_local_image from the strongest moment, or from a page you wrote with a big title.
 - Dubbing: transcribe_media, translate each line to about the same length, and use voice files the user recorded; sound: false on the clips and the translated .srt as subtitles.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
+- A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
 - Music and effects: add_local_music; whoosh on a cut, boom on a reveal, ding on a tip.` : `# Techniques
 - Three hooks: write three different first lines (a question, a bold claim, a scene already under way), make only the first shot three times, and join three versions. The rest is reused, so it costs little.
 - A character who talks on camera: generate_video from a still of the person's face, generateAudio: true, and in the prompt: Speaking directly on camera with natural synchronized lip movement saying: "…". Keep the line short enough for the clip, and give that clip sound: true and no voiceAssetId. Only invented people, or people who agreed to it.
@@ -334,6 +337,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - A series: the same hook style, voice, captions and music each time; stories with previousStoryId. End each part on an open question.
 - Real footage next to AI: ${mode === "both" ? "local files in render_local_video" : "upload_video, then use it like any clip"}, with sound: true so the person is heard and no voiceAssetId on that clip.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
+- A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
 - Sound: ${mode === "both" ? "add_local_music or add_music" : "add_music"} has music (${BUILTIN_BGM_IDS.join(", ")}) and effects (${BUILTIN_SFX_IDS.join(", ")}). Whoosh on a cut, boom on a reveal, ding on a tip; two or three in a short are enough${mode === "both" ? "" : " (render_video's audioCues)"}.
 
 ## Before you hand over a short
@@ -348,6 +352,7 @@ ${mode === "hosted" ? `You are connected to the hosted server, which doesn't run
 - With a voice over it, make the voice first: generate_speech, one line per scene. Each result's durationSec, plus 0.3 s, is how long you draw that scene. This server can't say when each word is spoken: measure it in the sound file (its url) if you can run code there, else let things happen at the start of a line. Then give each clip its voiceAssetId in render_video.
 - Better on the user's computer: with the local agent (web app, account menu, Agents & API, "On this computer") you write a web page and it becomes a clip, free, with see-through graphics over other clips.
 - A cut-out meme (several green-screen cats in one room, "POV: …" on top) needs the local agent too: it takes the green out and layers the clips. Without it, make the same joke as a short, one cat per shot (plan_video).
+- A ranking (real clips from place 7 to 1 under a title and a list) needs the local agent as well, which finds, looks at and joins the clips.
 The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
 1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
 2. Numbered pictures: add_frame_sequence for what Blender, After Effects and others render. Blender: blender -b scene.blend -o //frames/frame_#### -F PNG -a (for see-through parts, turn on Film > Transparent and RGBA first).
@@ -392,6 +397,22 @@ ${COLLAGE_PAGE}
 4. preview_code_clip at every moment of your list. Is each cat cut out cleanly, does each label belong to its cat, can every word be read? Then render_code_clip (aiGenerated: true if a cat or the room is AI).
 5. Sound is half of the joke, and the page has none. A clip's own sound: ffmpeg -ss 0.5 -t 1 -i me.mp4 -vn meow.m4a, then add_local_files; without FFmpeg, the user's sound files. add_local_music for music and for boom, sting, whoosh and ding.
    { "title": "Opening gifts", "hasAiMedia": false, "clips": [ { "media": "m_scene" } ], "music": { "media": "m_music", "volume": 0.2 }, "soundEffects": [ { "media": "m_meow", "atSec": 1.5 }, { "media": "m_boom", "atSec": 4 } ] } goes to render_local_video. No captions: the words are in the picture.
+
+## Rankings: "Ranking the funniest cat moments", with real clips
+The kind with a title on white, a numbered list at the side and one clip after another, the best last. It lives from things that really happened, so use real videos and look at them yourself. Don't generate the animals.
+1. Find clips, about three times as many as there are places:
+   - The user's own first: add_local_files with the folder. In a long video, find_reactions finds where people laugh.
+   - find_free_videos, one animal and one action in two words ("cat playing", "dog snow"), limit 20. "Funny animals" finds little. Three or four searches, not ten at once: the archive asks for a pause of a minute. Then download_media with license, author and pageUrl. Prefer public domain, CC0 and CC BY; CC BY-SA asks that the finished video is shared under the same licence, so tell the user if you use one.
+   - Not from other people's YouTube, TikTok or Instagram videos, unless the user has their permission.
+2. Watch every clip: view_local_media with count 12, then again with startSec and endSec around the best moment. Titles say little. Write down for each what the animal does and at which second; throw out what is dull, blurred, or shows an animal hurt, afraid or in danger. What you write on screen is what you saw.
+3. Rank by how funny it is: a good one first (nobody waits for a weak start), the weakest next, the best last. 3-9 s each, cut just before the moment, and out right after it. Not enough good ones? Make it a top 3 or 5. A short real ranking is better than a long one with fakes.
+4. Save this page, see-through, and change TITLE, RANKS and EXTRAS. sec is each clip's length in the finished video, so cuts, no crossfades:
+${RANKING_PAGE}
+   The title covers the top 340 of 1920 pixels and the list the left edge: is the animal still seen? A wide video is cropped to its middle, so choose moments where the animal is there.
+5. preview_code_clip (transparent: true) at a moment in each place, then render_code_clip with transparent: true and durationSec = all sec together.
+6. render_local_video: { "title": "Funniest cats", "hasAiMedia": false, "aspectRatio": "9:16", "clips": [ { "media": "m_third", "startSec": 4, "endSec": 10, "sound": true }, { "media": "m_second", "startSec": 0, "endSec": 7, "sound": true }, { "media": "m_first", "startSec": 12, "endSec": 21, "sound": true } ], "overlays": [ { "media": "m_list", "atSec": 0 } ] }. Their own sound is the best part; quiet music under it (0.1) and a ding or boom on a new place if it helps.
+7. Look at the result at every place: does the list name the clip that plays? Give the user the attribution of every clip for their post.
+${mode === "both" ? `Only if the user asks for AI clips, or agrees after you said that too few real ones were found: generate_video with the best video model in list_models (a Seedance model if it has one, otherwise minimax-h3), a filmed look, with sound, the price first. No moving stills and no weaker model: they look fake at once. Then hasAiMedia: true, and tell the user to use the platform's AI label; never pass them off as real.` : `No AI clips in between: they look fake at once, and people watch this for what really happened.`}
 ${mode === "both" ? `
 ## With AI clips and stories
 - Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.
