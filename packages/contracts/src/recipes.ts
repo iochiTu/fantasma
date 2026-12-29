@@ -39,5 +39,6 @@ export const accountRecipeSchema = z.object({
     requires: z.array(z.enum(["images", "clips", "voice", "music", "captions", "footage", "custom_graphics", "local_files"])).optional()
         .describe("Essential techniques. Use custom_graphics for animated maps, countdowns, code or layered overlays requiring a computer."),
     formatId: label.optional().describe("Keep the source format for a studied reference, so the same originality checks apply."),
+    exampleVideoId: label.optional().describe("Optional finished video in this account, only when the user wants to keep it as an example."),
 }).strict();
 export type AccountRecipe = z.infer<typeof accountRecipeSchema>;

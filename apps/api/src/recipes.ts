@@ -29,12 +29,17 @@ export class RecipeService {
     }
 
     async read(userId: string, id: string, version?: number) {
-        const { rows: [row] } = await this.db.query(`SELECT v.*, r.version AS current_version FROM video_recipes r
+        const { rows: [row] } = await this.db.query(`SELECT v.*, r.version AS current_version,
+            (SELECT p.id FROM productions p WHERE p.user_id = r.user_id AND p.status = 'done'
+                AND p.plan->'recipe'->>'id' = r.id AND p.plan->'recipe'->>'version' = v.version::text
+                ORDER BY p.finished_at DESC LIMIT 1) AS latest_video
+            FROM video_recipes r
             JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = COALESCE($3, r.version)
             WHERE r.user_id = $1 AND r.id = $2`, [userId, id, version ?? null]);
         if (!row) throw refuse("no_such_recipe");
         const recipe = accountRecipeSchema.parse(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
-        return { id, ...revision(row), currentVersion: Number(row.current_version), recipe };
+        return { id, ...revision(row), currentVersion: Number(row.current_version), recipe,
+            produced: Boolean(row.latest_video), ...(row.latest_video ? { latestVideoId: String(row.latest_video) } : {}) };
     }
 
     async history(userId: string, id: string) {
@@ -54,7 +59,7 @@ export class RecipeService {
         const recipe = accountRecipeSchema.parse(content);
         const names = recipe.inputs?.map(input => input.name.toLowerCase()) ?? [];
         if (new Set(names).size !== names.length) throw refuse("recipe_inputs");
-        const { formatId, ...directions } = recipe;
+        const { formatId, exampleVideoId, ...directions } = recipe;
         const text = JSON.stringify([directions, summary]);
         if (RECIPE_SECRET.test(text) || /https?:\/\/|data:\w+\/|[\\/](?:users|home)[\\/]|\b(?:m|st|job|a|pv)_[0-9a-f]{8,}\b/i.test(text)) throw refuse("recipe_private");
         const id = edit?.id ?? `vr_${randomUUID()}`, version = (edit?.expectedVersion ?? 0) + 1;
@@ -65,6 +70,11 @@ export class RecipeService {
             if (edit) await this.current(tx, userId, edit);
             const taken = await tx.query("SELECT id FROM video_recipes WHERE user_id = $1 AND lower(title) = lower($2) AND id <> $3", [userId, recipe.title, id]);
             if (taken.rows.length) throw refuse("recipe_name_taken");
+            if (exampleVideoId) {
+                const { rows: [example] } = await tx.query("SELECT plan->>'formatId' AS format_id FROM productions WHERE user_id = $1 AND id = $2 AND status = 'done'", [userId, exampleVideoId]);
+                if (!example) throw refuse("recipe_example");
+                if (example.format_id && example.format_id !== formatId) throw refuse("recipe_format");
+            }
             if (formatId) {
                 const format = await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, formatId]);
                 if (!format.rows.length) throw refuse("no_such_format");

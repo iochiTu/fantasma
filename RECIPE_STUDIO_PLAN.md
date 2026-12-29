@@ -18,8 +18,8 @@ A creator can teach one assistant a video format, then ask another to make an or
 | 1B | Hosted recipe tools, discovery, local and account separation | Implemented, awaiting verification |
 | 1C | Cross-assistant management, history, conflict and privacy checks | Practice MCP checks passed, live devices pending |
 | 2A | Conversation to original script, production defaults and pinned revision | Practice planning checks passed |
-| 2B | Extract from a production, refine, duplicate and combine recipes | Next |
-| 2C | Preview, execution capabilities, guide, acceptance and handoff | Planned |
+| 2B | Extract from a production, refine, duplicate and combine recipes | Mock production verified, creator review pending |
+| 2C | Preview, execution capabilities, guide, acceptance and handoff | Next |
 
 ## Implementation notes
 
@@ -27,9 +27,13 @@ A creator can teach one assistant a video format, then ask another to make an or
 
 ## Local verification
 
+- Mock production completed under its 40-credit quote (40 simulated credits used). Verified inheritance of a built-in track, caption style and visual preset, rejection of unfinished sources, optional example linking, retrieval after deletion and account removal clearing both recipe tables. The renderer returned placeholder bytes. This checks orchestration only.
+
 - Using the Agent plugin practice server with PGlite and mock providers, two separate authenticated MCP connections shared a recipe. A different user could neither see nor modify it. Checked duplicate names, a private path, stale update and deletion, restore, old version reads, removal and revoked credentials. Management cost zero credits. The first run uncovered a PGlite SELECT row count difference, fixed before rerunning. The five plugin skill checks passed.
 
 ## Tool details
+
+- 2B. Ask `get_video` for `script: true` to inspect timing, scene direction and settings. The Agent generalizes instructions and calls `save_account_recipe` with `fromVideoId` to inherit safe production defaults. It can link a finished example by request. Reading a revision reports `produced` and, when available, `latestVideoId`. Combining formats is an Agent writing task. Keep each source separate and save under a new name.
 
 - 2A. Read the recipe, write an original script following its instructions, then pass `recipeId`, `recipeVersion`, `inputs` (an object of episode strings), `brief` and `script` to `plan_video`. The server validates inputs and applies supported defaults. The assistant interprets creative rules. Plans with a recipe require an assistant-written script to avoid unrequested paid drafting. Production keeps the recipe identity, revision, title and episode values. No later recipe lookup is needed to finish it.
 - Practice run with two connections verified lookup, required inputs, script requirement, account isolation, language change, aspect override, old plan after rename or deletion and zero planning charges. A duration target is a preference, actual timing follows the shots.

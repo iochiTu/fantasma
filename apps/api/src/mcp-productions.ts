@@ -1,6 +1,6 @@
 import {
     ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, askWhatNext, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
-    type ProductionWait, type Shot, type StoryRecord,
+    BUILTIN_BGM_IDS, CAPTION_LOOKS, type AccountRecipe, type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { ADDS, CHANGES, LONG_VIDEO_NOTE, READS, STARTS, agentFile, type Tools } from "./mcp-common";
@@ -10,6 +10,18 @@ import { SHOWS_CARD } from "./video-card";
 import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
 
 const videoId = z.string().min(1).max(100);
+
+/** Settings worth proposing when the assistant turns an episode into a format. No cast, script, references or personal assets. */
+export function recipeSettings(story: StoryRecord, { plan }: ProductionRow, musicModel?: string): NonNullable<AccountRecipe["defaults"]> {
+    const { voice, preset, captionStyle, musicAssetId } = story.style;
+    const captions = story.style.captions === false ? "off" : (Object.keys(CAPTION_LOOKS) as (keyof typeof CAPTION_LOOKS)[])
+        .find(key => CAPTION_LOOKS[key].animation === captionStyle?.animation);
+    const music = musicAssetId ? BUILTIN_BGM_IDS.find(id => musicModel === `builtin:${id}`) : "none";
+    return {
+        kind: plan.kind, version: plan.version, targetSec: story.targetSec, language: story.contentLocale, aspectRatio: story.aspect,
+        ...(preset ? { look: { preset } } : {}), ...(voice ? { voice } : {}), ...(captions ? { captions } : {}), ...(music ? { music } : {}),
+    };
+}
 const round = (value: number) => Math.round(value * 10) / 10;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
@@ -64,7 +76,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
             case "done": {
                 const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
                 const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}", its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
-                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}`;
+                const reuse = row.plan.recipe ? " Change this episode only unless the user asks you to update the recipe." : " If they like this new format, offer to save it as a recipe. Only on request, read get_video with script true and follow get_guide topic recipes.";
+                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}${reuse}`;
             }
         }
     };
@@ -88,7 +101,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
         const [rendered] = row.status === "done" ? await store.assetsForJobs(state.parts["render:video"]?.jobs.slice(-1) ?? []) : [];
         const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
         const like = planned && plan.formatId ? await services.formats.find(user.id, plan.formatId) : undefined;
-        const lengths = like ? plannedShotLengths(story, plan, models) : [];
+        const lengths = like || details ? plannedShotLengths(story, plan, models) : [];
         const warnings = planned ? [...state.warnings, ...(serverCanJoin(story, plan, models) || plan.ownShotIds.length ? [] : [`${LONG_VIDEO_NOTE} Tell the user before they agree to the price.`]), ...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
             lengthSec: plannedLength(story, plan, models), shots: shots.length, firstSec: lengths[0] ?? 0, words: spokenWords(lines.map((shot) => shotVoiceLine(shot)).join(" ")),
         }, Math.min(...storyClipLengths(models))) : [])] : state.warnings;
@@ -109,7 +122,11 @@ export function registerProductionTools({ server, run, runForCard, services, use
                 ...(row.errorCode ? { errorCode: row.errorCode, message: i18n.t(`errors:${row.errorCode}`) } : {}),
                 spentCredits: spent, ...(most === undefined ? {} : { maxCredits: most }),
             },
-            ...(showPictures ? { script: shots.map((shot, index) => viewShot(story, row, shot, index, clips)) } : {}),
+            ...(details ? { recipeSettings: recipeSettings(story, row), ...(plan.formatId ? { formatId: plan.formatId } : {}) } : {}),
+            ...(showPictures ? { script: shots.map((shot, index) => ({
+                ...viewShot(story, row, shot, index, clips),
+                ...(details ? { seconds: lengths[index], camera: shot.camera, transition: shot.transition } : {}),
+            })) } : {}),
             ...(showPictures && story.cast.length ? { cast: story.cast.map(({ name, description, refAssetIds }) => ({ name, description, ...(refAssetIds.length ? { refAssetIds } : {}) })) } : {}),
             ...(planned || row.waitingFor ? { price, balance: balance.available } : {}),
             ...(versions.length > 1 ? { versions } : {}),
