@@ -17,8 +17,8 @@ A creator can teach one assistant a video format, then ask another to make an or
 | 1A | Account ownership, shared contract, immutable revisions, cleanup | Implemented, awaiting verification |
 | 1B | Hosted recipe tools, discovery, local and account separation | Implemented, awaiting verification |
 | 1C | Cross-assistant management, history, conflict and privacy checks | Practice MCP checks passed, live devices pending |
-| 2A | Conversation to original script, production defaults and pinned revision | Next |
-| 2B | Extract from a production, refine, duplicate and combine recipes | Planned |
+| 2A | Conversation to original script, production defaults and pinned revision | Practice planning checks passed |
+| 2B | Extract from a production, refine, duplicate and combine recipes | Next |
 | 2C | Preview, execution capabilities, guide, acceptance and handoff | Planned |
 
 ## Implementation notes
@@ -30,6 +30,9 @@ A creator can teach one assistant a video format, then ask another to make an or
 - Using the Agent plugin practice server with PGlite and mock providers, two separate authenticated MCP connections shared a recipe. A different user could neither see nor modify it. Checked duplicate names, a private path, stale update and deletion, restore, old version reads, removal and revoked credentials. Management cost zero credits. The first run uncovered a PGlite SELECT row count difference, fixed before rerunning. The five plugin skill checks passed.
 
 ## Tool details
+
+- 2A. Read the recipe, write an original script following its instructions, then pass `recipeId`, `recipeVersion`, `inputs` (an object of episode strings), `brief` and `script` to `plan_video`. The server validates inputs and applies supported defaults. The assistant interprets creative rules. Plans with a recipe require an assistant-written script to avoid unrequested paid drafting. Production keeps the recipe identity, revision, title and episode values. No later recipe lookup is needed to finish it.
+- Practice run with two connections verified lookup, required inputs, script requirement, account isolation, language change, aspect override, old plan after rename or deletion and zero planning charges. A duration target is a preference, actual timing follows the shots.
 
 - 1B. `apps/api/src/mcp-recipes.ts` exposes `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. Use `edit: {id, expectedVersion}` plus complete content to update. Omit edit and choose a fresh title for an independent copy. Local `save_recipe` still writes only to this computer.
 

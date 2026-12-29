@@ -52,6 +52,8 @@ export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxD
 const ISSUE_HINTS: Record<string, string> = {
     no_such_recipe: "No such recipe or revision here. Try list_account_recipes or recipe_history.",
     recipe_changed: "Another edit has been saved. Read the latest recipe, preserve its changes and check conflicts with the user.",
+    recipe_script: "Read the recipe. Write the original script yourself using its steps and the episode inputs, then include script in plan_video. This avoids a paid text draft.",
+    recipe_format: "Keep the recipe's reference format. To use a different reference, first make a separate recipe.",
     recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
     recipe_inputs: "Give each recipe input a distinct name. Supply the required values from the episode request.",
     recipe_private: "Leave credentials, file paths, private links and episode-specific file references out of the reusable directions.",

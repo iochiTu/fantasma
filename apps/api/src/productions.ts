@@ -3,7 +3,7 @@ import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
     brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
-    type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
+    accountRecipeId, recipeVersion, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
@@ -16,6 +16,7 @@ import type { FormatService } from "./formats";
 import type { JobService } from "./jobs";
 import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState } from "./production-store";
 import type { PushService } from "./push";
+import type { RecipeService } from "./recipes";
 import type { AssetRow, JobRow, Store, UserRow } from "./store";
 import type { StoryService } from "./stories";
 import { storyCharacterInput, storyLocationInput, type StoryEdits } from "./story-edits";
@@ -94,6 +95,9 @@ export const planVideoInput = {
     template: z.enum(VIDEO_TEMPLATE_IDS).optional().describe(`A proven order of shots with a look and voice to match: ${VIDEO_TEMPLATE_IDS.map((name) => `${name} (${VIDEO_TEMPLATE_PLANS[name].for})`).join(", ")}. get_guide topic "templates" says what each shot does.`),
     brand: z.boolean().optional().describe("false: without the look saved with save_brand, which every new video gets by itself. true: also for storyId."),
     formatId: planFormatInput,
+    recipeId: accountRecipeId.optional().describe("Use read_account_recipe first. Write a fresh script following its steps. Only supply settings that override the recipe for this episode."),
+    recipeVersion: recipeVersion.optional().describe("Pin the exact version you read with recipeId."),
+    inputs: z.record(z.string(), z.string().trim().min(1)).optional().describe("Episode values by recipe input name. Use them in your script."),
     storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
 };
 const planSchema = z.object(planVideoInput).strict();
@@ -196,6 +200,7 @@ type PartKind = "sheet" | "picture" | "voice" | "clip" | "render";
 const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTERNAL"]);
 
 export type ProductionDeps = {
+    recipes: RecipeService;
     database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService; formats: FormatService; brands: BrandService;
     devices: Pick<DeviceRenderJobs, "available">; push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
 };
@@ -274,7 +279,24 @@ export class ProductionService {
 
     /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
     async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
-        const given = planSchema.parse(input);
+        const episodeRequest = planSchema.parse(input);
+        const { recipeId, recipeVersion, inputs = {} } = episodeRequest;
+        if (!recipeId && (recipeVersion || episodeRequest.inputs)) throw refuse("recipeId", "no_such_recipe");
+        const saved = recipeId ? await this.deps.recipes.read(user.id, recipeId, recipeVersion) : undefined;
+        const recipe = saved?.recipe;
+        if (recipe) {
+            const fields = recipe.inputs ?? [];
+            const missing = fields.filter(field => !field.optional && !Object.hasOwn(inputs, field.name));
+            const unknown = Object.keys(inputs).filter(name => !fields.some(field => field.name === name));
+            if (missing.length || unknown.length) throw refuse("inputs", "recipe_inputs: " + [...missing.map(field => field.name), ...unknown].join(", "));
+            if (!episodeRequest.script) throw refuse("script", "recipe_script");
+            if (recipe.formatId && episodeRequest.formatId && recipe.formatId !== episodeRequest.formatId) throw refuse("formatId", "recipe_format");
+        }
+        const given = recipe ? planSchema.parse({
+            ...recipe.defaults, ...episodeRequest,
+            ...(recipe.formatId ? { formatId: recipe.formatId } : {}),
+            ...(recipe.defaults?.look ? { look: { ...recipe.defaults.look, ...episodeRequest.look } } : {}),
+        }) : episodeRequest;
         const { stories, edits, formats, brands } = this.deps;
         const like = given.formatId ? await formats.get(user.id, given.formatId, "formatId") : undefined;
         if (like) await formats.refuseCopies(user, like, scriptTexts(given), apiKeyId);
@@ -336,7 +358,12 @@ export class ProductionService {
             });
             return await this.db.create({
                 userId: user.id, apiKeyId, storyId, state,
-                plan: { ...base, clipShotIds, ...(like ? { formatId: like.id } : {}), ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}), notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" },
+                plan: {
+                    ...base, clipShotIds, ...(like ? { formatId: like.id } : {}),
+                    ...(saved ? { recipe: { id: saved.id, version: saved.version, title: saved.recipe.title, inputs } } : {}),
+                    ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
+                    notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p",
+                },
             });
         } catch (error) {
             // Nothing half-planned stays behind in the user's stories.

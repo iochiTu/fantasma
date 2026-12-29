@@ -97,6 +97,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
         return {
             video: {
                 id: row.id, storyId: story.id, title: story.title, status: row.status, ...(making ? { step: row.step } : {}), kind: plan.kind, version: plan.version,
+                ...(plan.recipe ? { recipe: plan.recipe } : {}),
                 aspectRatio: story.aspect, language: story.contentLocale, lengthSec: round(state.joinedSec ?? rendered?.durationSec ?? plannedLength(story, plan, models)),
                 ...(making ? { made: {
                     pictures: count(picturesToMake(story, plan), shots.length - plan.ownShotIds.length), voices: count(voicesToMake(story), lines.length),
@@ -170,7 +171,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
         return {
             videos: await Promise.all(rows.map(async (row) => {
                 const story = await stories.get(user.id, row.storyId);
-                return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
+                return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status,
+                    ...(row.plan.recipe ? { recipe: row.plan.recipe } : {}), ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
             })),
             next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
         };

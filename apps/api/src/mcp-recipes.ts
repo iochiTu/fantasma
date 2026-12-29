@@ -21,7 +21,10 @@ export function registerRecipeTools({ server, services: { recipes }, user, run }
         description: "Read a private recipe including its settings and creative instructions. Free, in any chat signed into this account.",
         inputSchema: { id: accountRecipeId, version: recipeVersion.optional().describe("Omit for the latest. For a past revision see recipe_history.") },
         annotations: READS,
-    }, ({ id, version }) => run(async () => ({ ...await recipes.read(user.id, id, version), note })));
+    }, ({ id, version }) => run(async () => ({
+        ...await recipes.read(user.id, id, version), note,
+        next: "For a video, collect missing required inputs. Write a new script from the steps. Pass recipeId, recipeVersion, inputs and script to plan_video. Mention the recipe and quote the price before starting. For recipe design alone, stop before planning media.",
+    })));
 
     server.registerTool("save_account_recipe", {
         title: "Save a private recipe",
