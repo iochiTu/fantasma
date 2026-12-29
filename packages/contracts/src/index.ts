@@ -20,6 +20,7 @@ export * from "./formats";
 export * from "./generation";
 export * from "./json-schema";
 export * from "./legal";
+export * from "./map-page";
 export * from "./productions";
 export * from "./push";
 export * from "./ranking-page";
