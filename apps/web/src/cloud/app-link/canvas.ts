@@ -19,6 +19,7 @@ import { flushAssetWrites, useAssetStore, type Asset } from "@workbench/stores/u
 import { decodeGroupModel, encodeGroupModel, useConfigStore } from "@workbench/stores/use-config-store";
 import { NODE_DEFAULT_SIZE } from "@infinite-canvas/shared/canvas/schema/node-specs";
 import { CLOUD_GROUP_ID, catalogEntry, workbenchCapability } from "../channels";
+import { localEntryNamed } from "../this-computer/state";
 import { closestAspectRatio } from "../generation-options";
 import { generationCredits } from "../generation-options";
 import { whenFilesLoaded } from "../stories/local-store";
@@ -113,7 +114,7 @@ const kindOf = (node: CanvasNodeData) => node.type as "image" | "video" | "audio
 /** The settings an item is made with, and its model among ours. */
 function entryFor(node: Pick<CanvasNodeData, "type" | "metadata">, kind: "image" | "video" | "audio") {
     const config = buildGenerationConfig(useConfigStore.getState().config, node as CanvasNodeData, kind), selected = decodeGroupModel(config.model);
-    const entry = selected?.groupId === CLOUD_GROUP_ID ? catalogEntry(selected.model) : undefined;
+    const entry = selected?.groupId === CLOUD_GROUP_ID ? catalogEntry(selected.model) : localEntryNamed(config.model);
     return { config, entry: entry && workbenchCapability(entry) === kind ? entry : undefined };
 }
 

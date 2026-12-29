@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { AspectRatio } from "@fantasmai/contracts";
+import type { AspectRatio, LocalModelNeed } from "@fantasmai/contracts";
 import { z } from "zod";
 import { Comfy, type MadeKind } from "./comfy";
 import { findGraphics } from "./graphics";
@@ -31,7 +31,10 @@ export const localVideoInput = {
     seed: z.number().int().min(0).max(4_294_967_295).optional().describe("The same seed and words give the same clip. Leave it out for a new one."),
 };
 
-export type AiClipRequest = { prompt: string; image?: LocalMedia; lastImage?: LocalMedia; aspectRatio?: AspectRatio; seconds?: number; size?: "draft" | "full"; seed?: number; name: string };
+/** What is needed of a picture a model works from. */
+export type Picture = Pick<LocalMedia, "path" | "contentType" | "width" | "height">;
+/** `sound` false: a silent clip, also from a model that makes the sound. */
+export type AiClipRequest = { prompt: string; image?: Picture; lastImage?: Picture; aspectRatio?: AspectRatio; seconds?: number; size?: "draft" | "full"; sound?: boolean; seed?: number; name: string };
 type Ready<Model = LocalVideoModel> = { model: Model; comfy: Comfy };
 type OrAnswer<Model> = { ready: Ready<Model>; answer?: undefined } | { ready?: undefined; answer: Record<string, unknown> };
 type Work = { signal: AbortSignal; onProgress(progress: number): void };
@@ -54,6 +57,14 @@ async function openFor(spec: StudioModel, kind: MadeKind, find: () => Promise<Co
     const { missing } = await comfy.models(files);
     if (missing.length) return stop({ needs: listed(missing), next: `ComfyUI is open, but ${name} isn't downloaded yet (${Math.ceil(missing.reduce((sum, { gb }) => sum + gb, 0))} GB are missing). ${howToDownload(spec)} ${theirMove(kind)} Then call this again.` });
     return { comfy };
+}
+
+/** The same for the web app, which has the words itself (website.ts). */
+export async function needsOf({ leastComfyUI, files }: StudioModel, comfy: Comfy | undefined): Promise<LocalModelNeed | undefined> {
+    if (!comfy) return { what: "comfyui" };
+    if (!newEnough(comfy.version, leastComfyUI)) return { what: "update", version: leastComfyUI };
+    const { missing } = await comfy.models(files);
+    return missing.length ? { what: "files", gb: Math.ceil(missing.reduce((sum, { gb }) => sum + gb, 0)), files: missing.map(({ url, folder, gb }) => ({ file: url.split("/").pop()!, folder, gb })) } : undefined;
 }
 
 /** The files a graph names, read again when its turn comes. */
@@ -104,7 +115,10 @@ export class AiClips {
         const seed = request.seed ?? randomInt(2 ** 32);
         const files = await filesFor(spec, comfy);
         const [firstFrame, lastFrame] = [image && await comfy.upload(image.path, image.contentType), lastImage && await comfy.upload(lastImage.path, lastImage.contentType)];
-        const made = await comfy.run(spec.graph({ prompt: request.prompt, width, height, frames, seed, firstFrame, lastFrame }, files), { signal, onProgress });
+        const graph = spec.graph({ prompt: request.prompt, width, height, frames, seed, firstFrame, lastFrame }, files);
+        // Sound nobody asks for isn't decoded either: ComfyUI runs only what the saved file needs.
+        if (request.sound === false) delete graph.clip.inputs.audio;
+        const made = await comfy.run(graph, { signal, onProgress });
         const clip = await save(request.name, (path) => comfy.save(made, path, signal)), full = spec.sizes.full[shape];
         // A draft counts for as much of a full clip as it has of its picture.
         await computer.measured(model, (frames / 24) * ((width * height) / (full[0] * full[1])), Date.now() - began);
@@ -118,7 +132,7 @@ export const localImageInput = {
     aspectRatio: z.enum(["16:9", "9:16", "1:1"]).optional().describe("Default: the first reference's shape, else 9:16. Make it the video's shape."),
     seed: z.number().int().min(0).max(4_294_967_295).optional().describe("The same seed, words and references give the same picture. Leave it out for a new one."),
 };
-export type AiPictureRequest = { prompt: string; references: LocalMedia[]; aspectRatio?: AspectRatio; seed?: number; name: string };
+export type AiPictureRequest = { prompt: string; references: Picture[]; aspectRatio?: AspectRatio; seed?: number; name: string };
 
 export class AiPictures {
     constructor(private readonly deps: {

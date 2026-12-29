@@ -1824,6 +1824,7 @@
         "stop": "停止开始新任务",
         "cost": "需要 {{credits}}。",
         "hint": "从此页面分批开始，请保持页面打开直到全部开始。已开始的即使关闭页面也会完成。",
+        "hintHere": "由这台电脑逐个制作。请保持此页面打开，直到全部完成。",
         "start": "开始"
       },
       "keyframes": {
@@ -3303,6 +3304,82 @@
       "actionFailed": "没有成功，请重试。",
       "image": "图片 {{number}}",
       "askAssistant": "想修改的话，在对话里告诉你的助手。"
+    },
+    "thisComputer": {
+      "title": "这台电脑",
+      "intro": "用你自己的显卡制作图片和视频片段。不消耗积分，提示词和图片也不会离开这台电脑。",
+      "needed": "适用于配有 NVIDIA 显卡的 Windows 或 Linux 电脑，显存最好在 12 GB 以上。请使用 Chrome 或 Edge。",
+      "free": "免费",
+      "freeHint": "在这台电脑上制作，不消耗积分",
+      "scriptHint": "通过这台电脑上的 Fantasmai 应用，在你自己的显卡上运行。",
+      "steps": {
+        "download": "把适用于这台电脑的 Fantasmai 应用下载到“下载”文件夹。",
+        "downloadAction": "下载应用",
+        "node": "需要 Node.js 22 或更高版本。如果你已经在助手里使用它，就不用再下载了。",
+        "run": "在终端（Windows 上是 PowerShell）里运行下面的命令，创作期间不要关闭窗口：",
+        "connect": "点击“连接”。如果浏览器询问是否允许此网站访问这台电脑上的应用，请选择允许。"
+      },
+      "connect": "连接",
+      "connecting": "正在连接…",
+      "check": "重新检查",
+      "turnOff": "停止使用这台电脑",
+      "connected": "已连接：{{card}}，{{gb}} GB",
+      "noCard": "已连接，但没有找到能制作图片或视频片段的显卡。",
+      "comfyui": "还需要一个程序：ComfyUI，它免费，负责运行模型。请安装并打开它，保持打开状态。",
+      "comfyuiAction": "获取 ComfyUI",
+      "models": "模型",
+      "kinds": {
+        "image": "图片",
+        "video": "视频片段"
+      },
+      "works": {
+        "well": "运行流畅",
+        "slow": "在这台电脑上较慢",
+        "no": "这台电脑带不动"
+      },
+      "ready": "已就绪。",
+      "took": {
+        "image": "已就绪。上一张图片用了约 {{time}}。",
+        "video": "已就绪。上一个片段每秒视频用了约 {{time}}。"
+      },
+      "credit": "模型开发方要求你在发布时附上这句说明：{{credit}}",
+      "needs": {
+        "comfyui": "打开 ComfyUI 后即可使用。",
+        "update": "ComfyUI 版本过旧。请更新到 {{version}} 或更高版本，然后重新启动。",
+        "files": "尚未下载（{{gb}} GB）。在 ComfyUI 中打开 Templates，搜索“{{template}}”并打开，然后为每个缺少的文件点击 Download。",
+        "licence": "它的许可证不允许在以下地区使用，也不允许在那里展示它制作的片段：{{places}}。请确认你不属于这种情况并同意其条款后再接受。"
+      },
+      "readLicence": "阅读许可证",
+      "acceptLicence": "我接受许可证",
+      "useFirst": "优先使用",
+      "usedFirst": "正在优先使用",
+      "where": "凡是能选择模型的地方都可以选用这些模型：画布、创作页面、短视频和故事。选择“优先使用”后，新的图片或片段会默认使用该模型。配音和脚本仍由你平时使用的模型生成。",
+      "problems": {
+        "unreachable": "这台电脑上的 Fantasmai 应用没有响应。请用下面的命令启动它，并保持窗口打开。如果浏览器询问，请允许此网站访问它。",
+        "denied": "浏览器不允许此网站访问这台电脑上的应用。请打开地址栏旁的网站设置，允许访问后再重新连接。",
+        "browser": "Safari 不允许网站访问这台电脑上的应用。请在 Chrome 或 Edge 中打开 Fantasmai。",
+        "version": "这台电脑上的 Fantasmai 应用与此页面的版本不一致。请刷新页面，重新下载应用并重新启动。",
+        "failed": "这台电脑上的 Fantasmai 应用出了问题。请重新启动它，然后再试一次。"
+      },
+      "errors": {
+        "not_ready": "此模型在这台电脑上还没有准备好。请查看“设置 → 这台电脑”。",
+        "bad_request": "这台电脑上的应用无法制作此内容。",
+        "bad_picture": "这台电脑上的应用无法读取图片。",
+        "too_long": "图片太大，这台电脑上的应用无法处理。",
+        "unknown_job": "这台电脑上的应用重新启动过，此内容已丢失。请重新制作。",
+        "not_finished": "尚未完成。",
+        "failed": "这台电脑没能制作成功。",
+        "unreachable": "这台电脑上的 Fantasmai 应用没有运行。请查看“设置 → 这台电脑”。",
+        "version": "这台电脑上的 Fantasmai 应用与此页面的版本不一致。请查看“设置 → 这台电脑”。",
+        "tooManyPictures": "给 {{model}} 的图片太多了，最多 {{most}} 张。",
+        "onlyFrames": "{{model}} 从一张图片开始制作片段，不支持参考图片。请使用首帧模式或换一个模型。",
+        "noMedia": "{{model}} 不能根据视频或声音制作。"
+      },
+      "notice": {
+        "title": "你有性能不错的显卡吗？",
+        "hint": "在这台电脑上制作图片和视频片段，不消耗积分。",
+        "action": "去设置"
+      }
     }
   },
   "agent": {

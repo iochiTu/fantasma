@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { THIS_COMPUTER_ADDRESS } from "@fantasmai/contracts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const headers = read("../../../deploy/fly/web-security-headers.conf");
@@ -22,6 +23,10 @@ test("every inline script in index.html is allowed by its hash, and nothing else
 test("scripts load only from the app's own origin: no third-party host, which could serve an attacker's code", () => {
     const sources = directive("script-src").split(/\s+/).slice(1);
     assert.deepEqual(sources.filter((source) => source !== "'self'" && !/^'sha256-[A-Za-z0-9+/]+=*'$/.test(source)), []);
+});
+
+test("of plain http addresses, only the local app on the visitor's own computer may be asked", () => {
+    assert.deepEqual(directive("connect-src").split(/\s+/).filter((source) => source.startsWith("http:")), [THIS_COMPUTER_ADDRESS]);
 });
 
 test("the app can't be framed and plugins and base tags can't be injected", () => {

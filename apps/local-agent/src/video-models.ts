@@ -60,7 +60,7 @@ export type VideoModel = StudioModel & {
     /** For the user, in plain words. */
     about: string; licence: string;
     /** Where the licence isn't given: the user says they are elsewhere, and accept it, before the model is used. */
-    notIn?: string; licenceUrl?: string; credit?: string;
+    notIn?: string; notInRegions?: string[]; licenceUrl?: string; credit?: string;
     sound: boolean; lastFrame: boolean;
     leastSec: number; mostSec: number;
     frames(seconds: number): number;
@@ -101,7 +101,7 @@ export const VIDEO_MODELS: Record<LocalVideoModel, VideoModel> = {
     "minimax-h3": {
         name: "MiniMax H3", maker: "MiniMax", about: "The best quality: clips of 5 to 15 seconds in 768p, with voices and sound.",
         licence: "MiniMax H3 Community License: free for businesses with less than 20 million US dollars of revenue a year",
-        notIn: "the United States, the European Union, the United Kingdom and South Korea", licenceUrl: "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE", credit: "Powered by MiniMax H3",
+        notIn: "the United States, the European Union, the United Kingdom and South Korea", notInRegions: ["US", "EU", "GB", "KR"], licenceUrl: "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE", credit: "Powered by MiniMax H3",
         sound: true, lastFrame: true, leastSec: 5, mostSec: 15, template: "MiniMax H3: Image to Video", leastComfyUI: "0.30.0",
         files: {
             video: {

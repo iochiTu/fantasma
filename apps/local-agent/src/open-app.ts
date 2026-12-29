@@ -7,7 +7,7 @@ import { UserError, type Library } from "./library";
 
 declare const __WEB_URL__: string;
 /** The web app this file was built for (build.mjs). */
-const BUILT_FOR = typeof __WEB_URL__ === "string" ? __WEB_URL__ : "";
+export const BUILT_FOR = typeof __WEB_URL__ === "string" ? __WEB_URL__ : "";
 
 export const openAppInput = {
     page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work in their browser (\"Let my assistants use this browser\"). library: Assets."),

@@ -1866,6 +1866,7 @@
         "stop": "Parar de iniciar",
         "cost": "Custa {{credits}}.",
         "hint": "Começa por esta página, poucos de cada vez, então deixe-a aberta até que todos tenham começado. Os que já começaram terminam mesmo se você fechá-la.",
+        "hintHere": "Este computador cria uma de cada vez. Deixe esta página aberta até que todas estejam prontas.",
         "start": "Começar"
       },
       "keyframes": {
@@ -3372,6 +3373,82 @@
       "actionFailed": "Não funcionou. Tente de novo.",
       "image": "Imagem {{number}}",
       "askAssistant": "Para mudar algo, diga ao seu assistente no chat."
+    },
+    "thisComputer": {
+      "title": "Este computador",
+      "intro": "Crie imagens e clipes na sua própria placa de vídeo. Eles não gastam créditos, e seus prompts e imagens não saem deste computador.",
+      "needed": "Para computadores com Windows ou Linux e placa de vídeo NVIDIA, de preferência com 12 GB de memória ou mais. Funciona no Chrome e no Edge.",
+      "free": "Grátis",
+      "freeHint": "Criado neste computador, sem créditos",
+      "scriptHint": "Roda na sua própria placa de vídeo pelo app do Fantasmai neste computador.",
+      "steps": {
+        "download": "Baixe o app do Fantasmai para este computador na pasta Downloads.",
+        "downloadAction": "Baixar o app",
+        "node": "Ele precisa do Node.js 22 ou mais recente. Se você já o usa com um assistente, já tem tudo.",
+        "run": "Execute isto em um terminal (PowerShell no Windows) e deixe a janela aberta enquanto cria:",
+        "connect": "Clique em Conectar. Se o navegador perguntar se este site pode acessar apps neste computador, permita."
+      },
+      "connect": "Conectar",
+      "connecting": "Conectando…",
+      "check": "Verificar de novo",
+      "turnOff": "Parar de usar este computador",
+      "connected": "Conectado: {{card}}, {{gb}} GB",
+      "noCard": "Conectado, mas nenhuma placa de vídeo capaz de criar imagens ou clipes foi encontrada.",
+      "comfyui": "Falta um programa: o ComfyUI, que é gratuito e roda os modelos. Instale, abra e deixe aberto.",
+      "comfyuiAction": "Obter o ComfyUI",
+      "models": "Modelos",
+      "kinds": {
+        "image": "Imagens",
+        "video": "Clipes"
+      },
+      "works": {
+        "well": "Funciona bem aqui",
+        "slow": "Lento neste computador",
+        "no": "Pesado demais para este computador"
+      },
+      "ready": "Pronto.",
+      "took": {
+        "image": "Pronto. A última imagem levou cerca de {{time}}.",
+        "video": "Pronto. O último clipe levou cerca de {{time}} para cada segundo de vídeo."
+      },
+      "credit": "O criador do modelo pede esta nota junto do que você publicar: {{credit}}",
+      "needs": {
+        "comfyui": "Abra o ComfyUI para usá-lo.",
+        "update": "Seu ComfyUI é antigo demais para ele. Atualize para a versão {{version}} ou mais recente e inicie de novo.",
+        "files": "Ainda não foi baixado ({{gb}} GB). No ComfyUI, abra Templates, procure “{{template}}”, abra e clique em Download em cada arquivo que faltar.",
+        "licence": "A licença não permite usá-lo, nem mostrar seus clipes, nestes lugares: {{places}}. Aceite somente se isso não se aplica a você e se concorda com os termos."
+      },
+      "readLicence": "Ler a licença",
+      "acceptLicence": "Aceito a licença",
+      "useFirst": "Usar primeiro",
+      "usedFirst": "Usado primeiro",
+      "where": "Você pode escolher esses modelos onde sempre escolhe: nas telas, na página Criar e em Shorts e Histórias. “Usar primeiro” começa novas imagens ou clipes com esse modelo. Vozes e roteiros continuam vindo dos seus modelos de sempre.",
+      "problems": {
+        "unreachable": "O app do Fantasmai neste computador não respondeu. Inicie-o com o comando abaixo e deixe a janela aberta. Se o navegador perguntar, permita que este site o acesse.",
+        "denied": "Seu navegador não deixa este site acessar apps neste computador. Abra as configurações do site ao lado do endereço, permita o acesso e conecte de novo.",
+        "browser": "O Safari não deixa sites acessarem apps neste computador. Abra o Fantasmai no Chrome ou no Edge para isso.",
+        "version": "O app do Fantasmai neste computador e esta página têm versões diferentes. Recarregue a página, baixe o app de novo e reinicie-o.",
+        "failed": "O app do Fantasmai neste computador teve um problema. Reinicie-o e tente de novo."
+      },
+      "errors": {
+        "not_ready": "Este modelo não está pronto neste computador. Veja Configurações → Este computador.",
+        "bad_request": "O app deste computador não consegue criar isto.",
+        "bad_picture": "O app deste computador não conseguiu ler uma imagem.",
+        "too_long": "Uma imagem é grande demais para o app deste computador.",
+        "unknown_job": "O app deste computador foi reiniciado e isto se perdeu. Crie de novo.",
+        "not_finished": "Isto ainda não terminou.",
+        "failed": "Este computador não conseguiu criar.",
+        "unreachable": "O app do Fantasmai neste computador não está em execução. Veja Configurações → Este computador.",
+        "version": "O app do Fantasmai neste computador tem uma versão diferente desta página. Veja Configurações → Este computador.",
+        "tooManyPictures": "Imagens demais para {{model}}. O máximo que ele aceita: {{most}}.",
+        "onlyFrames": "{{model}} começa um clipe a partir de uma imagem e não segue imagens de referência. Use o modo de primeiro quadro ou outro modelo.",
+        "noMedia": "{{model}} não trabalha a partir de vídeos ou sons."
+      },
+      "notice": {
+        "title": "Você tem uma placa de vídeo potente?",
+        "hint": "Crie imagens e clipes neste computador, sem créditos.",
+        "action": "Configurar"
+      }
     }
   },
   "agent": {

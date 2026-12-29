@@ -9,13 +9,17 @@ import { openBuyCredits } from "./billing";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { useCredits } from "./credits";
 import { generationCredits } from "./generation-options";
+import { LocalGenerationCost } from "./this-computer/features";
+import { isLocalModel } from "./this-computer/models";
 
 /** The credits a Fantasmai model would use, next to the generate button; clickable red CTA when the balance is short. */
-function CloudGenerationCost({ capability, model, count, prompt, config }: GenerationCostProps) {
+function CloudGenerationCost(props: GenerationCostProps) {
+    const { capability, model, count, prompt, config } = props;
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const balance = useCredits();
     const selected = decodeGroupModel(model);
     const entry = selected?.groupId === CLOUD_GROUP_ID ? catalogEntry(selected.model) : undefined;
+    if (isLocalModel(model)) return <LocalGenerationCost {...props} />;
     if (!entry) return null;
     const credits = capability === "image" ? generationCredits(entry, { kind: "image", count })
         : capability === "video" ? generationCredits(entry, { kind: "video", seconds: clampVideoSeconds(config.videoSeconds), resolution: `${parseVideoResolution(config.vquality)}p` })

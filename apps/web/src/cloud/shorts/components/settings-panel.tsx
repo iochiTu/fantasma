@@ -17,6 +17,8 @@ import { Card, ModelSelect } from "../../stories/cards";
 import { ASPECT_CLASS, AssetAudio } from "../../stories/media";
 import { AnimatedCaptionText } from "../../stories/preview";
 import { openChannelSettings, useOwnKeyStoryModels, type StoryModelOption } from "../../stories/own-key";
+import { isLocalModel } from "../../this-computer/models";
+import { useThisComputer } from "../../this-computer/state";
 import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import type { ShortProject, VisualSourceMode } from "../store";
 import { useBuiltinAudioId } from "../audio-library";
@@ -83,10 +85,12 @@ export function SettingsPanel({ project, busy, onUpdate, onAsk }: SettingsPanelP
     const toCatalogOption = useMemo(() => (entry: ModelCatalogEntry): StoryModelOption => ({
         id: entry.id,
         label: entry.displayName,
-        badge: t(`cloud.modelsPage.tiers.${entry.tier}`),
+        badge: isLocalModel(entry.id) ? t("cloud.thisComputer.title") : t(`cloud.modelsPage.tiers.${entry.tier}`),
         catalog: entry,
     }), [t]);
 
+    // Read again when its models change.
+    useThisComputer();
     const cloud = ownKey ? undefined : cloudShortModels(project);
     const videoModels = cloud ? cloud.videoModels.map(toCatalogOption) : ownKeyModels.videoModels;
     const imageModels = cloud ? cloud.imageModels.map(toCatalogOption) : ownKeyModels.imageModels;

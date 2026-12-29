@@ -27,6 +27,8 @@ import { catalogEntries, catalogEntry } from "../channels";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
 import { discard, uploadTemporary, uploadableImage } from "../models";
+import { isLocalModel } from "../this-computer/models";
+import { localEntryNamed } from "../this-computer/state";
 import { findFile, lastFrame, localReferenceImage, readFile, saveFile } from "./files";
 import { addTake, applyShotUpdate, deriveStory, updateTake, type LocalStory, type LocalTake, type TakeTarget } from "./local-model";
 import { changeStory, fileDurationSec, libraryAsset, readStory, storyFiles, whenFilesLoaded } from "./local-store";
@@ -103,6 +105,10 @@ async function record(storyId: string, job: GenerationJob, take: Omit<LocalTake,
 }
 
 // ── Own-key takes (run directly via workbench channel scripts & browser adapters) ──
+
+/** Not a job on our server: the user's own keys, or, in either mode, a model on their own computer. */
+const isOwnTake = (modelId: string | undefined) => isOwnKeyMode() || isLocalModel(modelId);
+const mostRefs = (modelValue: string) => localEntryNamed(modelValue)?.maxReferenceImages ?? STORY_LIMITS.maxRefAssets;
 
 const activeLocalTakes = new Set<string>();
 const localTakeLockName = (takeId: string) => `fantasmai-story-local-take:${takeId}`;
@@ -203,13 +209,13 @@ export async function generateSheet(storyId: string, input: unknown): Promise<Ta
     const item = (request.target === "character" ? story.cast : story.locations).find((entry) => entry.id === request.targetId);
     if (!item) throw refused("NOT_FOUND");
     if (item.locked) throw refused("VALIDATION_FAILED");
-    if (isOwnKeyMode()) {
+    if (isOwnTake(request.modelId)) {
         await Promise.all([callScriptsReady, channelWrites.flush()]);
         const config = useConfigStore.getState().config;
         const modelValue = pickOwnKeyModel(config, "image", request.modelId);
         if (!modelValue) throw refused("MODEL_UNAVAILABLE");
         const call = resolveModelRequestConfig(config, modelValue);
-        const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, STORY_LIMITS.maxRefAssets);
+        const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, mostRefs(modelValue));
         const images = refs.map(localMediaInput);
         const prompt = sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 });
         // A character's three views sit side by side; a place is framed like the story.
@@ -242,13 +248,13 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
     const request = storyKeyframeRequestSchema.parse(input);
     const story = await current(storyId);
     const { scene, shot } = shotIn(story, shotId);
-    if (isOwnKeyMode()) {
+    if (isOwnTake(request.modelId)) {
         await Promise.all([callScriptsReady, channelWrites.flush()]);
         const config = useConfigStore.getState().config;
         const modelValue = pickOwnKeyModel(config, "image", request.modelId);
         if (!modelValue) throw refused("MODEL_UNAVAILABLE");
         const call = resolveModelRequestConfig(config, modelValue);
-        const refs = keyframeRefs(story, scene, shot, STORY_LIMITS.maxRefAssets);
+        const refs = keyframeRefs(story, scene, shot, mostRefs(modelValue));
         const images = refs.map(localMediaInput);
         const prompt = keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 });
         const size = imageSizePresets["1k"][story.aspect] ?? "1024x1024";
@@ -307,7 +313,7 @@ export async function generateClip(storyId: string, shotId: string, input: unkno
     const request = storyClipRequestSchema.parse(input);
     let story = await current(storyId);
     let { scene, shot } = shotIn(story, shotId);
-    if (isOwnKeyMode()) {
+    if (isOwnTake(request.modelId)) {
         await Promise.all([callScriptsReady, channelWrites.flush()]);
         const config = useConfigStore.getState().config;
         const modelValue = pickOwnKeyModel(config, "video", request.modelId);
@@ -319,14 +325,14 @@ export async function generateClip(storyId: string, shotId: string, input: unkno
         if (!firstFrame) throw refused("VALIDATION_FAILED");
         const refImage = localReferenceImage(firstFrame);
         const prompt = clipPrompt(story, scene, shot, { note: request.note });
-        const seconds = snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
+        const here = localEntryNamed(modelValue), seconds = snapDuration(shot.durationSec, here?.durationsSec ?? FALLBACK_CLIP_SECONDS);
         const videoConfig = {
             ...config,
             model: modelValue,
             videoModel: modelValue,
             size: story.aspect,
             videoSeconds: String(seconds),
-            vquality: "720p",
+            vquality: here ? storyClipResolution(here) : "720p",
             videoGenerateAudio: "false",
             videoMode: "frames",
         };

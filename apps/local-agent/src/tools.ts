@@ -94,7 +94,7 @@ const writes: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, i
 type Deps = { library: Library; jobs: LocalJobs; cloud: Cloud | null; page: string; speech: SpeechPage; ended?: AbortSignal; computer?: Computer; /** Tests stand in for ComfyUI. */ findComfy?: () => Promise<Comfy | undefined> };
 
 /** What this computer does well and what the user wants it to do. */
-export const thisComputer = ({ library, jobs, cloud, page }: Pick<Deps, "library" | "jobs" | "cloud" | "page">) => new Computer(library.home, { cloud: Boolean(cloud), testVideos: testVideos(page, jobs), studio: studioHere() });
+export const thisComputer = ({ library, jobs, cloud, page }: Pick<Deps, "jobs" | "cloud" | "page"> & { library: Pick<Library, "home"> }) => new Computer(library.home, { cloud: Boolean(cloud), testVideos: testVideos(page, jobs), studio: studioHere() });
 
 /** The tools that run on the user's computer. The ones that need the account are there only with an API key. */
 export function localTools({ library, jobs, cloud, page, speech, ended, computer = thisComputer({ library, jobs, cloud, page }), findComfy }: Deps): LocalTool[] {

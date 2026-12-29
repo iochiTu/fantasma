@@ -28,6 +28,9 @@ import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
 import { OUTRO_ASSET_ID, OUTRO_DURATION_SEC, defaultOutroTitle, renderOutroCardBlob } from "./branding";
+import { isLocalModel } from "../this-computer/models";
+import { preferredLocalEntry } from "../this-computer/offer";
+import { localEntries, localEntryNamed } from "../this-computer/state";
 import { clipSoundPlays, keepOwnScenes, shotSpeaksNatively, voiceReads } from "./footage";
 import { shortRenderCredits } from "./render-price";
 import {
@@ -76,19 +79,23 @@ type VisualSettings = Pick<ShortProject, "id" | "aspectRatio" | "resolution" | "
 /** Keep the model shown in Settings, the estimate and the submitted request in sync. */
 export function cloudShortModels(project: Pick<ShortProject, "imageModelId" | "videoModelId" | "animationModelId" | "speechModelId">) {
     const catalog = catalogEntries().filter((entry) => entry.enabled);
-    const videoModels = catalog.filter((entry) => entry.capabilities.includes("text_to_video"));
-    const animationModels = catalog.filter((entry) => entry.capabilities.includes("image_to_video_first"));
-    const imageModels = catalog.filter((entry) => entry.capabilities.includes("text_to_image"));
+    // The models on the user's own computer are at the end, so none is taken unless the user picked it or starts with it.
+    const offered = [...catalog, ...localEntries()], localVideo = preferredLocalEntry("video");
+    const videoModels = offered.filter((entry) => entry.capabilities.includes("text_to_video"));
+    const animationModels = offered.filter((entry) => entry.capabilities.includes("image_to_video_first"));
+    const imageModels = offered.filter((entry) => entry.capabilities.includes("text_to_image"));
     const speechModels = catalog.filter((entry) => entry.capabilities.includes("text_to_speech"));
     const video = storyVideoModel(catalog);
     const image = storyImageModel(catalog);
     return {
         videoModels, animationModels, imageModels, speechModels,
         video: videoModels.find((m) => m.id === project.videoModelId)
+            ?? localVideo
             ?? (video?.capabilities.includes("text_to_video") ? video : undefined)
             ?? videoModels.find((m) => m.tier === "fast") ?? videoModels[0],
-        animation: animationModels.find((m) => m.id === project.animationModelId) ?? video,
+        animation: animationModels.find((m) => m.id === project.animationModelId) ?? (localVideo?.capabilities.includes("image_to_video_first") ? localVideo : video),
         image: imageModels.find((m) => m.id === project.imageModelId)
+            ?? preferredLocalEntry("image")
             ?? (image?.capabilities.includes("text_to_image") ? image : undefined)
             ?? imageModels.find((m) => m.tier === "fast") ?? imageModels[0],
         speech: speechModels.find((m) => m.id === project.speechModelId) ?? storySpeechModel(catalog),
@@ -107,6 +114,8 @@ function pickVideoDuration(model: ModelCatalogEntry, desired: number): number {
 function pickVideoResolution(model: ModelCatalogEntry, preferred: RenderResolution): string {
     const resolutions = model.resolutions ?? [];
     if (!resolutions.length) return preferred;
+    // The one that suits this computer.
+    if (isLocalModel(model.id)) return resolutions[0]!;
     if (resolutions.includes(preferred)) return preferred;
     if (preferred === "720p" && resolutions.includes("768p")) return "768p";
     return resolutions[0]!;
@@ -364,7 +373,8 @@ export async function draftProjectScript(
             targetSec: project.targetSec,
             aspectRatio: project.aspectRatio,
             contentLocale: project.contentLocale,
-            ...(videoModel ? { videoModelId: videoModel.id } : {}),
+            // The server doesn't know a model on the user's own computer.
+            ...(videoModel && !isLocalModel(videoModel.id) ? { videoModelId: videoModel.id } : {}),
             ...(style ? { style } : {}),
         }, signal);
         draft = res.draft;
@@ -410,11 +420,12 @@ async function runVisual(
     let serverAssetId: string | undefined;
     let saved = () => {};
 
-    if (isShortsOwnKey()) {
+    // The user's own keys, or, in either mode, a model on their own computer.
+    if (isShortsOwnKey() || isLocalModel(plan?.model.id)) {
         await Promise.all([callScriptsReady, channelWrites.flush()]);
         const config = useConfigStore.getState().config;
         if (kind === "image") {
-            const modelValue = pickOwnKeyModel(config, "image", project.imageModelId);
+            const modelValue = pickOwnKeyModel(config, "image", plan?.model.id ?? project.imageModelId);
             if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
             const call = resolveModelRequestConfig(config, modelValue);
             const size = imageSizePresets["1k"][project.aspectRatio] ?? "1024x1024";
@@ -426,16 +437,17 @@ async function runVisual(
             if (!results[0]) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
             blob = await readImageBlob(undefined, results[0], { signal });
         } else {
-            const modelValue = pickOwnKeyModel(config, "video", firstFrame ? project.animationModelId : project.videoModelId);
+            const modelValue = pickOwnKeyModel(config, "video", plan?.model.id ?? (firstFrame ? project.animationModelId : project.videoModelId));
             if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
             resolveModelRequestConfig(config, modelValue);
+            const here = localEntryNamed(modelValue);
             const videoConfig = {
                 ...config,
                 model: modelValue,
                 videoModel: modelValue,
                 size: project.aspectRatio,
-                videoSeconds: String(snapDuration(visual.durationSec!, FALLBACK_CLIP_SECONDS)),
-                vquality: project.resolution,
+                videoSeconds: String(here ? pickVideoDuration(here, visual.durationSec!) : snapDuration(visual.durationSec!, FALLBACK_CLIP_SECONDS)),
+                vquality: here ? pickVideoResolution(here, project.resolution) : project.resolution,
                 videoGenerateAudio: (!project.voiceoverEnabled || speaking) ? "true" : "false",
                 videoMode: refs.length ? "reference" : "frames",
             };
@@ -832,20 +844,21 @@ export async function generateShotVisual(
     const { kind, prompt, firstFrame, refs, speaking } = visualInput(project, shot, action, overrideFirstFrame);
     if (!prompt) throw new Error(t("workbench:cloud.shorts.errors.promptRequired"));
 
-    const ownKey = isShortsOwnKey();
+    const ownKey = isShortsOwnKey(), models = ownKey ? null : cloudShortModels(project);
+    const here = isLocalModel((kind === "image" ? models?.image : firstFrame ? models?.animation : models?.video)?.id);
     const mcpTool = kind === "image" ? "generate_image" : "generate_video";
     onProgress?.({
         phase: "visuals",
         stepLabel: t("workbench:cloud.shorts.steps.visuals"),
         detail: prompt,
         progress: progressAt,
-        mcpTool: ownKey ? undefined : mcpTool,
+        mcpTool: ownKey || here ? undefined : mcpTool,
     });
 
     await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualStatus: "running", visualError: undefined }));
 
     try {
-        const plan = ownKey ? null : cloudVisual(project, shot, action, cloudShortModels(project), overrideFirstFrame);
+        const plan = models && cloudVisual(project, shot, action, models, overrideFirstFrame);
         const { blob, width, height, durationSec, serverAssetId, saved } = await runVisual(
             project, { target: shotId, kind, prompt, refs, firstFrame, durationSec: shot.durationSec, speaking, madeFrom }, plan, signal,
             (visualJobId) => patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualJobId })),

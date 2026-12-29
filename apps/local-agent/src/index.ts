@@ -4,20 +4,25 @@
  *   node fantasmai-local.mjs          the MCP server
  *   node fantasmai-local.mjs setup [--api-url <url> --api-key <key>]
  *                                     prints the settings to paste into Claude Desktop or Cursor
+ *   node fantasmai-local.mjs website [--web-url <url>]
+ *                                     lets the web app make pictures and clips on this computer's graphics card
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { THIS_COMPUTER_PORT } from "@fantasmai/contracts";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import page from "../dist/host/host.html";
 import speech from "../dist/host/speech.json";
 import { findBrowser, stopBrowsers } from "./browser";
 import { Cloud } from "./cloud";
 import { LocalJobs } from "./jobs";
-import { Library } from "./library";
+import { Library, UserError } from "./library";
+import { BUILT_FOR } from "./open-app";
 import { createLocalServer } from "./server";
 import { browserProbe, localTools, thisComputer } from "./tools";
+import { Website, websiteOrigins } from "./website";
 
 async function setup() {
     const { values } = parseArgs({ args: process.argv.slice(3), options: { "api-url": { type: "string" }, "api-key": { type: "string" } } });
@@ -60,7 +65,28 @@ async function serve() {
     setTimeout(() => void computer.test({ signal: ended.signal }), 1_500).unref();
 }
 
-(process.argv[2] === "setup" ? setup() : serve()).catch((error: unknown) => {
+/** For the web app's "This computer", without an assistant: runs in a terminal window until it is closed. */
+async function website() {
+    const { values } = parseArgs({ args: process.argv.slice(3), options: { "web-url": { type: "string" } } });
+    const origins = websiteOrigins([values["web-url"], process.env.FANTASMAI_WEB_URL, BUILT_FOR]), jobs = new LocalJobs();
+    const library = { home: process.env.FANTASMAI_HOME || join(homedir(), "Fantasmai") };
+    const site = new Website({ computer: thisComputer({ library, jobs, cloud: null, page }), jobs, origins });
+    const { close } = await site.listen(THIS_COMPUTER_PORT).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "EADDRINUSE" ? new UserError("It is already running in another window. Use that one, or close it first.") : error;
+    });
+    let stopping = false;
+    const stop = () => {
+        if (stopping) return;
+        stopping = true;
+        jobs.stopAll();
+        // Long enough to tell ComfyUI to stop.
+        setTimeout(() => void close().finally(() => process.exit(0)), 2_500);
+    };
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, stop);
+    console.log(`Fantasmai is ready. Go back to ${origins[0]} and press Connect.\nLeave this window open while you use it. To stop, press Ctrl+C or close it.`);
+}
+
+(process.argv[2] === "setup" ? setup() : process.argv[2] === "website" ? website() : serve()).catch((error: unknown) => {
     console.error("[fantasmai]", error instanceof Error ? error.message : error);
     process.exit(1);
 });

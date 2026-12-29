@@ -1865,6 +1865,7 @@
         "stop": "Stop starting",
         "cost": "This costs {{credits}}.",
         "hint": "Starts from this page a few at a time, so keep it open until all have started. Takes already started finish even if you close it.",
+        "hintHere": "This computer makes them one after another. Keep this page open until all are done.",
         "start": "Start"
       },
       "keyframes": {
@@ -3370,6 +3371,82 @@
       "actionFailed": "That didn't work. Try again.",
       "image": "Picture {{number}}",
       "askAssistant": "To change something, tell your assistant in the chat."
+    },
+    "thisComputer": {
+      "title": "This computer",
+      "intro": "Make pictures and clips on your own graphics card. They use no credits, and your prompts and pictures don't leave this computer.",
+      "needed": "For Windows and Linux computers with an NVIDIA graphics card, best with 12 GB of memory or more. It works in Chrome and Edge.",
+      "free": "Free",
+      "freeHint": "Made on this computer, without credits",
+      "scriptHint": "Runs on your own graphics card through the Fantasmai app on this computer.",
+      "steps": {
+        "download": "Download the Fantasmai app for this computer into your Downloads folder.",
+        "downloadAction": "Download the app",
+        "node": "It needs Node.js 22 or newer. If you already use it with an assistant, you have it.",
+        "run": "Run this in a terminal (PowerShell on Windows), and leave the window open while you create:",
+        "connect": "Press Connect. If your browser asks whether this site may reach apps on this computer, allow it."
+      },
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "check": "Check again",
+      "turnOff": "Stop using this computer",
+      "connected": "Connected: {{card}}, {{gb}} GB",
+      "noCard": "Connected, but no graphics card was found that can make pictures or clips.",
+      "comfyui": "One more program is needed: ComfyUI, which is free and runs the models. Install it, open it and leave it open.",
+      "comfyuiAction": "Get ComfyUI",
+      "models": "Models",
+      "kinds": {
+        "image": "Pictures",
+        "video": "Clips"
+      },
+      "works": {
+        "well": "Works well here",
+        "slow": "Slow on this computer",
+        "no": "Too much for this computer"
+      },
+      "ready": "Ready.",
+      "took": {
+        "image": "Ready. The last picture took about {{time}}.",
+        "video": "Ready. The last clip took about {{time}} for each second of video."
+      },
+      "credit": "Its maker asks for this note beside what you publish: {{credit}}",
+      "needs": {
+        "comfyui": "Open ComfyUI to use it.",
+        "update": "ComfyUI is too old for it. Update it to {{version}} or newer, then start it again.",
+        "files": "Not downloaded yet ({{gb}} GB). In ComfyUI, open Templates, search for “{{template}}”, open it and press Download for each missing file.",
+        "licence": "Its licence doesn't allow using it, or showing its clips, in these places: {{places}}. Accept it only if that doesn't apply to you and you agree to its terms."
+      },
+      "readLicence": "Read the licence",
+      "acceptLicence": "I accept the licence",
+      "useFirst": "Use it first",
+      "usedFirst": "Used first",
+      "where": "You can pick these models wherever you choose one: on canvases, on the Create page, and in Shorts and Stories. “Use it first” starts new pictures or clips with that model. Voices and scripts still come from your usual models.",
+      "problems": {
+        "unreachable": "The Fantasmai app on this computer didn't answer. Start it with the command below and leave its window open. If your browser asks, allow this site to reach it.",
+        "denied": "Your browser doesn't let this site reach apps on this computer. Open the site settings beside the address, allow it there, then connect again.",
+        "browser": "Safari doesn't let websites reach apps on this computer. Open Fantasmai in Chrome or Edge for this.",
+        "version": "The Fantasmai app on this computer and this page have different versions. Reload the page, download the app again and restart it.",
+        "failed": "The Fantasmai app on this computer had a problem. Restart it, then try again."
+      },
+      "errors": {
+        "not_ready": "This model isn't ready on this computer. See Settings → This computer.",
+        "bad_request": "The app on this computer can't make this.",
+        "bad_picture": "The app on this computer couldn't read a picture.",
+        "too_long": "A picture is too large for the app on this computer.",
+        "unknown_job": "The app on this computer was restarted, so this was lost. Make it again.",
+        "not_finished": "This isn't finished yet.",
+        "failed": "This computer couldn't make it.",
+        "unreachable": "The Fantasmai app on this computer isn't running. See Settings → This computer.",
+        "version": "The Fantasmai app on this computer has another version than this page. See Settings → This computer.",
+        "tooManyPictures": "Too many pictures for {{model}}. The most it takes: {{most}}.",
+        "onlyFrames": "{{model}} starts a clip from a picture and can't follow reference pictures. Use the first-frame mode or another model.",
+        "noMedia": "{{model}} can't work from videos or sounds."
+      },
+      "notice": {
+        "title": "Do you have a strong graphics card?",
+        "hint": "Make pictures and clips on this computer, without credits.",
+        "action": "Set it up"
+      }
     }
   },
   "agent": {

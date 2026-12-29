@@ -7,6 +7,8 @@ export const DESKTOP_FILE = "Fantasmai.mcpb";
 export const PLUGIN_FILE = "fantasmai-plugin.zip";
 /** All skills as the one skill Gemini takes at a time. */
 export const GEMINI_SKILL_FILE = "fantasmai-gemini-skill.zip";
+/** Lets this site, and no other, use the graphics card of the computer it runs on (this-computer/). */
+export const websiteCommand = (origin: string) => `node "$HOME/Downloads/${LOCAL_AGENT_FILE}" website --web-url ${origin}`;
 const KEY_PLACEHOLDER = "fm_YOUR_KEY";
 
 export type AgentSetupPlace = {

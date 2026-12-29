@@ -12,6 +12,7 @@ import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
 import { GlobalNewsSidebar } from "./news-sidebar";
 import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
+import { describeLocalModel, localConstraints, thisComputerFeatures } from "./this-computer/features";
 
 const storiesHomeMode: HostHomeMode = {
     id: "stories",
@@ -56,7 +57,7 @@ export function initialOwnKeyHostFeatures(hasCloudSession: boolean): HostFeature
 
 function describeCloudModel(model: string): HostModelOptionMeta | undefined {
     const selected = decodeGroupModel(model);
-    if (selected?.groupId !== CLOUD_GROUP_ID) return undefined;
+    if (selected?.groupId !== CLOUD_GROUP_ID) return describeLocalModel(model);
     const entry = catalogEntry(selected.model);
     if (!entry) return undefined;
     const prices = formatModelPrices(entry, i18n.language);
@@ -69,7 +70,7 @@ function describeCloudModel(model: string): HostModelOptionMeta | undefined {
 
 function cloudModelConstraints(capability: ModelCapability, model: string): HostModelConstraints | undefined {
     const selected = decodeGroupModel(model);
-    if (selected?.groupId !== CLOUD_GROUP_ID) return undefined;
+    if (selected?.groupId !== CLOUD_GROUP_ID) return localConstraints(capability, model);
     const entry = catalogEntry(selected.model);
     if (!entry) return undefined;
     if (capability === "image") {
@@ -117,6 +118,7 @@ export function registerCloudHostFeatures() {
     const hasAudio = catalogEntries().some((entry) => entry.enabled && workbenchCapability(entry) === "audio");
     setHostFeatures({
         ...initialCloudHostFeatures(),
+        ...thisComputerFeatures(),
         settingsTabTitleOverrides: {
             "builtin:channels": () => t("workbench:cloud.modelsPage.tab"),
         },
@@ -139,6 +141,9 @@ export function registerCloudHostFeatures() {
 export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
     setHostFeatures({
         ...initialOwnKeyHostFeatures(hasCloudSession),
+        ...thisComputerFeatures(),
+        describeModel: describeLocalModel,
+        modelConstraints: localConstraints,
         channelSetupNotice: FantasmaiModelsNotice,
         sidebarSection: SidebarStoriesSection,
         homeHero: cloudHomeHero,

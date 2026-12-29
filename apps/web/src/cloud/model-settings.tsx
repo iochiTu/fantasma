@@ -1,7 +1,7 @@
 import type { ModelCatalogEntry } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Cloud, CreditCard, KeyRound } from "lucide-react";
+import { Cloud, Cpu, CreditCard, KeyRound } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { provideChannelSettings } from "@workbench/components/layout/config-channels";
@@ -10,6 +10,7 @@ import { useConfigStore } from "@workbench/stores/use-config-store";
 import { openBuyCredits } from "./billing";
 import { catalogEntries, workbenchCapability } from "./channels";
 import { readStoredCloudSession, switchWebMode } from "./mode";
+import { mayHaveCard, openThisComputerSettings } from "./this-computer/features";
 
 const SECTIONS = ["image", "video", "audio", "text"] as const;
 
@@ -98,6 +99,9 @@ function CloudModelSettings() {
                     </section>
                 );
             })}
+            {mayHaveCard() ? <ModeNotice title={t("cloud.thisComputer.notice.title")} hint={t("cloud.thisComputer.notice.hint")}>
+                <Button type="button" variant="outline" onClick={openThisComputerSettings}><Cpu aria-hidden className="size-4" />{t("cloud.thisComputer.notice.action")}</Button>
+            </ModeNotice> : null}
             <ModeNotice title={t("cloud.ownKey.haveKeysTitle")} hint={t("cloud.ownKey.haveKeysHint")}>
                 <Button type="button" variant="outline" onClick={() => switchWebMode("own-key")}>
                     <KeyRound aria-hidden className="size-4" />{t("cloud.ownKey.switchToOwnKey")}

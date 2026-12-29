@@ -1,6 +1,7 @@
 import type { ModelCatalogEntry, SpeechVoice } from "@fantasmai/contracts";
 import type { ModelChannel } from "@infinite-canvas/shared/channels";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
+import { localEntryNamed } from "../this-computer/state";
 
 /** Unified model choice shared by Cloud catalog models and Own-key configured channel models. */
 export type StoryModelOption = {
@@ -36,7 +37,7 @@ export function channelModelOptions(channels: readonly ModelChannel[], capabilit
                 const id = `${group.id}::${model.name}`;
                 if (seen.has(id)) continue;
                 seen.add(id);
-                options.push({ id, label: model.name, ...(badge ? { badge } : {}) });
+                options.push({ id, label: localEntryNamed(id)?.displayName ?? model.name, ...(badge ? { badge } : {}) });
             }
         }
     }

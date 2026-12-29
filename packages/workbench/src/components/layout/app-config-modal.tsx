@@ -13,7 +13,7 @@ import { applicationBinding, pluginRegistry } from "@workbench/lib/plugins/regis
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { network } from "@workbench/services/network/runtime";
-import { useHostFeatures } from "@workbench/services/host-features";
+import { useHostFeatures, type HostSettingsTab } from "@workbench/services/host-features";
 import { exportAppConfig, importAppConfig } from "@workbench/services/config-file";
 import { workspaceConfigWrites } from "@workbench/stores/use-workspace-config-store";
 import { getModelConfigIssue, modelOptionLabel, useConfigStore, channelWrites } from "@workbench/stores/use-config-store";
@@ -54,8 +54,9 @@ function AppConfigPanel() {
     const features = useHostFeatures();
     usePluginStore((state) => state.revision);
     const appearanceEmpty = !pluginRegistry.query(themes, applicationBinding).length && !pluginRegistry.query(layouts, applicationBinding).length;
-    const appTabs = allTabs.filter((tab) => (tab.id !== "builtin:appearance" || !appearanceEmpty) && !features.hiddenSettingsTabs?.includes(tab.id));
-    const tabTitle = (tab: SettingsTab) => features.settingsTabTitleOverrides?.[tab.id]?.() ?? t(tab.title);
+    const ownTabs = allTabs.filter((tab) => (tab.id !== "builtin:appearance" || !appearanceEmpty) && !features.hiddenSettingsTabs?.includes(tab.id));
+    const appTabs: (SettingsTab | HostSettingsTab & { page?: undefined })[] = [...ownTabs.slice(0, 1), ...features.settingsTabs ?? [], ...ownTabs.slice(1)];
+    const tabTitle = (tab: (typeof appTabs)[number]) => typeof tab.title === "function" ? tab.title() : features.settingsTabTitleOverrides?.[tab.id]?.() ?? t(tab.title);
     const current = appTabs.find((tab) => tab.id === selection.tab) ?? appTabs[0];
     const activeId = current.id;
     useLayoutEffect(() => {

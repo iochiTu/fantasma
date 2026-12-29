@@ -56,7 +56,7 @@ function entryFor(model: string): ModelCatalogEntry {
 
 // ── References ──────────────────────────────────────────────────────────────
 
-async function referenceBlob(media: ModelMediaInput, signal?: AbortSignal): Promise<Blob> {
+export async function referenceBlob(media: ModelMediaInput, signal?: AbortSignal): Promise<Blob> {
     if (media.storageKey) return readImageBlob(media.storageKey, undefined, { signal });
     if (!media.url) throw new ModelExecutionError("MODEL_REFERENCE_MISSING");
     const response = await fetch(media.url, { signal });
@@ -163,10 +163,10 @@ async function submit(request: ImageGenerationRequest | VideoGenerationRequest |
 /** Video jobs to cancel when their signal reports a Stop, so each job is watched once per signal. */
 const stopWatches = new WeakMap<AbortSignal, Map<string, AbortController>>();
 
-function cancelOnStop(id: string, signal?: AbortSignal) {
+export function cancelOnStop(id: string, signal?: AbortSignal, stop: (id: string) => void = cancel) {
     if (!signal) return;
     if (signal.aborted) {
-        if (isStop(signal)) cancel(id);
+        if (isStop(signal)) stop(id);
         return;
     }
     const watches = stopWatches.get(signal) ?? new Map<string, AbortController>();
@@ -174,10 +174,10 @@ function cancelOnStop(id: string, signal?: AbortSignal) {
     if (watches.has(id)) return;
     const watch = new AbortController();
     watches.set(id, watch);
-    signal.addEventListener("abort", () => { if (isStop(signal)) cancel(id); }, { once: true, signal: watch.signal });
+    signal.addEventListener("abort", () => { if (isStop(signal)) stop(id); }, { once: true, signal: watch.signal });
 }
 
-function stopWatching(id: string, signal?: AbortSignal) {
+export function stopWatching(id: string, signal?: AbortSignal) {
     const watches = signal && stopWatches.get(signal);
     watches?.get(id)?.abort();
     watches?.delete(id);

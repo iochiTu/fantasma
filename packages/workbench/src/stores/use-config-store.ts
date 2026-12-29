@@ -350,7 +350,7 @@ function pickDefaultModel(config: AiConfig, capability: ModelCapability, current
     const normalized = normalizeModelOptionValue(current, config.channels);
     if (!current) return options[0] || "";
     // Preserve removed models in multi-channel BYOK setups, but recover automatically in managed Fantasmai Cloud mode.
-    if (config.channels.length === 1 && config.channels[0]?.id === "fantasmai" && !options.includes(normalized)) {
+    if (config.channels[0]?.id === "fantasmai" && !options.includes(normalized)) {
         return options[0] || "";
     }
     return normalized;

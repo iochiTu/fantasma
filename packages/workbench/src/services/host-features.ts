@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ComponentType } from "react";
+import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
 
 export type HostModelOptionMeta = {
@@ -25,6 +25,9 @@ export type HostHomeMode = {
     Component: ComponentType;
 };
 
+/** A page of the host's own in Settings, after the channels. */
+export type HostSettingsTab = { id: string; title: () => string; icon: ReactNode; Content: ComponentType<{ signal: AbortSignal }> };
+
 export type HostHomeHero = {
     badge?: () => string;
     headline?: () => string;
@@ -41,6 +44,9 @@ export type HostFeatures = {
     hideConfigImportExport?: boolean;
     hideGenerationOptionEditor?: boolean;
     settingsTabTitleOverrides?: Partial<Record<string, () => string>>;
+    settingsTabs?: readonly HostSettingsTab[];
+    /** Channels the host keeps by itself: usable, but not listed for editing. */
+    hiddenChannels?: readonly string[];
     externalAgentComponent?: ComponentType;
     hiddenApplicationActions?: readonly string[];
     disableUrlChannelImport?: boolean;

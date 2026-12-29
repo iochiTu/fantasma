@@ -11,6 +11,7 @@ import type { ModelChannel } from "@infinite-canvas/shared/channels";
 import { createModelChannel, createModelGroup, normalizeChannelModels, updateChannels, useConfigStore } from "@workbench/stores/use-config-store";
 import { FadeContent, MOTION_TAB_SPRING } from "@workbench/components/ui/react-bits";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { ChannelEditorPanel } from "./channel-editor-panel";
 import { ChannelRemoveConfirmation } from "./channel-remove-confirmation";
 import styles from "./app-config-modal.module.css";
@@ -32,7 +33,8 @@ function ChannelSettings({ signal }: { signal: AbortSignal }) {
     const { t } = useTranslation(["workbench", "common"]);
     const config = useConfigStore((state) => state.config);
     const requestedSelection = useConfigStore((state) => state.configSelection);
-    const channels = config.channels;
+    const { hiddenChannels } = useHostFeatures();
+    const channels = config.channels.filter((channel) => !hiddenChannels?.includes(channel.id));
     const selectedChannel = channels.find((channel) => channel.id === requestedSelection.channelId) ?? channels[0];
     const groupId = selectedChannel?.groups.find((group) => group.id === requestedSelection.groupId)?.id ?? selectedChannel?.groups[0]?.id;
     // 只有当前渠道真正有了模型才切到分组与模型列表；名称、地址、密钥的变化都留在新建渠道视图。
