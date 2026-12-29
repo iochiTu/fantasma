@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
-    brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, joiningCredits, lengthForVoice, naturalShotSeconds, picturesToMake, planFormatInput, plannedLength, productionPrice,
+    brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
     type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
@@ -892,8 +892,15 @@ export class ProductionService {
         const targets = picturesToMake(story, row.plan).map((shot) => shot.id);
         const shotOf = (target: string) => storyShots(story).find((shot) => shot.id === target)!;
         const finished = await this.make(pass, "picture", targets, {
-            start: (target, options) => stories.generateKeyframe(user, story.id, target, { note: row.plan.notes[target] }, options),
+            start: (target, options) => stories.generateKeyframe(user, story.id, target, { note: row.plan.notes[target] }, { ...options, outdated: row.plan.redo.pictures }),
             running: (target) => shotOf(target).takes.some(takeIsRunning),
+            // The rest of a scene is drawn after its main picture, which they follow.
+            waitFor: (target) => Boolean(pictureToWaitFor(story.scenes.find((scene) => scene.shots.some((shot) => shot.id === target))!, shotOf(target), (shot) => {
+                if (!targets.includes(shot.id)) return hasPicture(shot) ? "there" : undefined;
+                const { done, gaveUp, retried } = this.part(row, "picture", shot.id);
+                // One that is tried again no longer leads: the scene doesn't wait for both tries, and it follows the next.
+                return done ? "there" : gaveUp || retried ? "failed" : "coming";
+            })),
             made: async (target, asset) => {
                 // The newest finished take is a shot's picture by itself, unless another was picked for it.
                 if (asset && shotOf(target).keyframeAssetId) await edits.updateShot(user, story.id, target, { keyframeAssetId: asset.id });

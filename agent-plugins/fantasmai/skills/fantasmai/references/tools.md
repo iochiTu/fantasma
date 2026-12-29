@@ -85,7 +85,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `get_story`: A whole story: style, characters, places, and scenes with their shots, each with the asset ids of its keyframe, voice line and clip, what is being made or failed, how many of each are missing and what they cost, and what to do next.
 - `make_story_sheet`: Draws a reference sheet of one character or place, from its description, the story's style and the images already in its refAssetIds, so it looks the same in every shot.
 - `make_story_takes`: Makes what is still missing across the story in one go: kind "keyframe", "voice" or "clip".
-- `make_story_keyframe`: Draws one shot's still from its description, its place, its characters' reference images and the story's style: to try again with a note, or after changing the shot.
+- `make_story_keyframe`: Draws one shot's still from its description, its place, its characters' reference images, its scene's first picture and the story's style: to try again with a note, or after changing the shot.
 - `make_story_voice_line`: Reads one shot's voiceover and dialogue in the character's or story's voice and language.
 - `make_story_clip`: Turns one shot's keyframe into a silent video clip at the shot's length: to try again with a note, or after changing its keyframe.
 - `use_story_clip`: Plays one of the account's videos in a shot instead of an AI clip: the user's footage, a clip made with code, or any generated clip.

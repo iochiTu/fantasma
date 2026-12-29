@@ -65,6 +65,9 @@ test("a brand is saved once, changed part by part, and is on every new video", a
     const done = await settle(plan.video.id) as Extra;
     assert.equal(done.video.status, "done", JSON.stringify(done));
     assert.deepEqual(done.script.map((item) => item.as), ["video", "video", "video", "video", "closing card"]);
+    // The card stands in the scene from the beginning, and no shot is drawn to look like it.
+    const pictures = (await s.services.store.listJobs(me.user.id, 50)).filter((item) => item.kind === "image"), card = last.keyframeAssetId!;
+    assert.deepEqual([pictures.length, pictures.filter((item) => item.parentAssetIds.length === 1).length, pictures.some((item) => item.parentAssetIds.includes(card))], [4, 3, false]);
     const job = (await s.services.store.listJobs(me.user.id, 50)).find((item) => item.kind === "render")!;
     assert.equal((job.request as { logoAssetId?: string }).logoAssetId, logo.id);
 

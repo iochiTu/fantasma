@@ -24,13 +24,15 @@ test("file ids are renamed wherever a story names files, with the place for a re
 test("everything missing is made in order, and one shot can be made again by itself", () => {
     const { doc, ids: [door, cup] } = written();
     const all = planStory(deriveStory(doc, FILES), undefined, undefined);
-    assert.deepEqual(all.jobs.map(({ id, after }) => [id, after]), [[`${door}:pictures`, undefined], [`${door}:clips`, `${door}:pictures`], [`${cup}:pictures`, undefined], [`${cup}:voices`, undefined], [`${cup}:clips`, `${cup}:pictures`]]);
+    assert.deepEqual(all.jobs.map(({ id, after }) => [id, after]), [[`${door}:pictures`, undefined], [`${door}:clips`, `${door}:pictures`], [`${cup}:pictures`, `${door}:pictures`], [`${cup}:voices`, undefined], [`${cup}:clips`, `${cup}:pictures`]]);
     assert.equal(all.video, true);
+    assert.equal(all.jobs.find(({ id }) => id === `${cup}:pictures`)!.anyway, true, "it follows the scene's first picture, and is drawn without it too");
     let made = doc;
     for (const id of [door, cup]) made = addTake(addTake(made, take({ target: "shot", targetId: id, assetId: `k-${id}` })), take({ target: "clip", targetId: id, kind: "video", assetId: `c-${id}`, firstFrame: `k-${id}` }));
     made = addTake(made, take({ target: "voice", targetId: cup, kind: "audio", assetId: "v", prompt: "Warm.", voice: "calm-woman" }));
     assert.deepEqual(planStory(deriveStory(made, FILES), undefined, undefined).jobs, []);
-    assert.deepEqual(planStory(deriveStory(made, FILES), [cup], undefined).jobs.map(({ id }) => id), [`${cup}:pictures`, `${cup}:clips`]);
+    assert.deepEqual(planStory(deriveStory(made, FILES), [cup], undefined).jobs.map(({ id, after }) => [id, after]), [[`${cup}:pictures`, undefined], [`${cup}:clips`, `${cup}:pictures`]]);
+    assert.equal(planStory(deriveStory(made, FILES), [door, cup], ["pictures"]).jobs[1]!.after, `${door}:pictures`, "both again: the second follows the new first");
     assert.deepEqual(planStory(deriveStory(doc, FILES), undefined, ["pictures", "video"]).jobs.map(({ kind }) => kind), ["pictures", "pictures"]);
 });
 

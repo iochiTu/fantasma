@@ -47,6 +47,7 @@ const refuse = (field: string, issue: string) => new ApiError("VALIDATION_FAILED
 const DRAW_MS = 60_000;
 /** What a drawn card is saved as, with a mark of its words, colors and logo behind it. */
 const CARD = "closing-card:";
+export const isClosingCard = (picture: Pick<AssetRow, "modelId"> | undefined) => Boolean(picture?.modelId?.startsWith(CARD));
 
 type Deps = {
     database: Database; store: Pick<Store, "assetsByIds" | "builtinAsset">; blobs: Pick<BlobStore, "read">; assets: AssetService; jobs: Pick<JobService, "lastFrame">;
@@ -105,7 +106,7 @@ export class BrandService {
         const last = shots.at(-1);
         if (!last?.keyframeAssetId || last.clipAssetId) return undefined;
         const [picture] = await this.deps.store.assetsByIds(userId, [last.keyframeAssetId]);
-        return picture?.modelId?.startsWith(CARD) ? last.id : undefined;
+        return isClosingCard(picture) ? last.id : undefined;
     }
 
     /** A cover from one of a video's pictures. `storyId`: the video's story, already looked up. */
