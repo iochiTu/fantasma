@@ -50,6 +50,11 @@ export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxD
 
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
+    no_such_recipe: "No such recipe or revision here. Try list_account_recipes or recipe_history.",
+    recipe_changed: "Another edit has been saved. Read the latest recipe, preserve its changes and check conflicts with the user.",
+    recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
+    recipe_inputs: "Give each recipe input a distinct name. Supply the required values from the episode request.",
+    recipe_private: "Leave credentials, file paths, private links and episode-specific file references out of the reusable directions.",
     // What zod calls a value of the wrong kind or size.
     too_small: "It is missing, empty or too small.",
     too_big: "It is too long or too large.",

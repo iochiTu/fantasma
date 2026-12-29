@@ -15,6 +15,7 @@ import { registerAppTools } from "./mcp-app";
 import { registerFileTools } from "./mcp-files";
 import { registerBrandTools, viewBrand } from "./mcp-brand";
 import { registerFormatTools } from "./mcp-formats";
+import { registerRecipeTools } from "./mcp-recipes";
 import { registerProductionTools } from "./mcp-productions";
 import { batchResult, registerStoryTools } from "./mcp-stories";
 import { registerVideoCard } from "./video-card";
@@ -44,7 +45,7 @@ Which way:
 - Files the user already has or made before, only to be joined: list_files, then render_video.
 - What the user has in the web app (a canvas or mood board, a Short, a story, a long video to cut into clips): list_app_projects or create_app_project, then edit_canvas, edit_short, edit_clips or the story tools, then run_app_project.
 - Working on a video part by part with the user (every picture chosen): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
-- Ideas and trends: get_topics. Recipes and examples: get_guide. No recipe for that kind of video? Work out your own from these tools (topic recipes).
+- "My usual format" or something unusual: list_account_recipes, read_account_recipe. Invent missing formats. Offer to save one the user likes with save_account_recipe (get_guide topic recipes). Ideas: get_topics.
 
 Rules:
 1. Making media spends the user's credits. If they named a budget and the plan fits it, say the price in one line and start. Otherwise ask once, with the script in a few lines, the price and a cheaper version, and then work through to the end. Don't ask for what you can choose yourself. Planning with your own script, reading, editing and add_music are free.
@@ -172,6 +173,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
 
     registerProductionTools(tools);
     registerFormatTools(tools);
+    registerRecipeTools(tools);
     registerBrandTools(tools);
     registerAppTools(tools);
 

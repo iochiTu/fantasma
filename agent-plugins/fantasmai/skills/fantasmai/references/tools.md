@@ -54,6 +54,12 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
 - `list_formats`: The formats saved with save_format, newest first.
 - `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
+- `list_account_recipes`: Find private video recipes across chats and devices, plus built-in examples.
+- `read_account_recipe`: Read a private recipe including its settings and creative instructions.
+- `save_account_recipe`: Save a reusable format in the user's account or revise it in ordinary language.
+- `recipe_history`: List saved versions of an account recipe with what changed, newest first.
+- `restore_recipe`: Restore a chosen revision as a new version when requested.
+- `delete_account_recipe`: Permanently delete one account recipe and its history only on explicit request.
 - `save_brand`: Saves once what makes the user's videos look like theirs: @handle, logo, colors, narrator, caption style, and the words every video ends on.
 - `make_cover`: Makes a cover or thumbnail: large, correctly spelled words over a picture of the video, with the user's logo and color if they saved a look.
 - `check_video`: Finds why people would swipe a video away: a slow opening, a line too long for its shot, a picture that stays too long, an end that says nothing, no captions or music, each with the shot and what to do.

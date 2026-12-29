@@ -15,13 +15,15 @@ A creator can teach one assistant a video format, then ask another to make an or
 | Stage | Deliverable | State |
 | --- | --- | --- |
 | 1A | Account ownership, shared contract, immutable revisions, cleanup | Implemented, awaiting verification |
-| 1B | Hosted recipe tools, discovery, local and account separation | Next |
-| 1C | Cross-assistant management, history, conflict and privacy checks | Planned |
+| 1B | Hosted recipe tools, discovery, local and account separation | Implemented, awaiting verification |
+| 1C | Cross-assistant management, history, conflict and privacy checks | Next |
 | 2A | Conversation to original script, production defaults and pinned revision | Planned |
 | 2B | Extract from a production, refine, duplicate and combine recipes | Planned |
 | 2C | Preview, execution capabilities, guide, acceptance and handoff | Planned |
 
 ## Implementation notes
+
+- 1B. `apps/api/src/mcp-recipes.ts` exposes `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. Use `edit: {id, expectedVersion}` plus complete content to update. Omit edit and choose a fresh title for an independent copy. Local `save_recipe` still writes only to this computer.
 
 - 1A. `packages/contracts/src/recipes.ts` defines the reusable content. `apps/api/src/db.ts` stores the owner and current version in `video_recipes`, with complete snapshots in `video_recipe_versions`. `apps/api/src/recipes.ts` scopes reads and writes by account. Restoring creates a new revision. Account deletion removes recipes and revisions. Production media is independent.
 - Keep one commit per stage and update this file in each commit. A stage marked implemented still needs the device checks below. Do not merge or publish without the owner's approval.
