@@ -71,9 +71,10 @@ export function ModelSelect({ label, models, selected, disabled, onChange }: {
  * "Make N missing …": how many are done, then a confirm that names the price (in Cloud mode) before anything starts;
  * while the batch runs, how many are running and waiting, and Stop starting (what already started keeps going).
  */
-export function BatchCard({ title, hint, done, missing, running, waiting, cost, unavailable, labels, onStart, onStop, children }: {
+export function BatchCard({ title, hint, done, missing, running, waiting, cost, here = false, unavailable, labels, onStart, onStop, children }: {
     title: string; hint?: string; done: string; missing: number; running: number; waiting: number; cost?: number; unavailable: boolean;
-    labels: { make: string; confirm: string }; onStart: () => void; onStop: () => void; children?: ReactNode;
+    /** Made on this computer, which stops when the page closes. */
+    here?: boolean; labels: { make: string; confirm: string }; onStart: () => void; onStop: () => void; children?: ReactNode;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const ownKey = isOwnKeyMode();
@@ -92,7 +93,7 @@ export function BatchCard({ title, hint, done, missing, running, waiting, cost, 
         </div> : missing ? confirm ? <div className="flex flex-col gap-2 rounded-md bg-muted p-3">
             <p className="text-sm font-medium">{labels.confirm}</p>
             <p className="text-sm text-muted-foreground">
-                {[ownKey || cost === undefined ? "" : t("cloud.stories.batch.cost", { credits: t("common:credits.amount", { count: cost }) }), t("cloud.stories.batch.hint")].filter(Boolean).join(" ")}
+                {[ownKey || cost === undefined ? "" : t("cloud.stories.batch.cost", { credits: t("common:credits.amount", { count: cost }) }), t(here ? "cloud.stories.batch.hintHere" : "cloud.stories.batch.hint")].filter(Boolean).join(" ")}
             </p>
             {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
             <div className="flex flex-wrap gap-2">

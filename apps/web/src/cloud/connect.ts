@@ -23,6 +23,8 @@ import { AUTH_STORAGE_KEY } from "./mode";
 import { redeemPendingInvite } from "./referral";
 import { pullCloudCopyOnce } from "./sync";
 import { requestPersistentStorage } from "./storage";
+import { LocalGenerationCost } from "./this-computer/features";
+import { startThisComputer } from "./this-computer/offer";
 import { createCloudTransport } from "./transport";
 
 const WELCOME_PREFIX = "fantasmai:welcomed:";
@@ -39,6 +41,7 @@ export function connectCloud(session: Session) {
     registerGenerationCost();
     registerModelSettings();
     registerCloudHostFeatures();
+    startThisComputer();
     registerStoriesPage();
     void refreshCredits().then((credits) => {
         if (!credits || credits.available <= 0) return;
@@ -72,9 +75,10 @@ export function connectCloud(session: Session) {
  */
 export function connectOwnKey(storedSession: { hasSession: boolean; email: string | null }) {
     provideChannelSettings(null);
-    provideGenerationCost(null);
+    provideGenerationCost(LocalGenerationCost);
     clearStaleCloudModelSelections();
     registerOwnKeyHostFeatures(storedSession.hasSession);
+    startThisComputer();
     registerStoriesPage();
     registerOwnKeyMenu({
         ...storedSession,

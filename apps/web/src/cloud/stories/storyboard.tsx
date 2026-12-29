@@ -23,6 +23,10 @@ import { layOutStoryOnCanvas, useStoryCanvasExists } from "./canvas";
 import { readStory } from "./local-store";
 import { AnimaticCard, BatchCard, ModelSelect, RenderCard, VoicePicker } from "./cards";
 import { CastAndLookEditor } from "./cast";
+import { useConfigStore } from "@workbench/stores/use-config-store";
+import { isLocalModel } from "../this-computer/models";
+import { preferredLocalEntry } from "../this-computer/offer";
+import { localEntries, useThisComputer } from "../this-computer/state";
 import { useOwnKeyStoryModels, type StoryModelOption } from "./own-key";
 import { ScriptEditor } from "./script";
 import { ShotRow, type ShotActions, type StoryModels } from "./shot";
@@ -80,21 +84,24 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const navigate = useNavigate();
     const ownKey = isOwnKeyMode();
     const catalog = useMemo(() => (ownKey ? [] : catalogEntries() as ModelCatalogEntry[]), [ownKey]);
+    const here = useThisComputer(), firstImage = useConfigStore((state) => state.config.imageModel), firstVideo = useConfigStore((state) => state.config.videoModel);
+    // The user's own graphics card makes pictures and clips for the story too, without credits.
+    const offered = useMemo(() => (ownKey ? [] : [...catalog, ...localEntries()]), [ownKey, catalog, here]);
     const ownKeyModels = useOwnKeyStoryModels();
     const toCatalogOption = useMemo(() => (m: ModelCatalogEntry): StoryModelOption => ({
         id: m.id,
         label: m.displayName,
-        badge: t(`cloud.modelsPage.tiers.${m.tier}`),
+        badge: isLocalModel(m.id) ? t("cloud.thisComputer.title") : t(`cloud.modelsPage.tiers.${m.tier}`),
         catalog: m,
     }), [t]);
     const imageModels = useMemo(() => (ownKey
         ? ownKeyModels.imageModels
-        : catalog.filter((m) => m.enabled && m.capabilities.includes("image_edit_multi_ref")).map(toCatalogOption)),
-    [ownKey, ownKeyModels.imageModels, catalog, toCatalogOption]);
+        : offered.filter((m) => m.enabled && m.capabilities.includes("image_edit_multi_ref")).map(toCatalogOption)),
+    [ownKey, ownKeyModels.imageModels, offered, toCatalogOption]);
     const videoModels = useMemo(() => (ownKey
         ? ownKeyModels.videoModels
-        : catalog.filter((m) => m.enabled && m.capabilities.includes("image_to_video_first")).map(toCatalogOption)),
-    [ownKey, ownKeyModels.videoModels, catalog, toCatalogOption]);
+        : offered.filter((m) => m.enabled && m.capabilities.includes("image_to_video_first")).map(toCatalogOption)),
+    [ownKey, ownKeyModels.videoModels, offered, toCatalogOption]);
     const speechModels = useMemo(() => {
         if (ownKey) return ownKeyModels.speechModels;
         const entry = storySpeechModel(catalog);
@@ -104,14 +111,14 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
 
     const defaultImage = useMemo(() => {
         if (ownKey) return ownKeyModels.defaultImage;
-        const entry = storyImageModel(catalog);
+        const entry = preferredLocalEntry("image") ?? storyImageModel(catalog);
         return entry ? toCatalogOption(entry) : undefined;
-    }, [ownKey, ownKeyModels.defaultImage, catalog, toCatalogOption]);
+    }, [ownKey, ownKeyModels.defaultImage, catalog, toCatalogOption, here, firstImage]);
     const defaultVideo = useMemo(() => {
         if (ownKey) return ownKeyModels.defaultVideo;
-        const entry = storyVideoModel(catalog);
+        const entry = preferredLocalEntry("video") ?? storyVideoModel(catalog);
         return entry ? toCatalogOption(entry) : undefined;
-    }, [ownKey, ownKeyModels.defaultVideo, catalog, toCatalogOption]);
+    }, [ownKey, ownKeyModels.defaultVideo, catalog, toCatalogOption, here, firstVideo]);
     const defaultSpeech = ownKey ? ownKeyModels.defaultSpeech : speechModels[0];
     const defaultText = ownKey ? ownKeyModels.defaultText : undefined;
 
@@ -404,7 +411,7 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                     <BatchCard title={t("cloud.stories.keyframes.title")} hint={t("cloud.stories.keyframes.hint")}
                         done={t("cloud.stories.keyframes.done", { done: number(shots.filter((shot) => shot.keyframeAssetId).length), total: number(shots.length) })}
                         missing={missingKeyframes.length} running={keyframesRunning} waiting={queue.waiting("keyframe")}
-                        cost={imagePrice === undefined ? undefined : imagePrice * missingKeyframes.length} unavailable={!models.image}
+                        cost={imagePrice === undefined ? undefined : imagePrice * missingKeyframes.length} here={isLocalModel(models.image?.id)} unavailable={!models.image}
                         labels={{ make: t("cloud.stories.keyframes.make", { count: missingKeyframes.length }), confirm: t("cloud.stories.keyframes.confirm", { count: missingKeyframes.length }) }}
                         onStart={() => queue.enqueue("keyframe", missingKeyframes.map((shot) => shot.id))} onStop={() => queue.stop("keyframe")}>
                         {imageModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={imageModels} selected={models.image?.id} disabled={keyframeBatch} onChange={setImageModelId} /> : null}
@@ -422,7 +429,7 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                     <BatchCard title={t("cloud.stories.clips.title")} hint={t("cloud.stories.clips.hint")}
                         done={t("cloud.stories.clips.done", { done: number(shots.filter((shot) => shot.clipAssetId).length), total: number(shots.length) })}
                         missing={missingClips.length} running={clipsRunning} waiting={queue.waiting("clip")}
-                        cost={videoCatalog ? total(missingClips, (shot) => shotClipCredits(videoCatalog, shot)) : undefined} unavailable={!models.video}
+                        cost={videoCatalog ? total(missingClips, (shot) => shotClipCredits(videoCatalog, shot)) : undefined} here={isLocalModel(models.video?.id)} unavailable={!models.video}
                         labels={{ make: t("cloud.stories.clips.make", { count: missingClips.length }), confirm: t("cloud.stories.clips.confirm", { count: missingClips.length }) }}
                         onStart={() => queue.enqueue("clip", missingClips.map((shot) => shot.id))} onStop={() => queue.stop("clip")}>
                         {videoModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={videoModels} selected={models.video?.id} disabled={clipBatch} onChange={setVideoModelId} /> : null}

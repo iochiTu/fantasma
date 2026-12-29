@@ -13,6 +13,7 @@ import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workb
 import { CloudApiError, cloudJson } from "../api";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
+import { isLocalModel } from "../this-computer/models";
 import { loadFile, saveFile, useFile, type StoryFile } from "./files";
 import {
     LocalStoryError, applyOutline, applyScript, applyShotUpdate, applyShots, applyUpdate, createStory, deriveStory, summarize, type LocalStory, type StoryFiles,
@@ -176,7 +177,8 @@ export const storiesApi = {
             return { story, credits: 0 };
         }
         const draft = await cloudJson("/v1/stories/drafts/shots", storyShotsDraftResponseSchema, post({
-            story: draftContext(doc), sceneId, ...(body.note ? { note: body.note } : {}), ...(body.videoModelId ? { videoModelId: body.videoModelId } : {}),
+            story: draftContext(doc), sceneId, ...(body.note ? { note: body.note } : {}), // The server doesn't know a model on the user's own computer.
+            ...(body.videoModelId && !isLocalModel(body.videoModelId) ? { videoModelId: body.videoModelId } : {}),
         }));
         if (draft.credits) void refreshCredits();
         const { story } = await edit(id, body.version, (current, _files, now) => applyShots(current, sceneId, draft.shots, now));

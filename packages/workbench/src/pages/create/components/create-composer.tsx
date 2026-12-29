@@ -71,10 +71,15 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
     const audioVoiceSummary = constraints?.audioVoices?.length
         ? (constraints.audioVoices.find((item) => item.value === config.audioVoice) ?? constraints.audioVoices[0]).label
         : audioVoiceLabel(config.audioVoice);
+    // What will be made: the nearest the model can do, as in the panel and on the canvas.
+    const nearest = (value: string, options?: readonly (string | number)[]) => {
+        const number = (option: string | number) => Number.parseFloat(String(option)) || 0;
+        return options?.length ? String(options.reduce((best, option) => Math.abs(number(option) - number(value)) < Math.abs(number(best) - number(value)) ? option : best)) : value;
+    };
     const summary = type === "agent" ? "" : type === "image"
         ? `${effectiveImageRatio} · ${t("composer.imageCount", { count: effectiveImageCount })}`
         : type === "video"
-            ? `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`
+            ? `${videoResolutionLabel(nearest(config.vquality, constraints?.resolutions))} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(nearest(config.videoSeconds, constraints?.durationsSec))}`
             : constraints?.hideAudioExtras
                 ? audioVoiceSummary
                 : `${audioVoiceSummary} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;

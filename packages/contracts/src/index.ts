@@ -31,6 +31,7 @@ export * from "./seasons";
 export * from "./shorts";
 export * from "./story";
 export * from "./story-prompts";
+export * from "./this-computer";
 export * from "./undo";
 export * from "./user";
 export * from "./video-templates";

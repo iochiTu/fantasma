@@ -34,6 +34,8 @@ async function startOwnKey() {
     showBootShell();
     // Upstream channels and models run directly against user API keys. Keep third-party plugins disabled if a Cloud session exists.
     await startBrowser({
+        channels: async (browser) => (await import("./this-computer/channel")).withThisComputer(browser),
+        models: async (browser) => (await import("./this-computer/adapter")).withLocalModels(browser),
         plugins: storedSession.hasSession ? async (browser) => (await import("./plugins")).cloudPlugins(browser) : undefined,
         features: {
             hiddenSettingsTabs: storedSession.hasSession ? ["builtin:object-storage", "builtin:plugins"] : ["builtin:object-storage"],
@@ -104,11 +106,11 @@ export async function startCloud() {
     }
     setActiveMode("cloud");
     showBootShell();
-    // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.
+    // Models come from the Fantasmai channel and run on the API with credits, or from the user's own graphics card; own channels and keys aren't used.
     // Plugins can't be installed, and installed third-party ones don't start on their own (they could reach the session).
     await startBrowser({
-        channels: async () => (await import("./channels")).cloudChannels(),
-        models: async (browser) => (await import("./models")).cloudModels(browser),
+        channels: async () => (await import("./this-computer/channel")).withThisComputer(await (await import("./channels")).cloudChannels()),
+        models: async (browser) => (await import("./this-computer/adapter")).withLocalModels((await import("./models")).cloudModels(browser)),
         plugins: async (browser) => (await import("./plugins")).cloudPlugins(browser),
         features: {
             hiddenSettingsTabs: ["builtin:local-proxy", "builtin:object-storage", "builtin:plugins"],

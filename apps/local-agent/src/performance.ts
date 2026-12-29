@@ -249,6 +249,17 @@ export class Computer {
         return !VIDEO_MODELS[model].notIn || Boolean((await this.read()).licences?.[model]);
     }
 
+    /** The user accepted it on the web, where they read the conditions themselves. */
+    accept(model: LocalVideoModel): Promise<void> {
+        return this.change((saved) => ({ ...saved, licences: { ...saved.licences, [model]: new Date().toISOString() } }));
+    }
+
+    /** Seconds one picture, or one second of a clip, last took. */
+    async took(model: LocalImageModel | LocalVideoModel): Promise<number | undefined> {
+        const speed = (await this.read()).measured?.[model];
+        return speed ? Math.max(0.1, Number((1 / speed).toPrecision(2))) : undefined;
+    }
+
     async advice(): Promise<{ computer: ComputerFacts & Studio & { freeDiskGb?: number }; services: Advice }> {
         const [saved, studio] = await Promise.all([this.read(), this.deps.studio?.() ?? {}]);
         const freeDiskGb = await statfs(this.home).then(({ bavail, bsize }) => Math.round((bavail * bsize) / 1024 ** 3), () => undefined);

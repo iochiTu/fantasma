@@ -139,6 +139,16 @@ YouTube、TikTok 和 Instagram 不允许下载，所以请把视频文件本身�
 
 MiniMax H3 的许可证不允许在美国、欧盟、英国和韩国使用该模型或展示它生成的片段，助手会先向你确认。Wan 2.2 在任何地方都可以使用。在 Mac 上只提供 Wan 2.2，而且较慢。
 
+### 不使用助手 [#this-computer]
+
+网页版也能使用你的显卡：画布、创作页面、短视频和故事都可以。需要按上文装好 ComfyUI 和模型，还需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。
+
+1. 在网页版打开 <UI k="settings.title" />，选择 <UI k="cloud.thisComputer.title" />，点击 <UI k="cloud.thisComputer.steps.downloadAction" />。
+2. 在终端（Windows 上是 PowerShell）里运行页面显示的命令，并让窗口保持打开。
+3. 点击 <UI k="cloud.thisComputer.connect" />。如果浏览器询问是否允许网站访问你电脑上的应用，请选择允许。
+
+页面随后会显示你的显卡，以及每个模型还缺什么。凡是能选择模型的地方都可以选用本机模型，也可以点击 <UI k="cloud.thisComputer.useFirst" />，让新的图片或片段默认使用它。它们不消耗积分；配音、脚本，以及使用账号时合成的成片仍会消耗。Safari 不允许网站访问你电脑上的应用。
+
 ## 把语音转成文字
 
 例如这样说：*把我“视频”文件夹里的采访转成文字，并列出三个要点。* 智能体会逐句写下说话内容，还能总结、找出精彩片段或用作字幕。文字也会保存为字幕文件（.srt）和文本文件（.txt）。
