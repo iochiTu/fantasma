@@ -3352,6 +3352,13 @@
       "yourself": "Enviar você mesmo"
     },
     "made": {
+      "uploadTitle": "Adicionar vídeo de referência",
+      "uploadHelp": "Envie um MP4 que você possa usar para a conta Fantasmai conectada ao chat. Seu assistente verá o arquivo e o nome dele. Até {{minutes}} min e {{mb}} MB.",
+      "chooseVideo": "Escolher vídeo",
+      "uploadVideo": "Enviar para minha conta",
+      "uploading": "Enviando…",
+      "uploadDone": "Vídeo salvo. Volte ao chat e diga ao assistente o nome deste vídeo.",
+      "tooLarge": "O arquivo é muito grande. Escolha um vídeo menor.",
       "title": "Feito para você",
       "loading": "Carregando…",
       "missing": "Nada para mostrar aqui. Pode ter sido excluído ou ser de outra conta.",

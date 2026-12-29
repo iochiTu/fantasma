@@ -195,6 +195,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
             credits: await store.balance(user.id),
             storage: await services.storage.status(user.id),
             webApp: services.appLink.address(),
+            uploadVideo: services.appLink.made("upload"),
             ...(brand ? { brand: viewBrand(brand) } : {}),
             ...(key ? { apiKey: { name: key.name, creditLimit: key.creditLimit, creditsUsed: key.creditsUsed } } : {}),
         };

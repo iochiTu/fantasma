@@ -15,7 +15,7 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
         inputSchema: { query: z.string().optional().describe("Words in the title, category or description. Omit to browse all.") },
         annotations: READS,
     }, ({ query }) => run(async () => ({
-        recipes: await recipes.list(user.id, query), builtIn: GUIDE_RECIPES, note,
+        recipes: await recipes.list(user.id, query), builtIn: GUIDE_RECIPES, uploadVideo: services.appLink.made("upload"), note,
         next: "Read a clear personal match with read_account_recipe and say its name. If unsure ask which. Try fewer words or omit query before inventing one. Built-ins use get_guide with their topic.",
     })));
 

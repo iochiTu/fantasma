@@ -3283,6 +3283,13 @@
       "yourself": "自己上传"
     },
     "made": {
+      "uploadTitle": "添加参考视频",
+      "uploadHelp": "将有权使用的 MP4 上传到与对话关联的 Fantasmai 账号。助手可以看到文件及其名称。最长 {{minutes}} 分钟，最大 {{mb}} MB。",
+      "chooseVideo": "选择视频",
+      "uploadVideo": "上传到我的账号",
+      "uploading": "正在上传…",
+      "uploadDone": "已保存。请回到对话，将此视频的文件名告诉助手。",
+      "tooLarge": "文件过大，请选择较小的视频。",
       "title": "为你制作",
       "loading": "正在加载…",
       "missing": "这里没有可显示的内容。它可能已被删除，或属于其他账号。",

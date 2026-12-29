@@ -19,9 +19,11 @@ A creator can teach one assistant a video format, then ask another to make an or
 | 1C | Cross-assistant management, history, conflict and privacy checks | Practice MCP checks passed, live devices pending |
 | 2A | Conversation to original script, production defaults and pinned revision | Practice planning checks passed |
 | 2B | Extract from a production, refine, duplicate and combine recipes | Mock production verified, creator review pending |
-| 2C | Preview, execution capabilities, guide, acceptance and handoff | Next |
+| 2C | Preview, execution capabilities, guide, acceptance and handoff | Upload handoff implemented, preflight next |
 
 ## Implementation notes
+
+- 2C upload. If a chat cannot transfer an MP4, send the signed-in user to the `uploadVideo` URL returned by `get_account` or `list_account_recipes`. The web page previews the chosen file locally and sends it only after the user taps upload. Find it by name via `list_files`. There is no public upload token. Check this on actual phones.
 
 - 1C. The plugin and five local tutorials distinguish saving on this computer from saving directions to an account. An explicit transfer means rewriting portable directions with the user's agreement. There is no background upload or account execution of code. The plugin evaluator now reads Windows line endings.
 

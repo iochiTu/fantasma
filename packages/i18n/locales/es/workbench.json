@@ -3352,6 +3352,13 @@
       "yourself": "Subirlo tú"
     },
     "made": {
+      "uploadTitle": "Añade un video de referencia",
+      "uploadHelp": "Sube un MP4 que puedas usar a la cuenta de Fantasmai conectada a tu chat. Tu asistente podrá ver el archivo y su nombre. Hasta {{minutes}} min y {{mb}} MB.",
+      "chooseVideo": "Elegir video",
+      "uploadVideo": "Subir a mi cuenta",
+      "uploading": "Subiendo…",
+      "uploadDone": "Guardado. Vuelve al chat y dile a tu asistente el nombre de este video.",
+      "tooLarge": "El archivo es demasiado grande. Elige un video más pequeño.",
       "title": "Creado para ti",
       "loading": "Cargando…",
       "missing": "No hay nada que mostrar. Puede que se haya eliminado o que sea de otra cuenta.",
