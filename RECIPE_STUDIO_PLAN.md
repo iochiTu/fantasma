@@ -1,6 +1,6 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are committed locally on `feat/recipe-studio` through `40373529`. Keep the implementation, trial notes and follow-up fixes on this branch. No push, deployment, merge or live assistant trial has been performed.
+**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, which is on GitHub. A full review at `0973f996` found the cross-device journey working against a local mock server, one test failing because of this branch, and seven other gaps to close. No deployment, merge or live assistant trial has been performed. Staging still runs a build without the recipe tools.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
@@ -8,33 +8,115 @@ The goal is for a creator to teach Fantasmai a reusable video format in one chat
 
 **First milestone** — Save a recipe on a phone, then find it and preview a new episode in a fresh chat with a different assistant. The creator should never have to paste the recipe again. The credit balance should stay unchanged.
 
-- [ ] Confirm `git status --short --branch` shows `feat/recipe-studio`. Check which revision the test API and web app are running and whether the recipe migration is applied.
-- [ ] Connect ChatGPT and Claude to the same Fantasmai test account where supported. Verify that each can list and read account recipes and that the phone can save one. Record any unavailable tools or sign-in blockers in the [trial log](#trial-log).
-- [ ] Run steps 1–3 of the [creator trial](#creator-trial-to-run-next). Compare the saved version and credit balance before and after each request. Verify a one-off language change leaves the recipe unchanged.
-- [ ] Check phone uploads, unavailable graphics and account isolation with disposable data. Keep generation and paid samples pending until the owner approves a budget.
-- [ ] Record failures with the exact prompt, expected outcome and observed result. Commit each fix separately on this branch and repeat the affected check. Review the results with the owner before deciding on Phase 3.
+Do these in order. Steps 1–3 need no accounts or credits. Steps 4–6 need the owner.
+
+1. [ ] **Get the owner's decision on the tool limit** ([finding 1](#findings-to-fix)). The API suite fails until it is settled.
+2. [ ] **Fix findings 2–5**, one commit each. They decide whether a second assistant finds the recipe and whether the episode stays linked to it.
+3. [ ] **Fix findings 6–8** and update the tutorial. Ask the owner whether to keep the journey check as `apps/api/tests/recipes.test.ts`: `AGENTS.md` limits new tests to plugins and model protocols, while the rest of `apps/api` is covered by tests.
+4. [ ] **Deploy to staging, with the owner's approval.** API first (the migration runs when it starts), then web (`/made/upload` and the plugin files). See `deploy/fly/README.md`. Confirm with `curl https://fantasmai-api-staging.fly.dev/v1/agent-guide?topic=recipes`, which must name `list_account_recipes`.
+5. [ ] **Run steps 1–3 of the [creator trial](#creator-trial-to-run-next)** with the clients in [What each assistant allows](#what-each-assistant-allows). Record results in the [trial log](#trial-log).
+6. [ ] Run trial steps 4, 5 and 7 with disposable data. Step 6 waits for an approved budget. Then review with the owner before Phase 3.
+
+## Review of the branch
+
+Reviewed at `0973f996` by reading all the recipe code, running the tests, and playing the first milestone against an in-memory server with mock providers. Two API keys on one account stood in for two assistants, and a second account for a stranger. No assistant chose the calls, so this proves the server, not how well an assistant follows the guide.
+
+### Status by evidence
+
+| Journey step | Locally verified | Real assistant | Real device |
+| --- | --- | --- | --- |
+| Design and save a recipe, no charge | Yes | No | No |
+| A second connection lists and reads it | Yes, by exact words only ([finding 2](#findings-to-fix)) | No | No |
+| Original script, timing and price from `plan_video` | Yes (22 s, 51 credits, balance unchanged) | No | No |
+| One-time change leaves the recipe at version 1 | Yes | No | No |
+| Permanent change makes version 2, history kept | Yes | No | No |
+| An edit from an old chat is refused, not overwritten | Yes | No | No |
+| An episode keeps the version it was planned with | Yes, also after the recipe is deleted | No | No |
+| Another account can't list, read or plan with it | Yes | No | No |
+| No credits before `start_video`, then exactly the quote | Yes (0, then 51 of 51 with mock media) | No | No |
+| MP4 upload page | Not in this review (no FFmpeg here). Earlier with a mock only | No | No |
+
+Nothing has owner acceptance yet.
+
+### Tests
+
+| Suite | Result |
+| --- | --- |
+| `apps/agent-evals` | 13 passed |
+| `packages/contracts` | 51 passed, 1 skipped |
+| `apps/web` | 155 passed |
+| `apps/api` | 399 passed, 3 failed, 12 skipped |
+| `apps/local-agent` | 73 passed, 2 failed |
+| `pnpm i18n:check` | Passed |
+
+- **Caused by this branch:** `agents.test.ts`, "an agent makes media over MCP with an API key", stops at `65 tools`. It passes on `e58d8073`.
+- **Already failing on `e58d8073` on the same Windows computer:** two in `apps/api` ("FFmpeg and ffprobe only get local files…", "previews are made two at a time…") and two in `apps/local-agent` ("Gemini's app gets all skills as one…", "with an account: videos stay here…"). The first starts a fake `ffprobe` that Windows can't run. The causes of the others weren't confirmed. Run these on macOS or Linux before reading anything into them.
+- Not run: type check, build, the paid assistant evaluation (`pnpm agents:eval --only 19,20,21,22`), and everything that needs FFmpeg.
+- No test covers recipes in `apps/api`. The earlier checks were temporary scripts.
+
+### Findings to fix
+
+"Seen" means it happened in the local run. "Read" means it follows from the code and wasn't tried.
+
+1. **Too many tools (seen, needs a decision).** The six recipe tools bring the hosted server from 59 to 65. The project's own limit is 60, because assistants choose badly with more, and the tool list is now about 137 KB of JSON. Recommended: fold history into `read_account_recipe` and restore into `save_account_recipe`, which leaves 63, then either raise the limit to 63 with a reason or drop three older tools. Whichever is chosen, update the test's list, `references/tools.md` (`pnpm agents:skills`), the guide and `CLAUDE.md`.
+2. **A recipe is easily missed (seen, most important for the milestone).** `list_account_recipes` needs every word of the query in the title, description or category. For "City in Three Clues", the searches "city guessing game", "guessing", "geography", "my usual city" and "ciudad" all found nothing. The answer looks the same as for an account without recipes, so an assistant may invent a new format. Return every recipe, best matches first, and say how many there are and whether any matched. Accounts have few recipes.
+3. **An episode can lose its recipe (seen).** `change_video` tells assistants to add or reorder shots with `save_story_script` and then `plan_video` with `storyId`. The new plan has no recipe. Passing `recipeId` as well is refused with `recipe_script`. The finished video then offers to save "this new format" again, and `produced` stays false. Keep the recipe when a story is planned again, and accept `recipeId` with `storyId` without a script.
+4. **A one-time language becomes permanent (seen).** Saving from a finished video copies its language. A recipe saved from a one-off Spanish episode makes every later episode Spanish. Leave `language` out of `recipeSettings` unless the user asks for it, or have the answer name it so the assistant checks.
+5. **Input names must match exactly (seen).** `City` instead of `city` is refused, and the hint doesn't name the expected inputs. Ignore case and list the names in the hint.
+6. **The private-text check is both too strict and too loose (seen).** "Compare work/home/school life" is refused as a private path, and the answer doesn't say which words were the problem. An email address and a phone number are saved without a word. The local recipes already warn about email addresses. Say what was found, tighten the path rule, and warn about contact details.
+7. **Deleted sources block later edits (read).** Once an example video or a studied format is gone, saving or restoring a recipe that names it is refused. Restoring can't drop the link. Drop a missing `exampleVideoId` by itself. For a missing `formatId` explain it, since originality checks depend on it.
+8. **Old versions may stop opening (read).** `read` checks saved content against today's strict schema. If a voice, music track or field is ever removed, recipes that use it can't be read. Ignore unknown settings when reading, and stay strict when saving.
+
+Smaller points:
+
+- The tutorial's tool table (`apps/docs/content/tutorial/*/agents/tools.mdx`) doesn't mention account recipes, and neither do the example sentences in Agents & API. `agents/local.mdx` still says "recipes aren't stored in your account" just above the new line on saving one there.
+- People can't see their recipes in the web or phone app. Until Phase 3, an assistant is the only way to check what was saved.
+- Recipes are MCP only. A custom GPT built on the REST actions can't use them.
+- `plan_video` with `previousVideoId` alone doesn't carry the recipe over. The assistant has to pass `recipeId` again.
+- The upload page takes only `video/mp4`. iPhones record `.mov`, so test early whether iOS converts the file when it is picked.
+- The number of recipes, versions, inputs and the length of a summary have no limit. Discuss before adding one, as `AGENTS.md` asks.
+
+### What each assistant allows
+
+From the companies' help pages, read during this review. Check them again before a trial, and never promise a user more than was tried.
+
+| | ChatGPT | Claude | Gemini |
+| --- | --- | --- | --- |
+| Who can add Fantasmai by its address | Business, Enterprise and Edu. Plus and Pro aren't mentioned | Free (one custom connector), Pro, Max, Ultra, Team, Enterprise | Personal accounts, 18 or over, in the US, in English, with History on |
+| Where it is added | Web only | Web or desktop. On phones it is in beta | Web only |
+| Works on a phone afterwards | Not stated | Stated for connected services in general, not for custom ones by name | Yes |
+| How a chat uses it | Type `@` and choose it for each message | Switch it on for the chat under "+", Connectors | `@`, or name it. It then stays in the session |
+| Asks before saving | Yes by default, again in each new chat | Depends on settings. Not described for personal accounts | Yes, for every change |
+| New tools appear | Automatically, or after an admin's refresh when dynamic tools are off | Not stated | Not stated |
+
+Sources: [ChatGPT help](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt), [ChatGPT developer guide](https://developers.openai.com/api/docs/guides/developer-mode.md), [Claude help](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities), [Gemini help](https://support.google.com/gemini/answer/17209137?hl=en), [Gemini developer guide](https://developers.google.com/connected-apps/mcp?hl=en).
+
+What this means for the product:
+
+- "Open an assistant on the phone" really starts with one setup on a computer. The first-time instructions should say so.
+- For the first trial use **Claude on the phone** (added on the web first) and **a different assistant on a computer**: ChatGPT on the web with a Business plan, or Codex with an API key. Gemini on the phone is the second choice, for someone in the US.
+- Ordinary ChatGPT users probably need the ChatGPT directory listing (`deploy/fly/README.md`), since adding a server by hand is only documented for work plans.
+- Reconnect or refresh after the staging deploy, or an assistant may keep the old list without recipes.
 
 ## Continue with ChatGPT, Gemini or Claude
 
-Give a new assistant this file first. For a code review, it can also read the optional `changes.patch` in the handoff archive. To edit or run the project it needs access to the repository and this branch. It does not need personal chat history, passwords, provider keys or uploads. A coding assistant working on the repo and a chat app connected to Fantasmai are two different setups.
+Give a new assistant this file first. For a code review, it can also read `git diff e58d8073..HEAD`. To edit or run the project it needs access to the repository and this branch. It does not need personal chat history, passwords, provider keys or uploads. A coding assistant working on the repo and a chat app connected to Fantasmai are two different setups.
 
 **Starter prompt**
 
-> Continue Fantasmai Recipe Studio from RECIPE_STUDIO_PLAN.md. Read AGENTS.md and inspect the branch and current changes before editing. Phases 1A–2C are implemented. Start with the acceptance checklist, tell me which checks you can actually perform, and record results here. Keep local and account recipes separate. Work on one stage at a time. Ask before spending credits, publishing, merging or starting Phase 3. If you only have the Markdown, walk me through the creator trial and mark anything you cannot verify.
+> Continue Fantasmai Recipe Studio from RECIPE_STUDIO_PLAN.md. Read AGENTS.md and inspect the branch and current changes before editing. Phases 1A–2C are implemented and reviewed. Start with "Next session" and "Findings to fix", tell me which checks you can actually perform, and record results here. Keep local and account recipes separate. Work on one stage at a time. Ask before spending credits, publishing, merging or starting Phase 3. If you only have the Markdown, walk me through the creator trial and mark anything you cannot verify.
 
-### Bringing the branch home
+### Getting the branch
 
-The starting commit is `e58d8073a9aade42514a9d9261afa983ed892738`. If the branch is already in your checkout, use it directly. Otherwise, the optional archive includes an incremental Git bundle of the feature commits. In a clean clone containing the starting commit, put the extracted files one folder above the clone and run the following from the repository root. Stop if verification fails or if a branch with this name already exists.
+The branch is on GitHub and starts from `e58d8073`. The earlier Git bundle and patch are no longer needed.
 
 ```sh
-git status --short --branch
-git bundle verify ../recipe-studio.bundle
-git fetch ../recipe-studio.bundle refs/heads/feat/recipe-studio:refs/heads/feat/recipe-studio
+git fetch origin
 git switch feat/recipe-studio
 git log --oneline e58d8073..HEAD
 ```
 
-The patch is a readable view of the same changes. Do not apply it on top of the imported branch. The ZIP omits the base repository, installed dependencies, accounts and media. Keep the code private.
+Keep the code private. `RECIPE_STUDIO_PROMPT.md` is the owner's full brief. Where the two differ, this file is newer.
 
 ## Product decisions
 
@@ -75,8 +157,8 @@ Use a test environment with the updated API, database migration, web app and hos
 
 | Live check | Status | Evidence to add |
 | --- | --- | --- |
-| ChatGPT connection | Pending | Device, sign-in method, test revision and available recipe tools |
-| Claude connection | Pending | Device, sign-in method, test revision and available recipe tools |
+| ChatGPT connection | Pending, needs a staging deploy | Device, sign-in method, test revision and available recipe tools |
+| Claude connection | Pending, needs a staging deploy | Device, sign-in method, test revision and available recipe tools |
 | Phone to second assistant | Pending | Source and destination, recipe version, preview language and credit change |
 | Episode edits and permanent changes | Pending | Version after each edit, restore outcome and stale edit behavior |
 | Phone upload and web review | Pending | iOS and Android results, sign-in, file lookup, theme and accessibility |
@@ -93,6 +175,8 @@ Use a test environment with the updated API, database migration, web app and hos
 - `packages/contracts/src/agent-guide.ts` and `agent-plugins/fantasmai/skills/fantasmai/examples/recipes.md` contain the assistant workflow and example calls. A written preview is free. Media samples use existing paid generation tools. Approval and sample reuse depend on the assistant following the guide.
 
 ## Verification record
+
+From the sessions that built the branch. The newer results are under [Review of the branch](#review-of-the-branch).
 
 - `pnpm --filter @fantasmai/agent-evals test` passed all 13 plugin and scoring checks, including validation of example calls. `pnpm i18n:check` passed with no increase in the existing baseline.
 - Local practice checks used temporary PGlite databases, separate MCP connections and mock providers. Simulated renders returned placeholder bytes. The upload check used a mock video inspector. Both new practice seeds were exercised. No real media quality or client behavior was verified.
