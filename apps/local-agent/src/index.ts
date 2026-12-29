@@ -39,7 +39,7 @@ async function serve() {
     const jobs = new LocalJobs();
     const cloud = Cloud.fromEnv(process.env), ended = new AbortController();
     const computer = thisComputer({ library, jobs, cloud, page });
-    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech, ended: ended.signal, computer }), cloud, async () => (await computer.choices())?.videos === "online");
+    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech, ended: ended.signal, computer }), cloud, () => computer.choices());
     let stopping = false;
     const stop = () => {
         if (stopping) return;

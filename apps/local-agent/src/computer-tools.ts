@@ -38,6 +38,7 @@ const NAMES: Record<LocalService, string> = {
     captions: "Captions and transcripts: writing down what is said in videos and voices",
     clips: "Clipping: cutting a long video into short captioned clips",
     videos: "Finished videos: joining clips, voices, captions and music into one MP4",
+    aiClips: "AI clips: new video from words or a picture, made on this computer's graphics card, free",
 };
 
 export const choicesInput = {
@@ -46,19 +47,22 @@ export const choicesInput = {
     captions: z.enum(LOCAL_CHOICES.captions).optional().describe("Writing down speech: the accurate or the fast model, or off. Always on this computer; there is no online version."),
     clips: z.enum(LOCAL_CHOICES.clips).optional().describe("Clipping long videos: the size to make clips in, or off."),
     videos: z.enum(LOCAL_CHOICES.videos).optional().describe("Joining videos: the size to make them in here, or online (Fantasmai's server, for videos made in the account; costs credits)."),
+    aiClips: z.enum(LOCAL_CHOICES.aiClips).optional().describe("The model that makes AI clips on this computer's graphics card, in ComfyUI, or off."),
+    acceptsLicence: z.boolean().optional().describe("Only for a model with conditions (minimax-h3): true if the user said that they aren't in a place its licence leaves out, and accept it."),
 };
 
-/** What this computer can do and what was chosen, in a shape the assistant can put to the user. */
-export async function describeComputer(computer: Computer, problem?: string): Promise<Record<string, unknown>> {
+/** What this computer can do and what was chosen, in a shape the assistant can put to the user. AI clips are for few computers, so the others only hear of them when they ask (`all`). */
+export async function describeComputer(computer: Computer, problem?: string, all = false): Promise<Record<string, unknown>> {
     const [{ computer: facts, services }, chosen] = [await computer.advice(), await computer.choices()];
+    const clipsToo = all || chosen?.aiClips || services.aiClips.options.some(({ choice, works }) => choice !== "off" && works === "well");
     return {
         computer: facts, ...(problem ? { problem } : {}),
-        services: (Object.keys(NAMES) as LocalService[]).map((service) => ({ service, what: NAMES[service], recommended: services[service].recommended, ...(chosen ? { chosen: chosen[service] } : {}), options: services[service].options })),
+        services: (Object.keys(NAMES) as LocalService[]).filter((service) => service !== "aiClips" || clipsToo).map((service) => ({ service, what: NAMES[service], recommended: services[service].recommended, ...(chosen?.[service] ? { chosen: chosen[service] } : {}), options: services[service].options })),
     };
 }
 
 /** Assistants like to decide this by themselves, so it says plainly whose decision it is, and `userDecided` makes them say so. */
-export const askToChoose = "This is the user's decision, not yours: it is their computer, and the answer is kept. Ask them now, in their language and in plain words: what this computer does well, and for each of the three services your recommendation and what else they can have, with the times. One question for all three, with \"use what you recommend\" as the first answer (as buttons if your app can ask that way). Then end your message and wait for the answer; save it with choose_local_services. Only if they already said what they want, or told you not to ask, save that or recommended: true without asking.";
+export const askToChoose = "This is the user's decision, not yours: it is their computer, and the answer is kept. Ask them now, in their language and in plain words: what this computer does well, and for each service your recommendation and what else they can have, with the times. One question for all of them, with \"use what you recommend\" as the first answer (as buttons if your app can ask that way). Then end your message and wait for the answer; save it with choose_local_services. Only if they already said what they want, or told you not to ask, save that or recommended: true without asking.";
 
 /** A plan has its own question, about the price or none at all, and this one doesn't hold it up. */
 export const askBesidePlan = "What runs on this computer (thisComputer) is the user's decision too, asked once. If you ask about the plan or its price, ask it in the same message, with your recommendation first. If you can start at once, start, and ask it in your last message. Save the answer with choose_local_services.";

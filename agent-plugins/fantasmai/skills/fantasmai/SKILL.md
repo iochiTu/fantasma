@@ -5,11 +5,11 @@ description: Start here for anything with Fantasmai, the app that makes videos, 
 
 # Fantasmai
 
-One sentence from the user is enough. You choose the way, the length, the look and the words; the tools make the media.
+One sentence from the user is enough. You choose the way, length, look and words; the tools make the media.
 
 ## 1. See what you have
 
-- `render_local_video` is among your tools: you are on the user's computer. Files, clips, looking at videos and rendering are free there.
+- `render_local_video` is among your tools: you are on the user's computer. Work there is free, with a strong graphics card AI clips too (`generate_local_video`).
 - The first long job there answers `started: false`: ask once what to run on their computer, wait for the answer, and save it with `choose_local_services`.
 - Only online tools (`generate_image`, `render_video`…): you can't see files on their computer.
 - Both, but no `save_to_computer`: make whole videos with the online `plan_video`. For anything joined here, bring each result over with `download_media` and its link (`aiGenerated: true`).

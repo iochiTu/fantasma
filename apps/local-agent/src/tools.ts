@@ -9,11 +9,13 @@ import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, 
 import type { CallToolResult, Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { AccountVideos, without } from "./account-videos";
+import { AiClips, localVideoInput, studioHere } from "./ai-clips";
 import { runInBrowser } from "./browser";
 import { capturePage } from "./capture";
 import type { Cloud } from "./cloud";
 import { captureClip, sequenceClip, sequenceFiles, withCode } from "./code-clips";
 import { askBesidePlan, askToChoose, choicesInput, chosenOr, describeComputer, refuseOff, testVideos } from "./computer-tools";
+import type { Comfy } from "./comfy";
 import { downloadFile } from "./download";
 import { Formats } from "./formats";
 import { findFreeVideos } from "./free-videos";
@@ -24,11 +26,12 @@ import { openApp, openAppInput, openMadeInput } from "./open-app";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { LEAST_SHOT_SEC, OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
-import { Computer } from "./performance";
+import { Computer, type Option } from "./performance";
 import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
 import { showStudy, studyVideo } from "./study";
 import { parseSubtitles, subtitlesBeside } from "./subtitles";
 import { besideTranscript, keepTranscript, readTranscript, spokenWordTimes } from "./transcripts";
+import { VIDEO_MODELS } from "./video-models";
 
 const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
 const MAX_WAIT_SEC = 50;
@@ -87,13 +90,13 @@ export function ok(result: Record<string, unknown>): CallToolResult {
 const reads: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const writes: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
-type Deps = { library: Library; jobs: LocalJobs; cloud: Cloud | null; page: string; speech: SpeechPage; ended?: AbortSignal; computer?: Computer };
+type Deps = { library: Library; jobs: LocalJobs; cloud: Cloud | null; page: string; speech: SpeechPage; ended?: AbortSignal; computer?: Computer; /** Tests stand in for ComfyUI. */ findComfy?: () => Promise<Comfy | undefined> };
 
 /** What this computer does well and what the user wants it to do. */
-export const thisComputer = ({ library, jobs, cloud, page }: Pick<Deps, "library" | "jobs" | "cloud" | "page">) => new Computer(library.home, { cloud: Boolean(cloud), testVideos: testVideos(page, jobs) });
+export const thisComputer = ({ library, jobs, cloud, page }: Pick<Deps, "library" | "jobs" | "cloud" | "page">) => new Computer(library.home, { cloud: Boolean(cloud), testVideos: testVideos(page, jobs), studio: studioHere() });
 
 /** The tools that run on the user's computer. The ones that need the account are there only with an API key. */
-export function localTools({ library, jobs, cloud, page, speech, ended, computer = thisComputer({ library, jobs, cloud, page }) }: Deps): LocalTool[] {
+export function localTools({ library, jobs, cloud, page, speech, ended, computer = thisComputer({ library, jobs, cloud, page }), findComfy }: Deps): LocalTool[] {
     const mode: AgentGuideMode = cloud ? "both" : "local";
     const tools: LocalTool[] = [];
     const tool = <Shape extends ZodRawShape>(name: string, title: string, description: string, input: Shape, annotations: ToolAnnotations, run: (args: z.objectOutputType<Shape, z.ZodTypeAny>, signal?: AbortSignal) => Promise<CallToolResult>) => {
@@ -106,6 +109,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         const job = await jobs.get(id, wait);
         const next = job.status === "queued" || job.status === "running" ? `Call get_local_job with id "${job.id}" and waitSeconds ${MAX_WAIT_SEC} until status is succeeded or failed.`
             : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path; open_app with file and its media id plays it for them.`
+            : job.status === "succeeded" && job.kind === "clip" ? `Look at it with view_local_media. What doesn't fit: say it differently and make it again. Then use it by its id, in render_local_video${cloud ? ", in a shot's videoAssetId in plan_video," : ", in a shot's media in plan_video,"} like any video.`
             : job.status === "failed" && job.kind === "transcript" ? "Without the words, don't guess what is said and don't cut the video at equal lengths. Use a subtitle file if the user has one (add_local_files, then read_transcript), try again, or tell the user what is wrong and ask for the text." : undefined;
         return ok({ job, ...more, ...(next ? { next } : {}) });
     };
@@ -231,6 +235,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         }
     };
 
+    const aiClips = new AiClips({ computer, find: findComfy, save: (name, make) => madeClip(name, false, true, make) });
+
     /** One of Fantasmai's own sounds, saved here once. */
     const savedSound = async (sound: BuiltinAudioId) => {
         const track = builtinAudioTrack(sound), path = join(library.sounds, `Fantasmai ${sound}.wav`);
@@ -248,18 +254,19 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             return { content: [{ type: "text", text: `${status}${agentGuide(topic, mode)}\n\nFiles made here are saved in ${library.home}.` }] };
         });
 
-    tool("check_computer", "What this computer can do", "Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips and joining videos. For each, how long it takes here, what is recommended and what the user chose. It was tested by itself when this app first started, and gets more exact with every real job. Use it when the user asks what runs on their computer, says it is slow or wants to choose. Nothing is sent anywhere.",
+    tool("check_computer", "What this computer can do", "Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips, joining videos, and making AI clips on its graphics card. For each, how long it takes here, what is recommended and what the user chose. It was tested by itself when this app first started, and gets more exact with every real job. Use it when the user asks what runs on their computer, whether AI video can be made on it, says it is slow or wants to choose. Nothing is sent anywhere.",
         { again: z.boolean().optional().describe("Test it again, for instance because much else was running the first time. Takes a few seconds. Default false.") }, { ...writes, idempotentHint: true }, async ({ again }) => {
             const problem = await computer.testSoon(again), chosen = await computer.choices();
-            return ok({ ...await describeComputer(computer, problem), next: chosen ? "Tell the user in a few plain words. choose_local_services changes what they chose." : askToChoose });
+            return ok({ ...await describeComputer(computer, problem, true), next: chosen ? "Tell the user in a few plain words. choose_local_services changes what they chose." : askToChoose });
         });
 
-    tool("choose_local_services", "Choose what runs on this computer", "Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos. From then on the other tools follow it by themselves. It is the user's decision: ask them first. check_computer has the options. What isn't given stays as it was.",
-        choicesInput, { ...writes, idempotentHint: true }, async ({ recommended, userDecided, ...given }) => {
-            if (!recommended && !Object.values(given).some(Boolean)) throw new UserError("Say what was chosen: captions, clips or videos, or recommended: true for what suits this computer.");
+    tool("choose_local_services", "Choose what runs on this computer", "Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos, AI clips. From then on the other tools follow it by themselves. It is the user's decision: ask them first. check_computer has the options. What isn't given stays as it was.",
+        choicesInput, { ...writes, idempotentHint: true }, async ({ recommended, userDecided, acceptsLicence, ...given }) => {
+            if (!recommended && !Object.values(given).some(Boolean)) throw new UserError("Say what was chosen: captions, clips, videos or aiClips, or recommended: true for what suits this computer.");
             const { services } = await computer.advice();
-            const chosen = await computer.choose(recommended ? { captions: given.captions ?? services.captions.recommended, clips: given.clips ?? services.clips.recommended, videos: given.videos ?? services.videos.recommended } : given);
-            const doubtful = (Object.keys(chosen) as (keyof typeof chosen)[]).flatMap((service) => services[service].options.filter(({ choice, works }) => choice === chosen[service] && works !== "well").map(({ note }) => `${service}: ${note}`));
+            const chosen = await computer.choose(recommended ? { captions: given.captions ?? services.captions.recommended, clips: given.clips ?? services.clips.recommended, videos: given.videos ?? services.videos.recommended,
+                ...(given.aiClips ?? services.aiClips.recommended) === "off" && !given.aiClips ? {} : { aiClips: given.aiClips ?? services.aiClips.recommended } } : given, acceptsLicence);
+            const doubtful = (Object.keys(chosen) as (keyof typeof chosen)[]).flatMap((service) => (services[service].options as Option[]).filter(({ choice, works }) => choice === chosen[service] && works !== "well").map(({ note }) => `${service}: ${note}`));
             return ok({ chosen, ...(doubtful.length ? { warnings: doubtful } : {}), next: userDecided ? "Go on with what the user asked for. They can change this at any time by saying so." : "Go on with what the user asked for. Because you chose for them, end your last message with this question: say what runs on their computer now and what else they can have, and ask if that is right. Save their answer with choose_local_services." });
         });
 
@@ -527,6 +534,22 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             }), wait);
         });
 
+    tool("generate_local_video", "Make an AI clip on this computer", `Makes a new video clip from words, or from a picture that starts to move, on the graphics card of this computer: free, without an account, and nothing is uploaded. For strong computers only, with ComfyUI (a free program) open; if something is missing it answers with what the user has to do. Models: wan-2.2 (silent, up to 5 seconds) and minimax-h3 (better, with voices and sound, 5 to 15 seconds, but not licensed everywhere). A clip takes from one to many minutes, one after another.${cloud ? " generate_video makes clips online instead, faster and for credits." : ""} Nobody checks these clips, so you do: nothing sexual, no real people who didn't agree, no one else's characters or brands. Returns a job.`,
+        { ...localVideoInput, name: z.string().trim().min(1).max(80).optional().describe("What to call it."), waitSeconds }, writes, async ({ image, lastImage, model: asked, name, waitSeconds: wait, ...request }, signal = new AbortController().signal) => {
+            const { ready, answer } = await aiClips.ready(asked);
+            if (!ready) return ok(answer);
+            const pictures = await Promise.all([image, lastImage].map(async (id) => {
+                if (!id) return undefined;
+                const item = id.startsWith("a_") ? await saveAsset(id, signal) : await library.get(id);
+                if (item.kind !== "image" || !item.usable) throw new UserError(`"${item.name}" isn't a picture this computer can read. save_local_image makes one from a video's frame.`);
+                return item;
+            }));
+            await formats.refuseOthersPictures(pictures.filter((item) => item !== undefined), signal);
+            const whole = { ...request, image: pictures[0], lastImage: pictures[1], name: name ?? request.prompt.slice(0, 40) };
+            aiClips.check(ready.model, whole);
+            return followed(jobs.start("clip", whole.name, async (jobSignal, onProgress) => ({ file: await aiClips.make(ready, whole, { signal: jobSignal, onProgress }) })), wait);
+        });
+
     tool("add_frame_sequence", "Join rendered frames into a clip", "Makes a clip from a folder of numbered pictures (frame_0001.png, frame_0002.png…), as Blender, After Effects, Manim and other tools render. PNG, JPEG or WebP. Free, on this computer; the pictures aren't changed. Tools that already make a video (Remotion, HyperFrames, Manim, Blender to MP4) don't need this: use add_local_files. Returns a job.",
         {
             folder: z.string().min(1).max(2000).describe("Full path of the folder. It must hold the frames of one clip only."),
@@ -692,13 +715,27 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
                 }));
                 return { media: made.id, problems };
             },
+            aiReady: async () => {
+                try {
+                    const { ready, answer } = await aiClips.ready();
+                    return ready ? { mostSec: VIDEO_MODELS[ready.model].mostSec } : { mostSec: 5, notReady: String(answer.next) };
+                } catch (error) {
+                    if (!(error instanceof UserError)) throw error;
+                    return { mostSec: 5, notReady: error.message };
+                }
+            },
+            aiClip: async (input, work) => {
+                const { ready, answer } = await aiClips.ready();
+                if (!ready) throw new UserError(String(answer.next));
+                return { media: (await aiClips.make(ready, input, work)).id };
+            },
             music: async (sound) => { const { item, track } = await savedSound(sound); return { id: item.id, volume: track.defaultVolume }; },
             render: async (input, { signal, onProgress }) => {
                 const { plan, work } = await prepareRender(input, signal);
                 return { result: await work(signal, onProgress) as { media?: string; path: string; durationSec: number }, warnings: plan.warnings };
             },
         });
-        tool("plan_video", "Plan a video", "Start here for a new video from start to finish: you write the shots, this computer makes them, free and without an account. Each shot shows a file of the user's, a free video found for a few words, or a page you write (titles, numbers, charts, maps, drawings), with one short sentence on screen. Shot 1 must stop the scroll in under 3 seconds; 5-8 shots make 30 s; the last pays off the first. Nothing speaks unless the user gives a recording: AI voices, pictures and clips need an API key. The plan answers with what was found and what to improve; nothing is made yet. For an exact edit with overlays or sound effects use render_local_video, for clips out of a long video make_clips.",
+        tool("plan_video", "Plan a video", "Start here for a new video from start to finish: you write the shots, this computer makes them, free and without an account. Each shot shows a file of the user's, a free video found for a few words, a page you write (titles, numbers, charts, maps, drawings), or, on a strong computer, an AI clip made here, with one short sentence on screen. Shot 1 must stop the scroll in under 3 seconds; 5-8 shots make 30 s; the last pays off the first. Nothing speaks unless the user gives a recording: AI voices and pictures need an API key. The plan answers with what was found and what to improve; nothing is made yet. For an exact edit with overlays or sound effects use render_local_video, for clips out of a long video make_clips.",
             planOwnVideoInput, { ...writes, openWorldHint: true }, async (input) => withChoice(ok(await videos.plan(input))));
         tool("start_video", "Make the video", "Makes a planned video: downloads the free videos, films your pages, joins everything with captions and music into one MP4 on this computer. Free. Also goes on with one that stopped or failed, using what is ready.",
             { id: z.string().min(1).describe("The video's id, from plan_video."), maxCredits: z.number().optional().describe("Not needed: videos made here are free."), waitSeconds }, { ...writes, openWorldHint: true }, async ({ id, waitSeconds: wait }) => ok(await videos.start(id, wait)));
