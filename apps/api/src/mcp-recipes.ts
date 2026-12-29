@@ -1,4 +1,4 @@
-import { GUIDE_RECIPES, accountRecipeId, accountRecipeSchema, recipeVersion } from "@fantasmai/contracts";
+import { GUIDE_RECIPES, accountRecipeId, accountRecipeSchema, recipeNeeds, recipeVersion } from "@fantasmai/contracts";
 import { z } from "zod";
 import { ADDS, CHANGES, READS, type Tools } from "./mcp-common";
 import { ApiError } from "./errors";
@@ -24,10 +24,21 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
         description: "Read a private recipe including its settings and creative instructions. Free, in any chat signed into this account.",
         inputSchema: { id: accountRecipeId, version: recipeVersion.optional().describe("Omit for the latest. For a past revision see recipe_history.") },
         annotations: READS,
-    }, ({ id, version }) => run(async () => ({
-        ...await recipes.read(user.id, id, version), note,
-        next: "For a video, collect missing required inputs. Write a new script from the steps. Pass recipeId, recipeVersion, inputs and script to plan_video. Mention the recipe and quote the price before starting. For recipe design alone, stop before planning media.",
-    })));
+    }, ({ id, version }) => run(async () => {
+        const saved = await recipes.read(user.id, id, version);
+        const needs = recipeNeeds(saved.recipe);
+        return {
+            ...saved, needs, note, uploadVideo: services.appLink.made("upload"),
+            next: [
+                "For recipe design alone, stop before making media. For an episode, mention the recipe and collect only missing required inputs.",
+                needs.preparedClip && "This recipe needs finished graphics. Use a prepared clip or make it with the local agent. Never claim the server can animate it.",
+                needs.localFiles && "Use the local agent with the user's files on their computer.",
+                needs.footage && "Find the user's footage with list_files or give them uploadVideo if needed.",
+                "If a technique is unavailable, offer a different approach for this episode and wait for agreement before passing recipeAdaptation.",
+                "Write a fresh script. Preview for free with plan_video using recipeId, recipeVersion, inputs and script. Quote the price before starting. See get_guide topic recipes for paid samples.",
+            ].filter(Boolean).join(" "),
+        };
+    }));
 
     server.registerTool("save_account_recipe", {
         title: "Save a private recipe",

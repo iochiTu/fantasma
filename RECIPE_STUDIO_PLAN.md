@@ -1,58 +1,88 @@
-# Recipe Studio
+# Fantasmai Recipe Studio
 
-A creator can teach one assistant a video format, then ask another to make an original episode on a different device. Sign both assistants into the same Fantasmai account. Work is on `feat/recipe-studio`. Read `AGENTS.md` before editing. Find commits with `git log --oneline -- RECIPE_STUDIO_PLAN.md`.
+**Current checkpoint** — Phases 1A through 2C are implemented locally on `feat/recipe-studio`. The next step is a real cross-device trial. No deployment, publication, merge or live assistant trial has been performed.
 
-## Decisions agreed with the owner
+The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
-- Use a hybrid approach. Start with conversation and supported production tools. Add reusable visuals and, later, isolated rendering for custom code. Account recipes contain data only.
-- When a creator likes a new format, offer to save it. Save on explicit intent. A creator can also design and save a recipe without generating media.
-- Allow ordinary language edits. Keep episode corrections local to that video unless the user asks to apply them in future. Ask about scope when unclear.
-- Use a clearly matching recipe automatically, name it and quote production as usual. If several match, ask which one. A recipe never authorizes spending, posting, sharing or uploads.
-- Prefer the episode request, then recipe settings, then saved branding, then production defaults. Retain reference originality checks. Keep local files on the computer unless the user explicitly requests transfer.
+## Continue with ChatGPT, Gemini or Claude
 
-## Stages and progress
+Give a new assistant this file first. For a code review, it can also read the optional `changes.patch` in the handoff archive. To edit or run the project it needs access to the repository and this branch. It does not need personal chat history, passwords, provider keys or uploads. A coding assistant working on the repo and a chat app connected to Fantasmai are two different setups.
 
-| Stage | Deliverable | State |
+**Starter prompt**
+
+> Continue Fantasmai Recipe Studio from RECIPE_STUDIO_PLAN.md. Read AGENTS.md and inspect the branch and current changes before editing. Phases 1A–2C are implemented. Start with the acceptance checklist, tell me which checks you can actually perform, and record results here. Keep local and account recipes separate. Work on one stage at a time. Ask before spending credits, publishing, merging or starting Phase 3. If you only have the Markdown, walk me through the creator trial and mark anything you cannot verify.
+
+### Bringing the branch home
+
+The starting commit is `e58d8073a9aade42514a9d9261afa983ed892738`. If the branch is already in your checkout, use it directly. Otherwise, the optional archive includes an incremental Git bundle of the feature commits. In a clean clone containing the starting commit, put the extracted files one folder above the clone and run the following from the repository root. Stop if verification fails or if a branch with this name already exists.
+
+```sh
+git status --short --branch
+git bundle verify ../recipe-studio.bundle
+git fetch ../recipe-studio.bundle refs/heads/feat/recipe-studio:refs/heads/feat/recipe-studio
+git switch feat/recipe-studio
+git log --oneline e58d8073..HEAD
+```
+
+The patch is a readable view of the same changes. Do not apply it on top of the imported branch. The ZIP omits the base repository, installed dependencies, accounts and media. Keep the code private.
+
+## Product decisions
+
+- Conversation comes first. Use the existing production tools for supported work. Add interactive controls and reusable graphics later. Saved account recipes contain data and creative directions. They cannot run code.
+- When a creator likes a new format, offer to save it. Save only on request.
+- A creator can design, revise and save a recipe without generating media or spending credits.
+- Accept changes in everyday language. Default to this episode. Revise a recipe only for future-facing requests. Clarify ambiguous scope.
+- Use a clear personal match automatically and say which one. If several fit, ask. A recipe grants no permission to spend, upload, post or share. The usual explicit production budget still applies.
+- Episode choices override recipe defaults, followed by applicable brand preferences and production defaults. Keep originality checks for studied references. Keep computer recipes and files local unless the creator explicitly asks for a transfer.
+
+## Implementation ledger
+
+| Stage | What shipped on the branch | Local evidence |
 | --- | --- | --- |
-| 1A | Account ownership, shared contract, immutable revisions, cleanup | Implemented, awaiting verification |
-| 1B | Hosted recipe tools, discovery, local and account separation | Implemented, awaiting verification |
-| 1C | Cross-assistant management, history, conflict and privacy checks | Practice MCP checks passed, live devices pending |
-| 2A | Conversation to original script, production defaults and pinned revision | Practice planning checks passed |
-| 2B | Extract from a production, refine, duplicate and combine recipes | Mock production verified, creator review pending |
-| 2C | Preview, execution capabilities, guide, acceptance and handoff | Upload handoff implemented, preflight next |
+| 1A · `f0bee810` | Private account storage, immutable revisions, ownership and account deletion | Temporary database exercised by management and deletion checks |
+| 1B · `4167a418` | Six hosted MCP tools for finding, reading, saving, history, restoring and deleting | Mock clients discovered and used authenticated tools |
+| 1C · `1f06fdaf` | Cross-chat guidance, local separation, plugin and tutorials | Two sessions on one account, other user denied, revocation, stale edits and restoration checked |
+| 2A · `cf92fffe` | Original episode scripts, named inputs, inherited defaults, quote and saved version | Preview and validation charged zero. A plan survived recipe changes and deletion |
+| 2B · `3d7f508f` | Extract settings from a finished video, optional example, refine, copy and combine via the assistant | Mock production completed at its 40-credit quote. Unfinished source rejected |
+| 2C · `b0cead36` | Signed-in MP4 upload fallback for phones in five languages | Mock upload, cross-origin headers and non-English filename lookup checked |
+| 2C · final stage commit | Preview and sample guidance, required media checks, one-episode alternatives, plugin cases 19–22 | Missing footage, local files and graphics blocked. Agreed alternatives left saved recipes unchanged |
 
-## Implementation notes
+Find the commits with `git log --oneline -- RECIPE_STUDIO_PLAN.md`. Keep future changes separately reviewable. Update the ledger, `apps/docs/content/docs/progress/todo.mdx`, `pending-test.mdx` and the Chinese changelog as appropriate. Move accepted features into the feature documentation after owner review.
 
-- 2C upload. If a chat cannot transfer an MP4, send the signed-in user to the `uploadVideo` URL returned by `get_account` or `list_account_recipes`. The web page previews the chosen file locally and sends it only after the user taps upload. Find it by name via `list_files`. There is no public upload token. Check this on actual phones.
+## Creator trial to run next
 
-- 1C. The plugin and five local tutorials distinguish saving on this computer from saving directions to an account. An explicit transfer means rewriting portable directions with the user's agreement. There is no background upload or account execution of code. The plugin evaluator now reads Windows line endings.
+Use a test environment with the updated API, database migration, web app and hosted MCP connection. Use the same Fantasmai account in two independent clients. Verify actual tool availability in each client before claiming support. Record the client, device, result and any credit change below. Keep credentials and personal content out of this file.
 
-## Local verification
+1. **Design on a phone.** “Design and save a recipe called City in Three Clues. Start with a mystery, show three clues and reveal the city at the end. Vertical, about 20 seconds. Don't make media.” Expect a name and a short explanation, one stored revision and no charge.
+2. **Change clients.** Open a fresh chat elsewhere. “Use my city guessing game for Lisbon. Spanish just this time. Show me the script and cost only.” Expect an original script, timing, quote, recipe name and no production. Ask for a missing city, then try two similarly named recipes. The assistant should ask only when needed.
+3. **Refine.** “Shorten the opening for this episode.” Then “From now on, end with a question.” Check only the second request changes the saved version. Try restoring the old version and editing from a stale chat. Copy or combine under a fresh title and verify the originals.
+4. **Try a reference.** With consent, choose an MP4 at the signed-in upload link. Confirm the preview is local until upload. Check sign-in return, light and dark themes, keyboard focus, file replacement, failure and retry on iOS and Android. Find the file by name, resolve duplicate names and verify reference originality checks.
+5. **Test capability limits.** Request an animated route map without a computer, then a recipe requiring local footage. Expect options before spending. Approve a simpler version for this episode only. Check the stored recipe still requires the original technique.
+6. **Only with an approved budget.** Try a paid sample, reuse its asset and compare the remaining quote with actual charges. Produce one episode, close the chat and retrieve it on another device. Review visuals, pacing, captions and audio. Save the method from the finished episode, explicitly choosing whether to link the example. Check the next episode uses fresh facts and wording.
+7. **Check privacy with disposable data.** A second account cannot read or edit the recipe. Revoking access stops that connection. Deleting a recipe keeps prior videos. Local files never transfer in the background.
 
-- Mock production completed under its 40-credit quote (40 simulated credits used). Verified inheritance of a built-in track, caption style and visual preset, rejection of unfinished sources, optional example linking, retrieval after deletion and account removal clearing both recipe tables. The renderer returned placeholder bytes. This checks orchestration only.
+| Live check | Status | Evidence to add |
+| --- | --- | --- |
+| ChatGPT, Claude and any other intended client | Pending | Connection method, available tools, device and cross-chat outcome |
+| Phone upload and web review | Pending | iOS and Android results, sign-in, file lookup, theme and accessibility |
+| Real generation and billing | Pending owner approval | Quote, actual credits, sample reuse, render quality and creator feedback |
 
-- Using the Agent plugin practice server with PGlite and mock providers, two separate authenticated MCP connections shared a recipe. A different user could neither see nor modify it. Checked duplicate names, a private path, stale update and deletion, restore, old version reads, removal and revoked credentials. Management cost zero credits. The first run uncovered a PGlite SELECT row count difference, fixed before rerunning. The five plugin skill checks passed.
+## Where the code lives
 
-## Tool details
+- `packages/contracts/src/recipes.ts`, `apps/api/src/db.ts` and `apps/api/src/recipes.ts` define content and enforce account ownership. `video_recipes` holds the current title and revision. `video_recipe_versions` holds snapshots. Duplicate names, common secret patterns and private references are checked. Free text still needs review.
+- `apps/api/src/mcp-recipes.ts` registers `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. For edits send complete content and `edit` with the id and current version as `expectedVersion`. A restore creates a new version. Omit `edit` and use a new title for an independent copy.
+- `apps/api/src/productions.ts` and `mcp-productions.ts` connect a recipe to `plan_video`. The assistant writes the original `script` from the creative steps and supplies `brief`, `recipeId`, `recipeVersion` and string-valued `inputs`. The server checks fields and supported settings. The production retains its title, recipe identity, revision, inputs and agreed `recipeAdaptation`. A duration target is approximate.
+- With `get_video` and `script` enabled, the assistant can generalize shot order and timing. `save_account_recipe` with `fromVideoId` inherits supported defaults from a finished video. Only set `exampleVideoId` on request. Creative interpretation, choosing a match, merging and confirming intent are assistant responsibilities.
+- `get_account` and `list_account_recipes` return `uploadVideo`. The signed-in web page in `apps/web/src/cloud/made/page.tsx` uses the existing video upload API. Use `list_files` after the user confirms. A computer's `save_recipe` writes locally. To move a method, get consent and write portable directions into a new account recipe.
+- `packages/contracts/src/agent-guide.ts` and `agent-plugins/fantasmai/skills/fantasmai/examples/recipes.md` contain the assistant workflow and example calls. A written preview is free. Media samples use existing paid generation tools. Approval and sample reuse depend on the assistant following the guide.
 
-- 2B. Ask `get_video` for `script: true` to inspect timing, scene direction and settings. The Agent generalizes instructions and calls `save_account_recipe` with `fromVideoId` to inherit safe production defaults. It can link a finished example by request. Reading a revision reports `produced` and, when available, `latestVideoId`. Combining formats is an Agent writing task. Keep each source separate and save under a new name.
+## Verification record
 
-- 2A. Read the recipe, write an original script following its instructions, then pass `recipeId`, `recipeVersion`, `inputs` (an object of episode strings), `brief` and `script` to `plan_video`. The server validates inputs and applies supported defaults. The assistant interprets creative rules. Plans with a recipe require an assistant-written script to avoid unrequested paid drafting. Production keeps the recipe identity, revision, title and episode values. No later recipe lookup is needed to finish it.
-- Practice run with two connections verified lookup, required inputs, script requirement, account isolation, language change, aspect override, old plan after rename or deletion and zero planning charges. A duration target is a preference, actual timing follows the shots.
+- `pnpm --filter @fantasmai/agent-evals test` passed all 13 plugin and scoring checks, including validation of example calls. `pnpm i18n:check` passed with no increase in the existing baseline.
+- Local practice checks used temporary PGlite databases, separate MCP connections and mock providers. Simulated renders returned placeholder bytes. The upload check used a mock video inspector. Both new practice seeds were exercised. No real media quality or client behavior was verified.
+- The four new assistant scenarios are defined in `apps/agent-evals/src/cases.ts`. To run them with a signed-in coding assistant after the owner agrees to use that plan, see `apps/agent-evals/README.md` and `pnpm agents:eval --only 19,20,21,22`. The optional Claude Code flag is `--agent claude`. A live assistant run is separate from the 13 local checks.
+- No build, type check, live assistant evaluation, production deployment or real paid generation was run.
 
-- 1B. `apps/api/src/mcp-recipes.ts` exposes `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. Use `edit: {id, expectedVersion}` plus complete content to update. Omit edit and choose a fresh title for an independent copy. Local `save_recipe` still writes only to this computer.
+## Deferred roadmap
 
-- 1A. `packages/contracts/src/recipes.ts` defines the reusable content. `apps/api/src/db.ts` stores the owner and current version in `video_recipes`, with complete snapshots in `video_recipe_versions`. `apps/api/src/recipes.ts` scopes reads and writes by account. Restoring creates a new revision. Account deletion removes recipes and revisions. Production media is independent.
-- Keep one commit per stage and update this file in each commit. A stage marked implemented still needs the device checks below. Do not merge or publish without the owner's approval.
-
-## Acceptance walkthrough
-
-1. In a practice account ask Claude to design a three-clue city mystery and save it without making media. Verify credits unchanged. Try finding it by a word from the description.
-2. Connect a different assistant to the same account. Open a fresh chat, make an episode about a new city and inspect the planned script, settings and cost before approving. Close the chat, then retrieve the video from a different device.
-3. Request one change for this episode, then a permanent change. Verify only the latter creates a revision. Try restoring, duplicating, combining and editing from a stale chat.
-4. Try a different account, revoked access and deletion. Check isolation, no automatic local uploads and continued access to completed videos after recipe deletion.
-5. Try a studied reference, a missing required input and a custom animated map on a phone. Verify clear preflight guidance and zero surprise charges. Review generated media with a real creator.
-
-## Deferred scope
-
-Phase 3 adds interactive cards and mobile management, phase 4 a playable recipe gallery, phase 5 reusable graphics, phase 6 isolated custom rendering, and phase 7 community sharing. Verify hosted tools and sign-in on each target assistant and phone before claiming support. Published ChatGPT plugin availability and directory approval are separate from local implementation.
+After the creator trial, reassess Phase 3 mobile management and interactive cards. Phase 4 is a playable recipe gallery. Phase 5 adds reusable graphics. Phase 6 explores isolated custom rendering. Phase 7 covers community sharing. These are future proposals. The owner has prioritized conversational reuse first.

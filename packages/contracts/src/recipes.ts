@@ -42,3 +42,12 @@ export const accountRecipeSchema = z.object({
     exampleVideoId: label.optional().describe("Optional finished video in this account, only when the user wants to keep it as an example."),
 }).strict();
 export type AccountRecipe = z.infer<typeof accountRecipeSchema>;
+
+/** The assistant can supply a rendered clip or a local shot, but the hosted renderer cannot run recipe code. */
+export function recipeNeeds({ requires = [] }: AccountRecipe) {
+    return {
+        preparedClip: requires.includes("custom_graphics"),
+        localFiles: requires.includes("local_files"),
+        footage: requires.includes("footage"),
+    };
+}

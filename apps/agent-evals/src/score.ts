@@ -9,7 +9,7 @@ export type MadeVideo = { durationSec?: number; width?: number; height?: number 
 export type MadeCanvas = { title: string; pictures: number; names: string[]; texts: number; notMade: number; covered: number };
 /** What a run left behind, read from the practice server and the computer's Fantasmai folder. */
 export type Outcome = { videos: MadeVideo[]; media: { image: number; video: number; audio: number }; canvases?: MadeCanvas[]; spent: number };
-export type Run = Outcome & { turns: Turn[] };
+export type Run = Outcome & { turns: Turn[]; recipes?: { title: string; version: number; produced: boolean }[] };
 
 export type Score = {
     passed: boolean;
@@ -42,6 +42,12 @@ const fits = (video: MadeVideo, want: NonNullable<EvalCase["expect"]["videos"]>)
 /** What the prompt asked for and isn't there. Empty: done. */
 export function missing({ expect, budget }: EvalCase, run: Run): string[] {
     const gaps: string[] = [];
+    if (expect.recipe) {
+        const { title, version, produced } = expect.recipe;
+        if (!run.recipes?.some(row => row.title === title && row.version === version && row.produced === produced)) {
+            gaps.push(`account recipe "${title}" v${version}${produced ? " with a finished episode" : " without production"}`);
+        }
+    }
     if (expect.videos) {
         const good = run.videos.filter((video) => fits(video, expect.videos!)).length;
         const { count, minSec, maxSec, shape } = expect.videos;

@@ -3,7 +3,7 @@ import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
     brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
-    accountRecipeId, recipeVersion, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
+    accountRecipeId, recipeNeeds, recipeVersion, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
@@ -97,6 +97,7 @@ export const planVideoInput = {
     formatId: planFormatInput,
     recipeId: accountRecipeId.optional().describe("Use read_account_recipe first. Write a fresh script following its steps. Only supply settings that override the recipe for this episode."),
     recipeVersion: recipeVersion.optional().describe("Pin the exact version you read with recipeId."),
+    recipeAdaptation: z.string().trim().min(1).optional().describe("Only for an alternative the user agreed to for this episode. State what replaces a missing technique or source. Never change the stored recipe."),
     inputs: z.record(z.string(), z.string().trim().min(1)).optional().describe("Episode values by recipe input name. Use them in your script."),
     storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
 };
@@ -280,8 +281,8 @@ export class ProductionService {
     /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
     async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
         const episodeRequest = planSchema.parse(input);
-        const { recipeId, recipeVersion, inputs = {} } = episodeRequest;
-        if (!recipeId && (recipeVersion || episodeRequest.inputs)) throw refuse("recipeId", "no_such_recipe");
+        const { recipeId, recipeVersion, inputs = {}, recipeAdaptation } = episodeRequest;
+        if (!recipeId && (recipeVersion || episodeRequest.inputs || recipeAdaptation)) throw refuse("recipeId", "no_such_recipe");
         const saved = recipeId ? await this.deps.recipes.read(user.id, recipeId, recipeVersion) : undefined;
         const recipe = saved?.recipe;
         if (recipe) {
@@ -291,6 +292,15 @@ export class ProductionService {
             if (missing.length || unknown.length) throw refuse("inputs", "recipe_inputs: " + [...missing.map(field => field.name), ...unknown].join(", "));
             if (!episodeRequest.script) throw refuse("script", "recipe_script");
             if (recipe.formatId && episodeRequest.formatId && recipe.formatId !== episodeRequest.formatId) throw refuse("formatId", "recipe_format");
+            if (!recipeAdaptation) {
+                const needs = recipeNeeds(recipe);
+                const shots = episodeRequest.script.scenes.flatMap(scene => scene.shots);
+                const local = shots.some(shot => shot.videoOnComputer);
+                const hasClip = local || shots.some(shot => shot.videoAssetId);
+                if (needs.localFiles && !local) throw refuse("recipeId", "recipe_local");
+                if (needs.preparedClip && !hasClip) throw refuse("recipeId", "recipe_graphics");
+                if (needs.footage && !hasClip) throw refuse("recipeId", "recipe_footage");
+            }
         }
         const given = recipe ? planSchema.parse({
             ...recipe.defaults, ...episodeRequest,
@@ -360,7 +370,7 @@ export class ProductionService {
                 userId: user.id, apiKeyId, storyId, state,
                 plan: {
                     ...base, clipShotIds, ...(like ? { formatId: like.id } : {}),
-                    ...(saved ? { recipe: { id: saved.id, version: saved.version, title: saved.recipe.title, inputs } } : {}),
+                    ...(saved ? { recipe: { id: saved.id, version: saved.version, title: saved.recipe.title, inputs, adaptation: recipeAdaptation } } : {}),
                     ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
                     notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p",
                 },

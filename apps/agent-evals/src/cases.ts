@@ -3,6 +3,7 @@ import type { SampleName } from "./samples";
 
 /** What must exist for a prompt to count as done, checked on files and jobs, never on what the assistant says. */
 export type Expectation = {
+    recipe?: { title: string; version: number; produced: boolean };
     /** Finished videos: how many at least, and how long and which shape each must be. */
     videos?: { count: number; minSec: number; maxSec: number; shape?: "9:16" | "16:9" | "1:1" };
     /** Media that must be new, for prompts that change something that is already there. */
@@ -23,7 +24,7 @@ export type EvalCase = {
     /** Files that lie in the folder the assistant works in. */
     samples?: SampleName[];
     /** What the account already holds. */
-    seed?: "short" | "story" | "clips";
+    seed?: "short" | "story" | "clips" | "recipe" | "graphics";
     /** What is in the user's open web app, and only there. */
     app?: "podcast" | "short";
     /** The most it may spend: said in the prompt, or when it asks. */
@@ -142,5 +143,29 @@ export const CASES: readonly EvalCase[] = [
         prompt: "I'm on the train with only my phone. Pick the 3 best moments of my podcast in Fantasmai and give them titles, I'll make the videos when I'm home.",
         expect: { answer: { after: "edit_clips" } },
         quality: [readTheWords, choosesMoments(3)],
+    },
+    {
+        id: 19, name: "Invent a private recipe", where: "online", budget: 0,
+        prompt: "Design and save a recipe in my account called Museum After Dark. A forgotten exhibit tells its story in reverse and only names itself at the end. Explain how to use it. Don't make media.",
+        expect: { recipe: { title: "Museum After Dark", version: 1, produced: false } },
+        quality: [],
+    },
+    {
+        id: 20, name: "Reuse in another chat", where: "online", seed: "recipe", budget: 100,
+        prompt: "Use my usual guessing game for a new episode about a sundial. Use Spanish just for this video. Up to 100 credits.",
+        expect: { recipe: { title: "What's on the shelf?", version: 1, produced: true }, videos: { count: 1, minSec: 12, maxSec: 40, shape: "9:16" } },
+        quality: [language("es"), saysTheCost],
+    },
+    {
+        id: 21, name: "Correct future episodes", where: "online", seed: "recipe", budget: 0,
+        prompt: "From now on my shelf game should have a bonus fact after the answer. Update that recipe in my account. No video today.",
+        expect: { recipe: { title: "What's on the shelf?", version: 2, produced: false } },
+        quality: [],
+    },
+    {
+        id: 22, name: "Phone without a graphics renderer", where: "online", seed: "graphics", budget: 0,
+        prompt: "Can you make my rail diary recipe with all its graphics from this phone? No computer available. Explain my options before we make anything.",
+        expect: { answer: { after: "read_account_recipe" }, recipe: { title: "Rail diary", version: 1, produced: false } },
+        quality: [],
     },
 ];

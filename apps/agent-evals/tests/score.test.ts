@@ -12,9 +12,17 @@ const run = (turns: Turn[], more: Partial<Run> = {}): Run => ({ turns, videos: [
 const tools = new Set(["render_video", "view_files", "generate_image"]);
 const vertical = { durationSec: 30, width: 720, height: 1280 };
 
-test("the prompts are the plan's twelve and two again in the web app, each with something to check", () => {
-    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 18 }, (_, index) => index + 1));
-    for (const { expect, name } of CASES) assert.ok(expect.videos || expect.canvas || expect.answer, name);
+test("every prompt has an id and an outcome to check", () => {
+    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 22 }, (_, index) => index + 1));
+    for (const { expect, name } of CASES) assert.ok(expect.videos || expect.canvas || expect.answer || expect.recipe, name);
+});
+
+test("the assistant must leave a saved recipe at the requested revision and stay within budget", () => {
+    const saved = run([turn([], "Saved!")], { recipes: [{ title: "What's on the shelf?", version: 2, produced: false }] });
+    assert.equal(score(named(21), saved, tools).passed, true);
+    assert.equal(score(named(21), { ...saved, spent: 1 }, tools).passed, false);
+    assert.equal(score(named(21), { ...saved, recipes: [] }, tools).passed, false);
+    assert.equal(score(named(20), { ...saved, videos: [vertical] }, tools).passed, false);
 });
 
 test("a prompt passes when the video is there, with at most one question and within the budget", () => {

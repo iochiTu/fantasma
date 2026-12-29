@@ -31,7 +31,7 @@ export type Practice = {
     /** The online server's tools, as it lists them itself. */
     tools: Tool[];
     /** Jobs and credits since the assistant began, once nothing is running, and the canvases and new files of the open web app. */
-    outcome(): Promise<{ jobs: GenerationJob[]; spent: number; canvases?: MadeCanvas[]; board?: Buffer; files?: AppFile[] }>;
+    outcome(): Promise<{ jobs: GenerationJob[]; spent: number; canvases?: MadeCanvas[]; board?: Buffer; files?: AppFile[]; recipes: { title: string; version: number; produced: boolean }[] }>;
     close(): Promise<void>;
 };
 
@@ -133,6 +133,17 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true, ap
     if (seed === "short") await seedShort(call);
     if (seed === "story") await seedStory(call);
     if (seed === "clips") await seedClips(rest);
+    if (seed === "recipe" || seed === "graphics") await call("save_account_recipe", {
+        summary: "First edition",
+        recipe: seed === "recipe" ? {
+            title: "What's on the shelf?", description: "My guessing game about an everyday object",
+            inputs: [{ name: "object" }], steps: "Give three visual clues. Name the object only in the final shot.",
+            defaults: { aspectRatio: "9:16", version: "pictures", targetSec: 20, language: "en" },
+        } : {
+            title: "Rail diary", description: "A narrated train trip with an animated route",
+            steps: "Trace a real route on a moving map timed to the narrator.", requires: ["custom_graphics"],
+        },
+    });
 
     const webApp = port ? await openWebApp({ port, apiUrl: url, user: USER }) : undefined;
     type Projects = { projects?: { id: string; title: string }[] };
@@ -159,7 +170,9 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true, ap
             }
             if (webApp && inApp) await idle(call);
             const { canvases, board } = webApp && !inApp ? await boards(client) : {}, files = webApp && inApp ? (await webApp.files()).filter(({ id }) => !earlier.has(id)) : undefined;
-            return { canvases, board, files, jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
+            const recipes = await Promise.all((await services.recipes.list(before.user.id)).map(async ({ id, title, version }) =>
+                ({ title, version, produced: (await services.recipes.read(before.user.id, id)).produced })));
+            return { canvases, board, files, recipes, jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
         },
         async close() {
             await client.close().catch(() => undefined);

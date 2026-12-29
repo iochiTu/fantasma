@@ -31,7 +31,7 @@ For new videos use `plan_video` (your script and its price), `start_video` (agre
 | Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps | `fantasmai-edit` |
 | Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
-| My usual format, new formats, saving or changing recipes | `list_account_recipes`, `read_account_recipe` when connected, `list_recipes` on this computer. Read guide topic `recipes` |
+| My usual format, saving or changing recipes | Guide topic `recipes`, [account example](examples/recipes.md), `list_recipes` on this computer |
 
 If your assistant shows no such skills, use `get_guide` with the topic `video`, `templates`, `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
 
