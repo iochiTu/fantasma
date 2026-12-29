@@ -39,7 +39,7 @@ The first bubble was behind the title, and long lines ran out of the picture: bo
   "soundEffects": [ { "media": "m_ding", "atSec": 0 }, { "media": "m_ding", "atSec": 1.6 }, { "media": "m_ding", "atSec": 4.2 } ] }
 ```
 
-It looks right. **Keep it**, without asking: for any story, with nothing of Coco in it, and with what went wrong.
+It looks right. **Offer to keep it**. Once the user agrees, save the method for any story, with nothing of Coco in it, and with what went wrong.
 
 ```json save_recipe
 { "title": "Text message story",
@@ -56,7 +56,7 @@ It looks right. **Keep it**, without asking: for any story, with nothing of Coco
 { "id": "r_3f9a1c27de", "video": "The key" }
 ```
 
-"The dings are too loud": change this video, and the recipe as well, with its id and the whole new `steps`.
+"Always use quieter dings": change this video, and the recipe as well, with its id and the whole new `steps`.
 
 **"Send it to my friend"**: one file, which the user sends themself.
 

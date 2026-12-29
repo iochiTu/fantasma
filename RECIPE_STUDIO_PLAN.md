@@ -16,12 +16,20 @@ A creator can teach one assistant a video format, then ask another to make an or
 | --- | --- | --- |
 | 1A | Account ownership, shared contract, immutable revisions, cleanup | Implemented, awaiting verification |
 | 1B | Hosted recipe tools, discovery, local and account separation | Implemented, awaiting verification |
-| 1C | Cross-assistant management, history, conflict and privacy checks | Next |
-| 2A | Conversation to original script, production defaults and pinned revision | Planned |
+| 1C | Cross-assistant management, history, conflict and privacy checks | Practice MCP checks passed, live devices pending |
+| 2A | Conversation to original script, production defaults and pinned revision | Next |
 | 2B | Extract from a production, refine, duplicate and combine recipes | Planned |
 | 2C | Preview, execution capabilities, guide, acceptance and handoff | Planned |
 
 ## Implementation notes
+
+- 1C. The plugin and five local tutorials distinguish saving on this computer from saving directions to an account. An explicit transfer means rewriting portable directions with the user's agreement. There is no background upload or account execution of code. The plugin evaluator now reads Windows line endings.
+
+## Local verification
+
+- Using the Agent plugin practice server with PGlite and mock providers, two separate authenticated MCP connections shared a recipe. A different user could neither see nor modify it. Checked duplicate names, a private path, stale update and deletion, restore, old version reads, removal and revoked credentials. Management cost zero credits. The first run uncovered a PGlite SELECT row count difference, fixed before rerunning. The five plugin skill checks passed.
+
+## Tool details
 
 - 1B. `apps/api/src/mcp-recipes.ts` exposes `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. Use `edit: {id, expectedVersion}` plus complete content to update. Omit edit and choose a fresh title for an independent copy. Local `save_recipe` still writes only to this computer.
 

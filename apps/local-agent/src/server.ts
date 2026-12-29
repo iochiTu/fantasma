@@ -23,7 +23,7 @@ ${cloud ? `- Any new video up to 20 minutes (short, ad, explainer, drama, next e
 ${cloud ? `- One picture, clip or voice made by AI: generate_image, generate_video, generate_speech; then save_to_computer, and render here, not with render_video.
 - What the account makes spends the user's credits: say the price first and ask once, or start at once when it fits a budget the user named.
 ` : `- AI images, clips and voices need an API key from the Fantasmai web app (Agents & API); everything else works without one.
-`}- A kind of video no recipe describes is no reason to say no: list_recipes has the user's own; else work it out yourself, make it, and save_recipe keeps how, for next time and to share (topic recipes).
+`}- A kind of video no recipe describes is no reason to say no: list_recipes has the user's own; else work it out yourself, make it, and offer save_recipe to keep it locally on request (topic recipes).${cloud ? " For account recipes across devices, list_account_recipes and read_account_recipe. Never upload local files or steps without permission." : ""}
 - AI pictures and clips without the account: generate_local_image and generate_local_video, on a computer with a strong graphics card.
 
 This computer: the first long job answers with what it does well instead of starting. What to run here is the user's decision: ask them once, wait for the answer, save it with choose_local_services, and go on. check_computer shows it again.

@@ -54,18 +54,20 @@ export class RecipeService {
         const recipe = accountRecipeSchema.parse(content);
         const names = recipe.inputs?.map(input => input.name.toLowerCase()) ?? [];
         if (new Set(names).size !== names.length) throw refuse("recipe_inputs");
-        if (RECIPE_SECRET.test(JSON.stringify([recipe, summary]))) throw refuse("recipe_private");
+        const { formatId, ...directions } = recipe;
+        const text = JSON.stringify([directions, summary]);
+        if (RECIPE_SECRET.test(text) || /https?:\/\/|data:\w+\/|[\\/](?:users|home)[\\/]|\b(?:m|st|job|a|pv)_[0-9a-f]{8,}\b/i.test(text)) throw refuse("recipe_private");
         const id = edit?.id ?? `vr_${randomUUID()}`, version = (edit?.expectedVersion ?? 0) + 1;
         return this.db.transaction(async tx => {
             // Serialize with account removal as well as other saves using the same title.
             const owner = await tx.query("SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [userId]);
-            if (!owner.rowCount) throw new ApiError("NOT_FOUND");
+            if (!owner.rows.length) throw new ApiError("NOT_FOUND");
             if (edit) await this.current(tx, userId, edit);
             const taken = await tx.query("SELECT id FROM video_recipes WHERE user_id = $1 AND lower(title) = lower($2) AND id <> $3", [userId, recipe.title, id]);
-            if (taken.rowCount) throw refuse("recipe_name_taken");
-            if (recipe.formatId) {
-                const format = await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, recipe.formatId]);
-                if (!format.rowCount) throw refuse("no_such_format");
+            if (taken.rows.length) throw refuse("recipe_name_taken");
+            if (formatId) {
+                const format = await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, formatId]);
+                if (!format.rows.length) throw refuse("no_such_format");
             }
             const at = new Date(this.now()).toISOString();
             const params = [userId, id, recipe.title, version, at];

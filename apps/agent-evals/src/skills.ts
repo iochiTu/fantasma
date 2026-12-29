@@ -75,14 +75,14 @@ export type Skill = { folder: string; name: string; description: string; body: s
 export async function readSkills(): Promise<Skill[]> {
     const folders = (await readdir(SKILLS_FOLDER, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
     return Promise.all(folders.map(async (folder) => {
-        const inside = join(SKILLS_FOLDER, folder), text = await readFile(join(inside, "SKILL.md"), "utf8");
+        const inside = join(SKILLS_FOLDER, folder), text = (await readFile(join(inside, "SKILL.md"), "utf8")).replaceAll("\r\n", "\n");
         const [, front = "", body = ""] = /^---\n(.*?)\n---\n(.*)$/s.exec(text) ?? [];
         const field = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(front)?.[1]?.trim() ?? "";
         const others = (await readdir(inside, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile() && entry.name !== "SKILL.md")
             .map((entry) => join(entry.parentPath, entry.name));
         return {
             folder, name: field("name"), description: field("description"), body,
-            files: await Promise.all(others.map(async (path) => ({ path: relative(inside, path).split(sep).join("/"), text: await readFile(path, "utf8") }))),
+            files: await Promise.all(others.map(async (path) => ({ path: relative(inside, path).split(sep).join("/"), text: (await readFile(path, "utf8")).replaceAll("\r\n", "\n") }))),
         };
     }));
 }

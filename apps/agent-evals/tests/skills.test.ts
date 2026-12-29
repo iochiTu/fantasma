@@ -70,7 +70,7 @@ test("the test cases for ChatGPT's directory name only online tools", async () =
 });
 
 test("the list of tools and the numbers in the skills are today's", async () => {
-    assert.equal(await readFile(TOOL_LIST, "utf8"), toolList(tools), "Run `pnpm agents:skills` and commit the result.");
+    assert.equal((await readFile(TOOL_LIST, "utf8")).replaceAll("\r\n", "\n"), toolList(tools), "Run `pnpm agents:skills` and commit the result.");
     const body = (name: string) => skills.find((skill) => skill.name === name)!.body;
     for (const name of ["fantasmai", "fantasmai-story"]) assert.match(body(name), new RegExp(`[Aa]bove ${ASK_AGAIN_ABOVE_CREDITS} credits`), name);
     assert.match(body("fantasmai-remake"), new RegExp(`at most ${STORY_LIMITS.maxTargetSec / 60} minutes`));
