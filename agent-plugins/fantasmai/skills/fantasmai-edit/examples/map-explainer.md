@@ -68,3 +68,15 @@ Scenes 1 and 4 are pages of your own. They load one file with the film's colors 
 ```js
 const LINES = { old: { points: [[48.876, 2.359], [48.853, 2.369], [48.844, 2.374]], color: "#888888" } };
 ```
+
+**A ship** sails along a line like a train does, or lies where you put it:
+
+```js
+const LINES = { canal: { points: [[31.4, 32.38], [31.26, 32.31], [30.7, 32.34], [30.45, 32.35], [30.33, 32.38], [30.2, 32.57], [29.93, 32.56]], color: "#1f6f8b" } };
+const SCENE = [
+  { at: 0, look: [30.42, 32.6], across: 400 },
+  { at: 0.5, for: 1.5, line: "canal" },
+  { at: 2, for: 4, ship: "canal", to: [30.33, 32.38] },
+  { at: 2, ship: [30.1, 32.57], color: "#8a3b2a", size: 0.7 },
+];
+```

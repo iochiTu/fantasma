@@ -207,14 +207,15 @@ test("the guide's list for rankings lies over the clips and names the one that p
     assert.deepEqual(await colours(video.path, at, 2.25), ["111", "111", "001", "001", "001"], "the ring is gone");
 });
 
-test("the guide's page for map explainers grows a line from station to station and runs a train on it", async () => {
+test("the guide's page for map explainers grows a line from station to station, runs a train on it and sails ships", async () => {
     const dir = join(folder, "map");
     await mkdir(dir);
     // OpenStreetMap's answer, made up: a line along the equator in two pieces, the first one last and backwards. MapLibre itself comes from its public address.
     const at = (lon: number) => ({ lat: 0, lon }), way = (...lons: number[]) => ({ type: "way", role: "", geometry: lons.map(at) }), stop = (name: string, lon: number) => ({ type: "node", ...at(lon), tags: { name } });
     const answer = { elements: [{ type: "relation", members: [way(0, 3), way(0, -3), { type: "way", role: "platform", geometry: [at(0), { lat: 2, lon: 0 }] }] }, stop("West", -3), stop("Middle", 0), stop("East", 3), { type: "count" }] };
-    const lines = { 1: { osm: '["ref"="1"]', color: "#c81e1e" } }, scene = [
+    const lines = { 1: { osm: '["ref"="1"]', color: "#c81e1e" }, sea: { points: [[-2, 3], [-2, -3]], color: "#1e1ec8" } }, scene = [
         { at: 0, look: [0, 0], across: 1000 }, { at: 0, for: 1, line: 1, from: "West", to: "Middle" }, { at: 1, for: 1, line: 1, from: "Middle", to: "East" }, { at: 2, for: 0.5, train: 1, from: "West", to: "East" },
+        { at: 0, for: 1, ship: "sea" }, { at: 0, ship: [2, -3] }, { at: 0, ship: [2, 3], side: "left" },
     ];
     const page = MAP_PAGE.replace(/const STYLE = .*/, 'const STYLE = { version: 8, sources: {}, layers: [{ id: "paper", type: "background", paint: { "background-color": "#ffffff" } }] };')
         .replace(/const LINES = \{.*?\n\};/s, () => `const LINES = ${JSON.stringify(lines)};`).replace(/const AREAS = \{.*?\n\};/s, "const AREAS = {};").replace(/const SCENE = \[.*?\n\];/s, () => `const SCENE = ${JSON.stringify(scene)};`)
@@ -229,6 +230,10 @@ test("the guide's page for map explainers grows a line from station to station a
     assert.deepEqual(await colours(made.file!.path, where, 1.1), ["100", "111", "111"], "it has reached the station in the middle");
     assert.deepEqual(await colours(made.file!.path, where, 1.95), ["100", "100", "111"], "and then the last one");
     assert.deepEqual(await colours(made.file!.path, where, 2.8), ["100", "100", "110"], "the train has arrived");
+    // A ship's red funnel is at its stern, 22 pixels from its middle: on the right of one that sails west, or was turned.
+    const funnels: [number, number][] = [[191, 614], [235, 614], [191, 46], [235, 46], [1045, 46], [1089, 46]];
+    assert.deepEqual(await colours(made.file!.path, funnels, 0.5), ["111", "111", "100", "111", "111", "100"], "two ships lie still, the third is far away");
+    assert.deepEqual(await colours(made.file!.path, funnels, 2.8), ["111", "100", "100", "111", "111", "100"], "it has come, bow first");
 });
 
 test("a video's frame and a page's moment are saved as pictures", async () => {

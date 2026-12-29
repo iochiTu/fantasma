@@ -1,5 +1,5 @@
 /**
- * The page behind animated maps (lines that grow, trains that run along them, areas, dates), which the agent guide's topic
+ * The page behind animated maps (lines that grow, trains and ships that move along them, areas, dates), which the agent guide's topic
  * "code" gives to assistants to copy: they change only STYLE, LINES, AREAS and SCENE. The map under it is OpenFreeMap's, drawn
  * by MapLibre without its labels (today's names and borders would be wrong in a story about the past); the course of lines and
  * areas comes from OpenStreetMap through Overpass, or from points. Kept apart so that the local agent's tests can run it as it
@@ -118,6 +118,11 @@ window.fantasmaiSeek = async (t) => {
     else if (it.train !== undefined) {
       const { path } = LINES[it.train], long = 110 * U / (path.size * S), a = along(path, it.from, 0), b = along(path, it.to, 1), way = Math.sign(b - a) || 1, head = a + way * Math.min(long, Math.abs(b - a)) + (b - a - way * Math.min(long, Math.abs(b - a))) * go, cars = d(part(path, head - way * Math.min(long, Math.abs(head - a)), head));
       add("train", shape(cars, "#222", 36) + shape(cars, it.color ?? "#ffc91f", 28) + shape(cars, "#33424d", 12, 'stroke-dasharray="' + 14 * U + " " + 8 * U + '" stroke-dashoffset="' + -6 * U + '"'));
+    } else if (it.ship !== undefined) {
+      const still = Array.isArray(it.ship), path = still ? undefined : LINES[it.ship].path, a = still ? 0 : along(path, it.from, 0), b = still ? 0 : along(path, it.to, 1), spot = (k) => on(still ? flat(it.ship) : part(path, k, Math.min(1, k + 1e-6))[0]).map(Number), at = (p) => spot(a + (b - a) * Math.min(1, Math.max(0, p)));
+      // Its bow points where it goes. On a stretch straight up or down, where the whole voyage goes, so that it doesn't turn to and fro.
+      const [x, y] = at(go), [x0, y0] = at(go - 0.02), [x1, y1] = at(go + 0.02), dx = Math.abs(x1 - x0) > Math.abs(y1 - y0) / 2 ? x1 - x0 : at(1)[0] - at(0)[0], k = (it.size ?? 1) * U, box = (x, y, w, h, color) => '<path d="M' + x + " " + y + "h" + w + "v" + h + "h" + -w + 'z" fill="' + color + '"/>';
+      add("train", '<g transform="translate(' + x + " " + y + ") scale(" + (it.side === "left" || dx < 0 ? -k : k) + " " + k + ')"><path d="M-55 -14V-40H-40V-54H-26V-40H-16V-27H46V-14H60L47 14H-49Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>' + box(-38, -52, 10, 14, "#c8442f") + box(-46, -38, 28, 24, "#f3ead8") + box(-42, -32, 20, 6, "#33424d") + box(-12, -26, 17, 12, "#c79a3f") + box(7, -26, 17, 12, "#5d7f8c") + box(26, -26, 17, 12, "#b7583c") + '<path d="M-55 -14H60L47 14H-49Z" fill="' + (it.color ?? "#2f4858") + '"/></g>');
     } else if (it.stop ?? it.closed) {
       const name = it.stop ?? it.closed, [x, y] = on(place(name)).map(Number), left = it.side === "left";
       add("stop", '<circle cx="' + x + '" cy="' + y + '" r="' + 13 * U + '" fill="' + (it.closed ? "#d8402f" : "#fff") + '" stroke="' + (it.closed ? "#fff" : "#222") + '" stroke-width="' + 6 * U + '"/>' + (it.closed ? shape("M" + (x - 6 * U) + " " + (y - 6 * U) + "l" + 12 * U + " " + 12 * U + "m0 " + -12 * U + "l" + -12 * U + " " + 12 * U, "#fff", 5) : "") + write(it.label ?? (typeof name === "string" ? name : ""), x + (left ? -28 : 28) * U, y + 13 * U, 38, "#222", left ? "end" : "start"));

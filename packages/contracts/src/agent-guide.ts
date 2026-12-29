@@ -329,7 +329,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - Dubbing: transcribe_media, translate each line to about the same length, and use voice files the user recorded; sound: false on the clips and the translated .srt as subtitles.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
-- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains that run): topic "code".
+- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains and ships that move): topic "code".
 - Music and effects: add_local_music; whoosh on a cut, boom on a reveal, ding on a tip.` : `# Techniques
 - Three hooks: write three different first lines (a question, a bold claim, a scene already under way), make only the first shot three times, and join three versions. The rest is reused, so it costs little.
 - A character who talks on camera: generate_video from a still of the person's face, generateAudio: true, and in the prompt: Speaking directly on camera with natural synchronized lip movement saying: "…". Keep the line short enough for the clip, and give that clip sound: true and no voiceAssetId. Only invented people, or people who agreed to it.
@@ -343,7 +343,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 - Real footage next to AI: ${mode === "both" ? "local files in render_local_video" : "upload_video, then use it like any clip"}, with sound: true so the person is heard and no voiceAssetId on that clip.
 - A cut-out meme (green-screen cats in one room, with names and "POV: …"): topic "code".
 - A ranking ("Ranking the funniest cat moments", 7 to 1, with real clips): topic "code".
-- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains that run): topic "code".
+- A map explainer (how a metro, a border or a trade route changed; lines that grow, trains and ships that move): topic "code".
 - Sound: ${mode === "both" ? "add_local_music or add_music" : "add_music"} has music (${BUILTIN_BGM_IDS.join(", ")}) and effects (${BUILTIN_SFX_IDS.join(", ")}). Whoosh on a cut, boom on a reveal, ding on a tip; two or three in a short are enough${mode === "both" ? "" : " (render_video's audioCues)"}.
 
 ## Before you hand over a short
@@ -422,7 +422,7 @@ ${RANKING_PAGE}
 ${mode === "both" ? `Only if the user asks for AI clips, or agrees after you said that too few real ones were found: generate_video with the best video model in list_models (a Seedance model if it has one, otherwise minimax-h3), a filmed look, with sound, the price first. No moving stills and no weaker model: they look fake at once. Then hasAiMedia: true, and tell the user to use the platform's AI label; never pass them off as real.` : `No AI clips in between: they look fake at once, and people watch this for what really happened.`}
 
 ## Map explainers: how a metro, a border or a route changed, told on a moving map
-Maps with lines that grow, trains that run and areas that fill, and flat drawn scenes in between. All of it is drawn by code, never by an image or video model, which gets lines and names wrong.
+Maps with lines that grow, trains and ships that move and areas that fill, and flat drawn scenes in between. All of it is drawn by code, never by an image or video model, which gets lines and names wrong.
 1. The facts first, from sources you looked up: what opened, closed or moved, where, and when. Write each date down with its source; leave out what you can't confirm, or ask the user. The map only knows today.
 2. The script, one line per scene of 5-12 s, and for each: map or drawing? A map says where, a drawing says how it felt or worked (a platform, a checkpoint, a ticket). Change between them every 2-4 scenes. Then the voice, and the words' times, as above.
 3. For each map scene, save this page as an index.html in its own folder and change only STYLE, WATER, LINES, AREAS and SCENE:
@@ -430,7 +430,8 @@ ${MAP_PAGE}
    - osm finds a line or area inside the widest look, by its tags: '["route"="subway"]["ref"="U6"]' (or light_rail, tram, train), '["waterway"="river"]["name"="La Seine"]', '["boundary"="administrative"]["name"="Hauts-de-Seine"]'. Names are as people there write them. It suits cities and regions.
    - What no longer exists, sea routes, and anything on a map of a country or the world: points, [latitude, longitude], as many as the course needs. A rough course is fine if the note says so ("simplified"); a wrong one isn't.
    - A line that grew: one entry per opening, each from station to station. A closed part: the same stretch again with color: "#888888", and closed: "Station" for a station. dashed: true for planned or under construction. name with place writes a word on the map, such as "East".
-   - One thing moves at a time: camera, then line, then train. across stays the same while something is explained. Stations and names keep out of the lowest quarter, where the captions are; side: "left" if a label covers the line.
+   - ship: 14 instead of train: 14 sails along a line, bow first; ship: [latitude, longitude] lies there, bow to the right (side: "left" turns it). color is the hull, size: 0.6 a smaller one. Ships that follow each other: one entry each, with its own from and to. At sea give a point at every turn, and look that the course stays off the land.
+   - One thing moves at a time: camera, then line, then train or ship. across stays the same while something is explained. Stations and names keep out of the lowest quarter, where the captions are; side: "left" if a label covers the line.
    - The credit in the corner stays: the map's licence asks for it. Put it into the post too.
 4. preview_code_clip at the start and end of every entry. pageErrors tells you a station's real name if yours isn't found, and when OpenStreetMap is busy: then wait a minute. Look at the course: is it the right line, whole, in the right place?
 5. The drawn scenes are your own pages, SVG or canvas. Decide the look once, in one file that every scene loads: 5-6 colors, with a line the same color as on the map, and one way to draw people, trains and signs, as functions. A street above and a tunnel below in one picture explains a lot. In every scene something moves all the time: a train passes, people walk, a barrier falls.

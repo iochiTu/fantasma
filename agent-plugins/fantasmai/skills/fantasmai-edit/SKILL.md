@@ -20,7 +20,7 @@ On the user's computer, free, nothing uploaded, their files never changed. `get_
    - A whole scene drawn to a voice: the voice first, then `read_transcript` with `words: true`, and draw to those times ([example](examples/drawn-to-the-voice.md)).
    - A meme with several cut-out cats in one room, with names and "POV: …" on top: a page takes the green out of the clips and draws all of it, then a sound for every reaction ([example](examples/cut-out-meme.md)).
    - A ranking ("the funniest dog moments", 5 to 1): real videos, never generated ones. Find about three times as many as you need, watch every one, keep the few that are really funny, and lay the list over them ([example](examples/ranking.md)).
-   - A map explainer (how a metro, a border or a route changed): the facts from sources first, then a page with real map data on which lines grow and trains run, with drawn scenes in between. Never a generated map ([example](examples/map-explainer.md)).
+   - A map explainer (how a metro, a border or a route changed): the facts from sources first, then a page with real map data on which lines grow and trains or ships move, with drawn scenes in between. Never a generated map ([example](examples/map-explainer.md)).
 6. `render_local_video`. `hasAiMedia` is true only if something in it was made by AI.
 7. Look at the result, fix it, and give the user the path. If it is something to post, add a title, a caption and 4-6 hashtags.
 
