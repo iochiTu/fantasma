@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORY_LIMITS, animaticPlan, apiErrorSchema, clipPrompt, keyframePrompt, keyframeRefs, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { STORY_LIMITS, animaticPlan, apiErrorSchema, clipPrompt, keyframeTake, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
 import { parseScript, parseShots, sceneCountFor, shotCountFor, StoryService } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
@@ -486,8 +486,8 @@ test("keyframes: drawn from the shot, its cast, place and style; the newest is u
     const [job] = await s.services.store.listJobs(me.user.id, 10);
     assert.deepEqual(job.parentAssetIds, [face, room, look, side]);
     assert.equal(job.request.kind === "image" && job.request.aspectRatio, "9:16");
-    for (const part of ["Keyframe for a shot", `Shot: ${shot.description}`, `Camera: ${shot.camera}`, `Place: ${place.name}: ${place.description}`,
-        `Characters: ${hero.name}: A small red fox`, "Also: low sun", "No text", "as in the reference images"]) {
+    for (const part of ["Keyframe for a shot", `Shot: ${shot.description}`, `Camera: ${shot.camera}`, `Place: ${place.name} (reference image 2): ${place.description}`,
+        `Characters: ${hero.name} (reference images 1, 4): A small red fox`, "Also: low sun", "No text", "as in their own reference images", "as in reference image 3: only the style"]) {
         assert.ok(job.prompt.includes(part), `${part} in ${job.prompt}`);
     }
     await s.advance(1000);
@@ -984,9 +984,9 @@ test("keyframe prompts and references", () => {
     } as unknown as StoryRecord;
     const scene = { id: "sc", order: 0, title: "Night", summary: "", locationId: "l1", shots: [] };
     const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [] };
-    assert.deepEqual(keyframeRefs(record, scene, shot, 8), ["r1", "a1", "s1", "r2"], "the story's cast order");
-    assert.deepEqual(keyframeRefs(record, scene, shot, 2), ["r1", "a1"]);
-    const prompt = keyframePrompt(record, scene, shot, { withRefs: false });
+    assert.deepEqual(keyframeTake(record, scene, shot, { maxRefs: 8 }).refs, ["r1", "a1", "s1", "r2"], "the story's cast order");
+    assert.deepEqual(keyframeTake(record, scene, shot, { maxRefs: 2 }).refs, ["r1", "a1"]);
+    const { prompt } = keyframeTake(record, scene, shot, { maxRefs: 0 });
     for (const part of ["Shot: They look up", "Scene: Night", "Place: Forest: Forest", "Characters: Rojo: Rojo; Azul: an owl", "Style: anime film"]) assert.ok(prompt.includes(part), part);
     assert.ok(!prompt.includes("Camera:") && !prompt.includes("reference images"));
 });
@@ -1029,6 +1029,44 @@ test("server-side story batches pace jobs, survive disconnect, support Idempoten
     const doneStory = await story(await s.call(`/v1/stories/${created.id}`));
     assert.ok(doneStory.scenes[0].shots.every((shot) => Boolean(shot.keyframeAssetId)), "all shots received keyframes via server batch");
     assert.equal(doneStory.batches[0]?.status, "completed");
+});
+
+test("a scene's first picture is made before the others, which follow it; when it fails, the next one leads", async () => {
+    for (const fails of [false, true]) {
+        let refused = "";
+        const s = setup({
+            chat: mockChat(),
+            adapters: (now) => {
+                const mock = createMockAdapter({ provider: "bfl", delayMs: 500, now });
+                return { bfl: { ...mock, submit: async (task) => { if (fails && "prompt" in task && task.prompt.includes(refused)) throw new GatewayError("MODERATION_BLOCKED", "blocked"); return mock.submit(task); } } };
+            },
+        });
+        const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+        await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+        const created = await story(await create(s, { targetSec: 60 }));
+        const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+        const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: outlined.version }))).story;
+        const read = async () => story(await s.call(`/v1/stories/${created.id}`));
+        const shots = shotted.scenes[0].shots, lead = shots[fails ? 1 : 0];
+        assert.ok(shots.length >= 3);
+        refused = `Shot: ${shots[0].description}\n`;
+
+        // Asked for in any order, the scene still starts with its first.
+        const res = await s.post(`/v1/stories/${created.id}/batches`, { kind: "keyframe", notify: false, shotIds: shots.map((shot) => shot.id).reverse() });
+        const started = storyBatchResponseSchema.parse(await res.json());
+        assert.equal(started.batch.total, shots.length);
+        assert.deepEqual(started.story.scenes[0].shots.map((shot) => shot.takes.length), shots.map((_, index) => (index ? 0 : 1)), "the rest wait for it");
+        for (let i = 0; i < 16; i++) await s.advance(500);
+        const done = await read();
+        assert.deepEqual([done.batches[0]?.status, done.batches[0]?.failed], ["completed", fails ? 1 : 0]);
+        const main = done.scenes[0].shots.find((shot) => shot.id === lead.id)!.keyframeAssetId!;
+        const jobs = await s.services.store.listJobs(me.user.id, 50);
+        for (const shot of shots) {
+            const { parentAssetIds, prompt } = jobs.find((job) => job.kind === "image" && job.prompt.includes(`Shot: ${shot.description}\n`))!;
+            const follows = shot.id !== lead.id && shot.id !== shots[0].id;
+            assert.deepEqual([parentAssetIds, prompt.includes("another shot of this scene")], [follows ? [main] : [], follows], shot.description);
+        }
+    }
 });
 
 /** A story with keyframes for every shot of its first scene; the shots named in `continues` pick up from the one before. */

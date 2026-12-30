@@ -141,7 +141,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   writes one scene's shots; `PUT /v1/stories/:id/script` saves the edited script, keeping the scene and shot ids it names.
   `POST /v1/stories/drafts/script` and `/drafts/shots` (session only) draft the same way from a story sent in the body
   (`storyDraftContextSchema`) and save nothing: the web keeps its stories itself. The prompt builders (`sheetPrompt`,
-  `keyframePrompt`, `clipPrompt`, `keyframeRefs`, `resolveScript`…) live in contracts `story-prompts.ts` so both sides build the same takes.
+  `keyframeTake`, `clipPrompt`, `resolveScript`…) live in contracts `story-prompts.ts` so both sides build the same takes.
   Locations are the apps' "backgrounds": each scene names one (`locationId`), and characters and locations carry reference
   images (`refAssetIds`, the user's own image assets; ids of deleted files drop out when a story is read). The script PUT also
   takes `cast` and `locations`, so new ones (a temporary id) can be named by scenes in the same request; drafts keep existing
@@ -156,9 +156,15 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Picking a take is an ordinary story PATCH of `refAssetIds`. `locked` on a character or location (kept when an update leaves it out)
   refuses new sheets and makes the phone read-only; the phone polls the story while a take runs.
   Storyboard (phone step 4, `src/components/storyBoard.tsx`): `POST /v1/stories/:id/shots/:shotId/keyframes` (`{modelId?, note?}`,
-  no `version`, 202) starts a keyframe take (target `shot`) built by `keyframePrompt` from the shot, its scene's place, its cast and the
-  style, with `keyframeRefs` (each character's and the place's first image, then the style, then second images…, up to the model's
-  limit) in the story's aspect. A shot's `keyframeAssetId` is the picked one (`story_shots.keyframe_asset_id`, set with
+  no `version`, 202) starts a keyframe take (target `shot`) built by `keyframeTake` from the shot, its scene's place, its cast and the
+  style, in the story's aspect. Its `refs` are each character's and the place's first image, the scene's main picture, then the style, then
+  second images…, up to the model's limit, and the prompt names each by its number in that order, so never reorder or add references apart from it.
+  Say what a picture is for only when it is there, and where the camera is now rather than what not to copy: told to keep a place that had no image of its own, a real model copied the scene's picture with its camera view.
+  A scene's main picture is that of its first shown shot that has one (`pictureToFollow`): the others keep its place, light and look, or only the
+  look where the scene has no `locationId`; the main one follows none, so drawing it again, then the others, gives a scene another look. Whatever
+  starts several pictures (story batches, productions, the web's queue, `run_app_project`) asks `pictureToWaitFor`, so the main one is made first; when it
+  fails the next leads, and after two failures none waits. Never followed: a video's closing card, pictures about to be made again (`outdated`), and,
+  on a user's own channel (`mayTakeNone`, it may take no images), the scene's picture alone. Black Forest Labs charges us for each reference image. A shot's `keyframeAssetId` is the picked one (`story_shots.keyframe_asset_id`, set with
   `PATCH /v1/stories/:id/shots/:shotId` `{version, keyframeAssetId}`; a script PUT keeps it) while that file exists, else the newest
   finished take. "Make missing keyframes" starts them from the phone 3 at a time (the server allows 4 active jobs per user;
   `RATE_LIMITED` waits and retries), so the batch stops if the screen closes.
@@ -417,6 +423,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `fantasmaiSeek`. The page has only the map; the drawn scenes in between are the assistant's. Its credit line must stay (both licences ask for it), and its browser test needs the internet for MapLibre.
   3D explainers (how something works inside, cut open) are the fourth, with `STAGE_PAGE` (`stage-page.ts`): an empty stage in three.js (light, camera moves, headline, captions with colored words, labels that stay on their models) and a few drawing helpers. The assistant draws the models;
   the seed in it only shows how. Don't add characters, props or sets to it: Fantasmai offers no 3D kit. Its browser test needs the internet for three.js.
+  The user's own recipes (`apps/local-agent/src/recipes.ts`): when none fits, the guide (`OWN_RECIPES`), the instructions and the skills have the assistant work one out, make the video and keep how, without asking (`KEEP_AS_RECIPE` reminds it after a video with drawn clips). A recipe is a folder in `~/Fantasmai/recipes`:
+  `RECIPE.md` (id, title, description, author and version in front matter, then the steps) with the pages and pictures it needs. `list_recipes` (the built-in ones too: a new one goes into `GUIDE_RECIPES`), `read_recipe` (with `video`, copies its files into a work folder), `save_recipe`, `delete_recipe`; shared as one file with
+  `share_recipe` (`~/Fantasmai/recipes to share/….recipe.zip`) and `add_recipe` (a file, folder, link or text). On the computer only: the hosted server stores none, and its guide offers the recipe as text. One from someone else is untrusted: without the hidden `.recipe.json` saying `madeHere` it counts as such (its work copies carry
+  the mark too), comes with `FROM_OTHERS`, brings only file kinds a page can load, and its pages load only from addresses written in them (`hostsForPage`, `Capture.hosts`), so that they can't send the user's pictures anywhere unseen. Keep that when changing the capture or the zip reader.
   `render_local_story` `shotClips` plays local clips in a cloud story's shots. For the account: `POST /v1/assets/video` (streamed MP4 or `{url}`, `DeviceRenderUploads.uploadVideo`, at most `UPLOAD_VIDEO_MAX_BYTES` and a render's length, moderated one still a second, needs FFmpeg)
   and `PUT /v1/stories/:id/shots/:shotId/clip` (no version), as MCP `upload_video` and `use_story_clip`; both open to keys. A shot with a clip needs no keyframe (`storyTimeline`, `shotNeedsKeyframe`). `agentMade` includes videos agents upload.
   The web's story shots take the user's own video too (`OwnClip`, `stories/shot.tsx`).

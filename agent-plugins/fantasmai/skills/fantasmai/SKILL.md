@@ -14,13 +14,13 @@ One sentence from the user is enough. You choose the way, length, look and words
 - Only online tools (`generate_image`, `render_video`…): you can't see files on their computer.
 - Both, but no `save_to_computer`: make whole videos with the online `plan_video`. For anything joined here, bring each result over with `download_media` and its link (`aiGenerated: true`).
 - The local tools without an account (no `generate_image`): `plan_video` there makes videos from the user's files, free videos and pages you write.
-- No Fantasmai tools at all: say so, and point to the Fantasmai web app, account menu, **Agents & API**, which connects this assistant in a minute or two. Don't pretend to make anything.
+- No Fantasmai tools at all: say so, and point to the Fantasmai web app, account menu, **Agents & API**, which connects this assistant. Don't pretend to make anything.
 
-`get_guide` (free) has the details for exactly the connection you have. Where a skill and the guide differ, the guide is right. [references/tools.md](references/tools.md) lists every tool with its limits. Results carry `next` (what to do now) and errors `hint` (how to fix it): follow them.
+`get_guide` (free) has the details for your connection. Where a skill and the guide differ, the guide is right. [references/tools.md](references/tools.md) lists every tool with its limits. Results carry `next` (what to do now) and errors `hint` (how to fix it): follow them.
 
 ## 2. Choose the way
 
-Every new video from start to finish, whatever its kind, is made with the same few calls: `plan_video` (your script, its price), `start_video` (with the limit the user agreed to), `get_video` (until it is done), and `change_video` for whatever should be different. The skills say how to write for each kind.
+Every new video, whatever its kind, is made with the same few calls: `plan_video` (your script, its price), `start_video` (with the limit the user agreed to), `get_video` (until it is done), and `change_video` for whatever should be different. The skills say how to write for each kind.
 
 | The user wants | Skill |
 | --- | --- |
@@ -31,6 +31,7 @@ Every new video from start to finish, whatever its kind, is made with the same f
 | Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps; 3D explainers | `fantasmai-edit` |
 | Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
+| A kind nothing here describes: never say no, make your own recipe (`list_recipes`, `save_recipe`) | `fantasmai-edit`, guide topic `recipes` |
 
 If your assistant shows no such skills, use `get_guide` with the topic `video`, `templates`, `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
 
@@ -48,7 +49,7 @@ Choose what they didn't say, and tell them in one line what you chose: their lan
 4. Above 500 credits it stops once more by itself when the pictures are ready and before the clips are made: look at them, show them, and ask.
 5. `maxCredits` is what they agreed to, never more. The server keeps to it, and turns what doesn't fit into moving pictures: say so when it happened.
 
-Local work costs nothing, so never ask about credits for it. Files kept in the account can cost credits past a free amount (`get_account`, `storage.pricing`): say so before you upload something, and offer `delete_asset` for what is no longer needed.
+Local work costs nothing: never ask about credits for it. Files kept in the account can cost credits past a free amount (`get_account`, `storage.pricing`): say so before you upload, and offer `delete_asset` for old ones.
 
 ## 5. Look before you hand over
 
@@ -56,7 +57,7 @@ Look at the finished video (`view_files`, or `view_local_media` on the computer)
 
 - **let them see it:** `show_video` or `show_files` in the chat if you have them, otherwise offer to open it (`open_app`), and always its `link`, or its path on their computer;
 - a title, a caption for the post and 4-6 hashtags, for anything they could post;
-- the credits spent and what is left, if any were;
+- the credits spent and left, if any;
 - **one short question** about what they want next, with two to four choices.
 
 Say plainly what didn't turn out well. Only the user can post, add credits, or delete stories and what is in the web app.

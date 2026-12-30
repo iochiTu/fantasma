@@ -56,8 +56,8 @@ export async function whileBusy(busy: () => boolean | Promise<boolean>, seconds:
 }
 
 const AT_ONCE = 3;
-/** Does the jobs a few at a time, each after the one it needs. One that fails doesn't stop the others; answers whether all worked. */
-export async function inTurns<T extends { id: string; after?: string }>(jobs: readonly T[], work: (job: T) => Promise<void>, signal: AbortSignal): Promise<boolean> {
+/** Does the jobs a few at a time, each after the one it needs, or (`anyway`) would rather follow. One that fails doesn't stop the others; answers whether all worked. */
+export async function inTurns<T extends { id: string; after?: string; anyway?: boolean }>(jobs: readonly T[], work: (job: T) => Promise<void>, signal: AbortSignal): Promise<boolean> {
     const waiting = [...jobs], results = new Map<string, boolean>(), named = new Set(jobs.map(({ id }) => id));
     let failed = false;
     const worker = async () => {
@@ -66,7 +66,7 @@ export async function inTurns<T extends { id: string; after?: string }>(jobs: re
             if (index < 0) { await pause(LOOK_MS, signal); continue; }
             const [job] = waiting.splice(index, 1);
             // It starts from what the one before it ends with, which isn't there.
-            if (job!.after && results.get(job!.after) === false) { results.set(job!.id, false); failed = true; continue; }
+            if (job!.after && !job!.anyway && results.get(job!.after) === false) { results.set(job!.id, false); failed = true; continue; }
             try {
                 await work(job!);
                 results.set(job!.id, true);

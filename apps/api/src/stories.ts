@@ -6,11 +6,12 @@ import {
     storyRenderPlan, storyRenderRequestSchema, useStoryClipRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
     storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits, storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema,
     type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
-    clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
+    clipPrompt, cutText, hasPicture, keyframeTake, newStoryId, pictureToWaitFor, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
     type LocationFields, type LocationInput,
     storyShots, type RenderPlace, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
+import { isClosingCard } from "./brand";
 import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
 import type { FormatService } from "./formats";
@@ -171,19 +172,24 @@ export class StoryService {
 
     /**
      * Starts a shot's keyframe: an image job (charged like any other) from the shot, its scene's place, the reference
-     * images of its characters and place, and the story's style, recorded atomically as one of the shot's takes.
+     * images of its characters and place, its scene's main picture and the story's style (`keyframeTake`), recorded atomically
+     * as one of the shot's takes. `outdated`: shots whose picture is to be drawn again, so nothing follows the one they have.
      */
-    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey, productionId }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey, productionId, outdated = [] }: Options & { outdated?: string[] }): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const request = storyKeyframeRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
         const shot = scene?.shots.find((entry) => entry.id === shotId);
         if (!scene || !shot) throw new ApiError("NOT_FOUND");
         const model = this.imageModel(request.modelId);
-        const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
+        // A video's closing card, always its last shot, is words on a color: no shot may look like it.
+        const last = storyShots(story).at(-1)!;
+        const [lastPicture] = last.keyframeAssetId && scene.shots.some((entry) => entry.id === last.id) ? await this.deps.store.assetsByIds(user.id, [last.keyframeAssetId]) : [];
+        const { prompt, refs } = keyframeTake(story, scene, shot, {
+            maxRefs: model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets, note: request.note, outdated: isClosingCard(lastPicture) ? [...outdated, last.id] : outdated,
+        });
         const { job, takeId } = await this.deps.jobs.create(user, {
-            kind: "image", modelId: model.id, prompt: keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 }),
-            referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
+            kind: "image", modelId: model.id, prompt, referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
         }, { apiKeyId, idempotencyKey, productionId, storyTake: { storyId, target: "shot", targetId: shot.id } });
         return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
@@ -260,9 +266,9 @@ export class StoryService {
         const eligible = (shot: Shot) => request.kind === "keyframe" ? shotNeedsKeyframe(shot)
             : request.kind === "voice" ? shotNeedsVoice(shot)
                 : shotNeedsClip(shot) && (ahead || clippable.has(shot.id));
-        const shotIds = request.shotIds?.length
-            ? [...new Set(request.shotIds)].filter((id) => { const shot = byId.get(id); return Boolean(shot && eligible(shot)); })
-            : shots.filter(eligible).map((shot) => shot.id);
+        // In the story's order, whatever order they were asked for in: some wait for one before them.
+        const asked = request.shotIds?.length ? new Set(request.shotIds) : undefined;
+        const shotIds = shots.filter((shot) => (!asked || asked.has(shot.id)) && eligible(shot)).map((shot) => shot.id);
         if (!shotIds.length && ahead) return { shotIds, credits: 0 };
         if (!shotIds.length) throw new ApiError("VALIDATION_FAILED", { shotIds: ["empty"] });
         // Verify model availability up front so callers fail fast instead of queueing an impossible batch.
@@ -381,6 +387,9 @@ export class StoryService {
                 const toCome = prev && batch.shotIds.includes(prev.id) && !done.has(prev.id) && !failed.has(prev.id);
                 if (prev && !prev.clipAssetId && (toCome || shotClipRunning(prev))) continue;
             }
+            // The rest of a scene is drawn after its main picture, which they follow.
+            if (batch.kind === "keyframe" && pictureToWaitFor(story.scenes.find((scene) => scene.shots.some((entry) => entry.id === shot.id))!, shot,
+                (entry) => entry.takes.some(takeIsRunning) ? "coming" : hasPicture(entry) ? "there" : failed.has(entry.id) ? "failed" : batch.shotIds.includes(entry.id) ? "coming" : undefined)) continue;
             // Names the state this start was decided on: two servers at it at once (a deploy) make one job, while a shot
             // that got a take meanwhile may still get another.
             const options: Options = { locale: user.locale, apiKeyId: batch.apiKeyId, idempotencyKey: `${batch.id}:${shot.id}:${takesOf(shot)[0]?.id ?? "first"}` };

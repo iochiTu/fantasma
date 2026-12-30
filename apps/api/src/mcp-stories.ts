@@ -240,7 +240,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
 
     server.registerTool("make_story_keyframe", {
         title: "Draw one shot's keyframe",
-        description: "Draws one shot's still from its description, its place, its characters' reference images and the story's style: to try again with a note, or after changing the shot. The newest one is used (update_story_shot picks another), and a clip made from an older one is dropped. Costs one image. For all missing ones use make_story_takes.",
+        description: "Draws one shot's still from its description, its place, its characters' reference images, its scene's first picture and the story's style: to try again with a note, or after changing the shot. The first picture of a scene follows no other, so to change a scene's look redo that one, then the rest. The newest one is used (update_story_shot picks another), and a clip made from an older one is dropped. Costs one image. For all missing ones use make_story_takes.",
         inputSchema: { storyId, shotId, modelId: imageModel, note, idempotencyKey },
         annotations: STARTS,
     }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), take(stories.generateKeyframe(user, id, shot, input, options(key))))));

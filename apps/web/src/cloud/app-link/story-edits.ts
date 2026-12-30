@@ -1,4 +1,4 @@
-import { continuesFrom, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, storyShots, type AppMake, type Shot, type StoryRecord } from "@fantasmai/contracts";
+import { continuesFrom, hasPicture, pictureToWaitFor, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, storyShots, type AppMake, type Shot, type StoryRecord } from "@fantasmai/contracts";
 import type { LocalScene, LocalShot, LocalStory } from "../stories/local-model";
 import { undone } from "./undo";
 
@@ -58,7 +58,7 @@ export function withOldTakes(now: LocalStory, before: ShotFiles, made: ShotFiles
 
 /** What run_app_project makes of a shot. */
 export type Priced = "pictures" | "voices" | "clips";
-export type StoryJob = { id: string; after?: string; kind: Priced; shot: Shot; again: boolean };
+export type StoryJob = { id: string; after?: string; /** Made even if the one it waits for failed. */ anyway?: boolean; kind: Priced; shot: Shot; again: boolean };
 
 export function planStory(story: StoryRecord, ids: readonly string[] | undefined, make: readonly AppMake[] | undefined): { jobs: StoryJob[]; video: boolean } {
     const steps = new Set<AppMake>(make ?? ["pictures", "voices", "clips", "video"]), shots = storyShots(story), again = new Set(ids), all = !ids || steps.has("video");
@@ -70,7 +70,9 @@ export function planStory(story: StoryRecord, ids: readonly string[] | undefined
         if (!wanted) continue;
         if (steps.has("pictures") && !continued && (redo || shotNeedsKeyframe(shot))) {
             pictures.add(shot.id);
-            jobs.push({ id: `${shot.id}:pictures`, kind: "pictures", shot, again: redo });
+            // The rest of a scene is drawn after its main picture, which they follow.
+            const main = pictureToWaitFor(story.scenes.find((scene) => scene.shots.some((item) => item.id === shot.id))!, shot, (item) => pictures.has(item.id) ? "coming" : hasPicture(item) ? "there" : undefined);
+            jobs.push({ id: `${shot.id}:pictures`, kind: "pictures", shot, again: redo, ...(main ? { after: `${main.id}:pictures`, anyway: true } : {}) });
         }
         if (steps.has("voices") && shotNeedsVoice(shot)) jobs.push({ id: `${shot.id}:voices`, kind: "voices", shot, again: false });
         if (steps.has("clips") && (redo || (!shot.clipAssetId && !shotClipRunning(shot))) && (pictures.has(shot.id) || continued || shot.keyframeAssetId)) {
