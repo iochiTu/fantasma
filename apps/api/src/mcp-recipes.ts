@@ -11,13 +11,17 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
     const { recipes, productions, stories, store } = services;
     server.registerTool("list_account_recipes", {
         title: "Find my recipes",
-        description: "Find private video recipes across chats and devices, plus built-in examples. For 'my usual format' or an unfamiliar kind, look here first. Free.",
-        inputSchema: { query: z.string().optional().describe("Words in the title, category or description. Omit to browse all.") },
+        description: "Find the user's private video recipes across chats and devices, plus built-in examples. Always lists all of them, the best matches first. For 'my usual format' or an unfamiliar kind, look here first. Free.",
+        inputSchema: { query: z.string().optional().describe("What the user calls it, in their words. It only decides the order.") },
         annotations: READS,
-    }, ({ query }) => run(async () => ({
-        recipes: await recipes.list(user.id, query), builtIn: GUIDE_RECIPES, uploadVideo: services.appLink.made("upload"), note,
-        next: "Read a clear personal match with read_account_recipe and say its name. If unsure ask which. Try fewer words or omit query before inventing one. Built-ins use get_guide with their topic.",
-    })));
+    }, ({ query }) => run(async () => {
+        const all = await recipes.list(user.id, query), matching = all.filter(recipe => recipe.matches).length;
+        return {
+            total: all.length, ...(query?.trim() ? { matching } : {}), recipes: all, builtIn: GUIDE_RECIPES, uploadVideo: services.appLink.made("upload"), note,
+            next: !all.length ? "This account has no recipes yet. Built-ins use get_guide with their topic. If none fits, invent a format and offer to save it."
+                : `${query?.trim() && !matching ? `No recipe has those words, but the account has ${all.length}, all listed here. The user may call it something else or use another language: go by what each one makes. ` : ""}Read a clear personal match with read_account_recipe and say its name. If several fit, ask which. Built-ins use get_guide with their topic. Only if none fits, invent a format.`,
+        };
+    }));
 
     server.registerTool("read_account_recipe", {
         title: "Read a saved recipe",

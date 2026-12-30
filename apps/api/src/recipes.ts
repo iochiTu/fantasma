@@ -9,22 +9,28 @@ const revision = (row: Row) => ({
     version: Number(row.version), summary: String(row.summary), savedAt: timestamp(row.created_at),
 });
 export type RecipeEdit = { id: string; expectedVersion: number };
+/** Accents and case don't count, and Chinese or Japanese is taken apart too, though it has no spaces. */
+const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+const wordsIn = (text: string) => [...new Set([...new Intl.Segmenter(undefined, { granularity: "word" }).segment(plain(text))].flatMap(({ segment, isWordLike }) => isWordLike ? [segment] : []))];
 
 export class RecipeService {
     constructor(private db: Database, private now: () => number) {}
 
+    /** Every recipe, those with more of the query's words first: people name their recipes from memory, or in another language, so none is left out. */
     async list(userId: string, query = "") {
         const { rows } = await this.db.query(`SELECT r.id, r.title, r.version, r.updated_at, v.content->>'description' AS description,
             v.content->>'category' AS category, v.content->'requires' AS requires
             FROM video_recipes r JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = r.version
             WHERE r.user_id = $1 ORDER BY r.updated_at DESC, r.id`, [userId]);
-        const words = query.toLowerCase().trim().split(/\s+/);
-        return rows.filter(row => {
-            const text = [row.title, row.description, row.category].join(" ").toLowerCase();
-            return words.every(word => text.includes(word));
-        }).map(row => ({
+        const words = wordsIn(query);
+        const score = (row: Row) => {
+            const title = plain(String(row.title)), rest = plain([row.description, row.category].join(" "));
+            return words.reduce((sum, word) => sum + (title.includes(word) ? 2 : rest.includes(word) ? 1 : 0), 0);
+        };
+        const scored = rows.map(row => ({ row, points: score(row) })).sort((a, b) => b.points - a.points);
+        return scored.map(({ row, points }) => ({
             id: String(row.id), title: String(row.title), version: Number(row.version), description: String(row.description),
-            category: row.category, requires: row.requires, updatedAt: timestamp(row.updated_at),
+            category: row.category, requires: row.requires, updatedAt: timestamp(row.updated_at), ...(words.length ? { matches: points > 0 } : {}),
         }));
     }
 
