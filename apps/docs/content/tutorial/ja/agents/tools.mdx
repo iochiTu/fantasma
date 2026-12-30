@@ -12,6 +12,7 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 | --- | --- | --- |
 | 動画をまるごと | `plan_video`、`start_video`、`get_video`、`show_video`、`change_video`、`stop_video` | 台本と価格の付いた動画の計画を立てる。同意した価格を超えずにすべてを作る。進み具合を見る。1 つのショット、見た目、声、言語を変える。止める |
 | ほかの動画のように作る | `study_upload`、`save_format`、`list_formats`、`delete_format` | アカウントにある動画の作りを測る、フォーマットとして保存する、あとで探す、削除する。そのあと `plan_video` がフォーマットに沿って計画します |
+| 自分の形式 | `list_account_recipes`、`read_account_recipe`、`save_account_recipe`、`delete_account_recipe` | 保存した形式を、同じアカウントのどのチャットからでも探す、版の履歴と一緒に読む、保存・変更・復元する、削除する。すべて無料です。そのあと `plan_video` で新しい回を作ります |
 | 自分らしい見た目、表紙、チェック | `save_brand`、`make_cover`、`check_video` | ユーザー名、ロゴ、色、声、締めの言葉を一度保存し、新しい動画すべてに使う、大きな文字の表紙を作る、見るのをやめられそうな場所を見つける |
 | 情報を調べる | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | すべての手順が載ったガイド、残高、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格、いまのトレンドや動画のアイデア |
 | アップロード | `upload_image`、`upload_audio`、`upload_video` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加。コードで作ったクリップなどの MP4（最大 200 MB、5 分）は公開リンクから追加 |
@@ -87,6 +88,28 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 
 自分の動画なら、そう伝えてください。言葉も画面も映像も、もう一度使えます。
 
+## 何度も使う形式 [#account-recipes]
+
+気に入った動画ができたときや、シリーズのアイデアがあるときは、作り方をレシピとしてアカウントに保存できます。スマートフォンからでも保存でき、
+同じアカウントに接続したどのアシスタントからも見つかります。今日ひとつのアシスタントで考えて、明日は別のアシスタントで使えます。保存、変更、計画は無料です。
+
+| したいこと | 言い方 |
+| --- | --- |
+| 形式を考える | *ヒントが 3 つある毎日の当てっこゲームを考えて、アカウントに保存して。動画は作らないで。* |
+| 動画の作り方を残す | *この作り方を保存して* |
+| 次の回を作る | *いつもの街当てゲームをリスボンで。先に台本と料金を見せて* |
+| この回だけ変える | *今回は冒頭を短くして* |
+| これからの回をすべて変える | *これからは最後に質問を入れて* |
+| 変更を戻す | *前の版に戻して* |
+
+- **自分の言葉で大丈夫です。** 名前を覚えていなくてもかまいません。当てはまるレシピがいくつかあれば、エージェントがどれかを尋ねます。
+- **各回は、作ったときの版のまま残ります。** あとでレシピを変えたり削除したりしても変わりません。
+- **変更はすべて版として残り、** いつでも戻せます。
+- **レシピに入るのは作り方で、動画そのものではありません。** 名前、事実、ファイル、リンク、パスは入りません。メールアドレスや電話番号が残っていると、すべての回に入れるのかをエージェントが確認します。
+- **レシピがクレジットを使うことはありません。** 各回の料金には、これまでどおりあなたが同意します。
+- **自分の映像、動く地図、パソコンのファイルが必要なレシピ**には、そう書かれています。足りないものがあれば、エージェントはその回だけの別の方法を提案し、レシピは変えません。
+- 専用のページや画像が入ったレシピは[パソコン](/docs/agents/local#recipes)に残ります。
+
 ## エージェントがショート動画を作る流れ
 
 1. エージェントが、映像、セリフ、字幕を持つショットを 3〜8 個書き（`draft_short` に任せることも可能）、価格を伝えます。
@@ -158,6 +181,7 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 - <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.recipe.label" />: *<UI k="cloud.agents.promptPresets.recipe.prompt" plain />*
 
 次の文はパソコンのファイルを使うので、[ローカルエージェント](/docs/agents/local)が必要です。
 

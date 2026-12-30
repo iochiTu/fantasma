@@ -54,7 +54,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
 - `list_formats`: The formats saved with save_format, newest first.
 - `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
-- `list_account_recipes`: Find private video recipes across chats and devices, plus built-in examples.
+- `list_account_recipes`: Find the user's private video recipes across chats and devices, plus built-in examples.
 - `read_account_recipe`: Read a private recipe including its settings, creative instructions and what changed in each saved version.
 - `save_account_recipe`: Save a reusable format in the user's account, revise it in ordinary language, or go back to an earlier version.
 - `delete_account_recipe`: Permanently delete one account recipe and its history only on explicit request.

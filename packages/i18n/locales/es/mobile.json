@@ -555,6 +555,10 @@
         "promo": {
           "label": "Anuncio de 15 s",
           "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Crea un video promocional vertical 9:16 de 15 segundos mostrando una lámpara de escritorio inteligente iluminando un espacio acogedor. Genera las tomas, añade locución amigable y subtítulos limpios, renderiza en el servidor a MP4 y comparte el enlace de descarga y el texto del post."
+        },
+        "recipe": {
+          "label": "Mi propio formato",
+          "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Diseña un juego diario de adivinanzas: una ciudad, tres pistas de difícil a fácil y la respuesta al final. Guárdalo como receta en mi cuenta y luego muéstrame el guion y el precio de hoy para Lisboa. No hagas el video todavía."
         }
       }
     },

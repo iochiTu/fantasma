@@ -1569,6 +1569,10 @@
           "label": "Anuncio de producto",
           "prompt": "Con Fantasmai, haz un anuncio de 15 segundos para mi lámpara de escritorio: luz cálida, pie de madera, se atenúa al tocarla. Muéstrala de noche en una habitación acogedora, con una voz amable."
         },
+        "recipe": {
+          "label": "Mi propio formato",
+          "prompt": "Con Fantasmai, diseña un juego diario de adivinanzas: una ciudad, tres pistas de difícil a fácil y la respuesta al final. Guárdalo como receta en mi cuenta y luego muéstrame el guion y el precio de hoy para Lisboa. No hagas el video todavía."
+        },
         "clips": {
           "label": "Clips de un video largo",
           "prompt": "Con Fantasmai, busca los cinco mejores momentos del pódcast que está en mi carpeta Videos y haz clips verticales con subtítulos."

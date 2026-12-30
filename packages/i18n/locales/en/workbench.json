@@ -1569,6 +1569,10 @@
           "label": "Product ad",
           "prompt": "With Fantasmai, make a 15-second ad for my desk lamp: warm light, a wooden foot, dims when you touch it. Show it in a cozy room in the evening, with a friendly voice."
         },
+        "recipe": {
+          "label": "My own format",
+          "prompt": "With Fantasmai, design a daily guessing game: a city, three clues from hard to easy, the answer at the end. Save it as a recipe in my account, then show me today's script and price for Lisbon. Don't make the video yet."
+        },
         "clips": {
           "label": "Clips from a long video",
           "prompt": "With Fantasmai, find the five best moments of the podcast in my Videos folder and make vertical clips with captions."

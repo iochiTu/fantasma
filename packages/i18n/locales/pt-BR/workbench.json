@@ -1569,6 +1569,10 @@
           "label": "Anúncio de produto",
           "prompt": "Com o Fantasmai, faça um anúncio de 15 segundos para a minha luminária de mesa: luz quente, base de madeira, muda de intensidade ao toque. Mostre-a à noite em um quarto aconchegante, com uma voz simpática."
         },
+        "recipe": {
+          "label": "Meu próprio formato",
+          "prompt": "Com o Fantasmai, crie um jogo diário de adivinhação: uma cidade, três pistas da difícil para a fácil e a resposta no final. Salve como receita na minha conta e depois me mostre o roteiro e o preço de hoje para Lisboa. Não faça o vídeo ainda."
+        },
         "clips": {
           "label": "Cortes de um vídeo longo",
           "prompt": "Com o Fantasmai, encontre os cinco melhores momentos do podcast que está na minha pasta Vídeos e faça cortes verticais com legendas."

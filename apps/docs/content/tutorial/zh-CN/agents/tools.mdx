@@ -11,6 +11,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 | --- | --- | --- |
 | 完整视频 | `plan_video`、`start_video`、`get_video`、`show_video`、`change_video`、`stop_video` | 规划一个带脚本和价格的视频；自动完成全部制作，绝不超过你同意的价格；查看进度；修改某个镜头、画面风格、声音或语言；停止制作 |
 | 做一个类似的视频 | `study_upload`、`save_format`、`list_formats`、`delete_format` | 测量账户里某个视频的结构；存成一种格式；以后再找出来；删除。之后 `plan_video` 会按这个格式来规划 |
+| 你自己的栏目 | `list_account_recipes`、`read_account_recipe`、`save_account_recipe`、`delete_account_recipe` | 在连接同一账号的任何对话里找到你保存的做法；连同各个版本一起读取；保存、修改或恢复；删除。全部免费。之后用 `plan_video` 制作新的一集 |
 | 自己的风格、封面、检查 | `save_brand`、`make_cover`、`check_video` | 一次保存账号名、标志、颜色、声音和结束语，用在每个新视频上；制作大字封面；找出观众可能会划走的地方 |
 | 查询信息 | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | 包含所有做法的指南、你的余额、能用的模型及其时长、尺寸和价格、开始前的请求价格，以及当前的热点和视频创意 |
 | 上传 | `upload_image`、`upload_audio`、`upload_video` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB；也可以从公开链接添加 MP4（最大 200 MB、5 分钟），例如用代码制作的片段 |
@@ -82,6 +83,28 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 如果视频是你自己的，请说明：这样它的文字、画面和片段都可以再次使用。
 
+## 反复使用的栏目 [#account-recipes]
+
+视频做出了你喜欢的效果，或者想到一个系列的点子时，可以把做法作为配方保存到账号里。在手机上就能完成，连接同一账号的每个助手都能找到它：
+今天在一个助手里设计，明天在另一个助手里使用。保存、修改和规划都不收费。
+
+| 你想 | 可以说 |
+| --- | --- |
+| 设计一个栏目 | *设计一个有三条线索的每日猜谜，保存到我的账号。先不做视频。* |
+| 记下视频的做法 | *把这个视频的做法保存下来* |
+| 制作下一集 | *用我的猜城市栏目做里斯本，先给我看脚本和价格* |
+| 只改这一集 | *这次开头短一点* |
+| 以后每一集都改 | *以后都用一个问题结尾* |
+| 撤销修改 | *回到上一个版本* |
+
+- **用你自己的话就行。** 不需要记住名字。如果有几个配方都符合，智能体会问你是哪一个。
+- **每一集都保留制作时的配方版本**，之后修改或删除配方也不受影响。
+- **每次修改都会留下一个版本**，随时可以恢复。
+- **配方里是做法，不是视频。** 不包含人名、事实、文件、链接和路径。如果里面留有邮箱地址或电话号码，智能体会问你是否每一集都要出现。
+- **配方不能花费积分。** 每一集的价格仍由你确认。
+- **需要实拍片段、动态地图或电脑里文件的配方**会注明。缺少时，智能体会为这一集提出别的做法，配方本身不变。
+- 带有网页和图片的配方保留在[你的电脑上](/docs/agents/local#recipes)。
+
 ## 智能体如何做短视频
 
 1. 智能体写出 3–8 个镜头，每个镜头有画面、台词和字幕（也可以交给 `draft_short`），并告诉你价格。
@@ -148,6 +171,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 - <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.recipe.label" />: *<UI k="cloud.agents.promptPresets.recipe.prompt" plain />*
 
 下面几条会用到你电脑上的文件，需要[本地智能体](/docs/agents/local)：
 

@@ -12,6 +12,7 @@ exactly what you want and understand what the assistant is doing.
 | --- | --- | --- |
 | Whole videos | `plan_video`, `start_video`, `get_video`, `show_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
 | One like another video | `study_upload`, `save_format`, `list_formats`, `delete_format` | Measure how a video in your account is built; keep that as a format; find it again; delete it. `plan_video` then follows the format |
+| Your own formats | `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `delete_account_recipe` | Find the formats you saved, from any chat on your account; read one with its versions; save, change or restore one; delete it. All free. `plan_video` then makes a new episode of it |
 | Your look, covers, a check | `save_brand`, `make_cover`, `check_video` | Save your handle, logo, colors, voice and closing words once, for every new video; make a cover with large words; find where people would stop watching |
 | Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
 | Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
@@ -88,6 +89,29 @@ Some things are refused, whoever asks:
 
 If the video is your own, say so: then its words, pictures and footage may be used again.
 
+## Formats you use again [#account-recipes]
+
+When a video turns out the way you like, or you have an idea for a series, keep how it is made as a recipe in your account. You can do this from your phone, and
+every assistant connected to the same account finds it: design it in one, use it tomorrow in another. Saving, changing and planning cost nothing.
+
+| You want to | Say |
+| --- | --- |
+| Design a format | *Design a daily guessing game with three clues and save it in my account. Don't make a video.* |
+| Keep how a video was made | *Save how we made this* |
+| Make the next one | *My city game, about Lisbon. Show me the script and the price first* |
+| Change only this episode | *A shorter opening this time* |
+| Change all that follow | *From now on, end with a question* |
+| Undo a change | *Go back to the version before* |
+
+- **Your words are enough.** You needn't remember the name. If several recipes fit, the agent asks which one you mean.
+- **An episode keeps the version it was made with,** even if you change or delete the recipe later.
+- **Every change is kept** as a version you can go back to.
+- **A recipe holds the method, not the video.** Names, facts, files, links and paths stay out. If you leave your email address or phone number in it, the agent asks whether every
+  episode should have it.
+- **It can't spend anything.** You still agree to the price of each episode.
+- **Recipes with footage, animated maps or files on your computer** say so. If something is missing, the agent offers another way for this one episode and leaves the recipe as it is.
+- Recipes with pages and pictures of their own stay [on your computer](/docs/agents/local#recipes).
+
 ## How agents build a short
 
 1. The agent writes 3–8 shots with a picture, a line and a caption each (or `draft_short` does), and tells you the price.
@@ -157,6 +181,7 @@ your canvases.
 - <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.recipe.label" />: *<UI k="cloud.agents.promptPresets.recipe.prompt" plain />*
 
 These use files on your computer, so they need the [local agent](/docs/agents/local):
 

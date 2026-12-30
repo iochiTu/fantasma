@@ -9,7 +9,7 @@ import { apiBaseUrl } from "../api";
 import { radius, space, useTheme } from "../theme";
 import { Card, Chip, PrimaryButton, Row } from "./ui";
 
-const AGENT_PRESET_IDS = ["drama", "season", "storytime", "promo"] as const;
+const AGENT_PRESET_IDS = ["drama", "season", "storytime", "promo", "recipe"] as const;
 type AgentPresetId = (typeof AGENT_PRESET_IDS)[number];
 
 /** Assistants with an app on the phone that can use Fantasmai online. Their names are the same in every language. */

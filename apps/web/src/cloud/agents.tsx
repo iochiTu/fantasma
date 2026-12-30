@@ -32,7 +32,7 @@ const problemText = (error: unknown, fallback: string) => (error instanceof Erro
 const RENEW_DAYS = 90;
 
 /** Sentences to ask an assistant. The first four need only the online tools; the others use files on the user's computer. */
-const ONLINE_EXAMPLES = ["drama", "season", "storytime", "promo"] as const;
+const ONLINE_EXAMPLES = ["drama", "season", "storytime", "promo", "recipe"] as const;
 const COMPUTER_EXAMPLES = ["clips", "remake", "footage"] as const;
 type AgentExample = (typeof ONLINE_EXAMPLES)[number] | (typeof COMPUTER_EXAMPLES)[number];
 
