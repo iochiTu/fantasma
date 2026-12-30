@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { COLLAGE_PAGE, MAP_PAGE, RANKING_PAGE, brandMark } from "@fantasmai/contracts";
+import { COLLAGE_PAGE, MAP_PAGE, RANKING_PAGE, STAGE_PAGE, brandMark } from "@fantasmai/contracts";
 import { png, wav } from "../fixtures";
 
 /**
@@ -234,6 +234,31 @@ test("the guide's page for map explainers grows a line from station to station, 
     const funnels: [number, number][] = [[191, 614], [235, 614], [191, 46], [235, 46], [1045, 46], [1089, 46]];
     assert.deepEqual(await colours(made.file!.path, funnels, 0.5), ["111", "111", "100", "111", "111", "100"], "two ships lie still, the third is far away");
     assert.deepEqual(await colours(made.file!.path, funnels, 2.8), ["111", "100", "100", "111", "111", "100"], "it has come, bow first");
+});
+
+test("the guide's stage for 3D explainers shows each shot's own models, grows a tube and keeps a label on what it names", async () => {
+    const dir = join(folder, "stage");
+    await mkdir(dir);
+    // Three.js comes from its public address. One unit is 171 pixels at 720p, and the middle of the stage is at 360, 730.
+    const models = `const red = model(); add(red, ball(0.5), clay("#e01010"), [-1, 1, 0]);
+        const green = model(), pipe = tube(green, [[-1.5, 0, 0], [0, 0, 0], [1.5, 0, 0]], 0.25, clay("#10c010")), tip = add(green, ball(0.01), clay("#10c010"), [1, 0, 0]);
+        const SHOTS = [
+            { for: 1, back: "black", camera: [[0, 0, 14]], look: [[0, 0, 0]], captions: [[0.5, "<b>\u2588</b>"]], draw() { show(red); } },
+            { for: 2, back: "black", camera: [[0, 0, 14]], look: [[0, 0, 0]], labels: [{ at: 1.2, text: ".", on: () => tip, side: [0, -240] }], draw(t) { show(green, { at: [0, t > 1.6 ? -1 : 0, 0] }); grow(pipe, soft(t, 0, 1)); } },
+        ];\n`;
+    const page = STAGE_PAGE.replace(/const HEADLINE = .*/, 'const HEADLINE = "";').replace(/const BACK = .*/, 'const BACK = { black: ["#000000", "#000000"] };').replace(/\/\/ ---- Your models.*?(?=\/\/ ---- The stage)/s, () => models);
+    assert.ok(page.includes(models) && !page.includes("bean") && page.includes('"black"') && page.includes('HEADLINE = ""'));
+    await writeFile(join(dir, "index.html"), page);
+    const made = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 3, resolution: "720p", name: "Stage" })).structuredContent!.job);
+    assert.deepEqual(made.pageErrors ?? [], []);
+    // The ball, the pipe's beginning and its end, the caption, and the label beside its dot, above the pipe's end.
+    const where: [number, number][] = [[189, 559], [150, 730], [560, 730], [360, 945], [516, 570]];
+    assert.deepEqual(await colours(made.file!.path, where, 0.2), ["100", "000", "000", "000", "000"], "the first shot has only its ball");
+    assert.deepEqual(await colours(made.file!.path, where, 0.8), ["100", "000", "000", "110", "000"], "its caption comes at its time, in yellow");
+    assert.deepEqual(await colours(made.file!.path, where, 1.4), ["000", "010", "000", "000", "000"], "the second shot: the pipe has begun to grow");
+    assert.deepEqual(await colours(made.file!.path, where, 2.5), ["000", "010", "010", "000", "111"], "it is whole, and the label is there");
+    const lower = where.map(([x, y]): [number, number] => [x, y + 171]);
+    assert.deepEqual(await colours(made.file!.path, lower.slice(1), 2.8), ["010", "010", "000", "111"], "it moves down, and its label with it");
 });
 
 test("a video's frame and a page's moment are saved as pictures", async () => {
