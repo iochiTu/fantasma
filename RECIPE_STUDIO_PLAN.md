@@ -1,6 +1,6 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. No deployment, merge or live assistant trial has been performed. Staging still runs a build without the recipe tools.
+**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). `main` with its 3D explainers is merged in (`eb8dd4e8`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. The branch has not been merged into `main`, deployed or tried with a live assistant. Staging still runs a build without the recipe tools.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
@@ -8,12 +8,12 @@ The goal is for a creator to teach Fantasmai a reusable video format in one chat
 
 **First milestone** — Save a recipe on a phone, then find it and preview a new episode in a fresh chat with a different assistant. The creator should never have to paste the recipe again. The credit balance should stay unchanged.
 
-Steps 1–3 are done. The rest needs the owner.
+Steps 1–4 are done. The rest needs the owner.
 
 1. [x] **Tool limit.** The owner chose to raise it to 63 on 2026-12-30.
 2. [x] **Findings 2–5**, one commit each.
 3. [x] **Findings 6–8**, the tutorial and the example sentences. The owner agreed to keep `apps/api/tests/recipes.test.ts`.
-4. [ ] **Bring in `main`, with the owner's approval.** It has the 3D explainers since (`d4ac7d5c`), which a deploy from this branch would take off staging. Four files conflict: `CLAUDE.md`, `packages/contracts/src/agent-guide.ts`, `packages/contracts/src/index.ts` and the `fantasmai-edit` skill. Add the 3D recipe to "offer to save", and run `pnpm agents:skills` afterwards.
+4. [x] **Bring in `main`** (`eb8dd4e8`). Its 3D explainers are kept as they were, and a new recipe is still offered and saved only on request, where `main` kept it without asking. If `main` moves again before a deploy, merge it again first.
 5. [ ] **Deploy to staging, with the owner's approval.** API first (the migration runs when it starts), then web (`/made/upload` and the plugin files). See `deploy/fly/README.md`. Confirm with `curl https://fantasmai-api-staging.fly.dev/v1/agent-guide?topic=recipes`, which must name `list_account_recipes`.
 6. [ ] **Run steps 1–3 of the [creator trial](#creator-trial-to-run-next)** with the clients in [What each assistant allows](#what-each-assistant-allows). Record results in the [trial log](#trial-log).
 7. [ ] Run trial steps 4, 5 and 7 with disposable data. Step 6 waits for an approved budget. Then review with the owner before Phase 3.
@@ -42,7 +42,7 @@ Nothing has owner acceptance yet.
 
 ### Tests
 
-On macOS with FFmpeg, after the fixes:
+On macOS with FFmpeg, after merging `main` (`eb8dd4e8`):
 
 | Suite | Result |
 | --- | --- |
@@ -55,11 +55,14 @@ On macOS with FFmpeg, after the fixes:
 | `apps/agent-evals` | 13 passed |
 | `apps/mobile` | 13 passed |
 | `pnpm i18n:check` | Passed |
-| Type checks: api, contracts, web, mobile, local-agent, agent-evals | No errors |
+| `pnpm typecheck`, `pnpm lint:boundaries`, `pnpm lint:apps` | No errors |
+| Builds: API, admin, web, the phone's render page | Built |
+| Local agent in a real browser (`test:browser`) | 16 passed, 1 skipped (needs a voice recording) |
 
 - `apps/api/tests/recipes.test.ts` has nine tests: versions and restoring, finding, other accounts, planning again, missing material, saving from a video, inputs, private text, and deleted sources and old settings.
 - The four failures the review saw on Windows, besides the tool limit, don't happen on macOS.
-- Not run: builds, and the paid assistant evaluation (`pnpm agents:eval --only 19,20,21,22`).
+- `test:browser` renders the pages for memes, rankings, maps and 3D explainers. Some of its tests use files that earlier ones make, so keep their order.
+- Not run: Docker images, phone builds, and the assistant evaluation, which uses the assistant's plan (`pnpm agents:eval --only 19,20,21,22`).
 
 ### Findings to fix
 
@@ -146,6 +149,7 @@ Keep the code private. `RECIPE_STUDIO_PROMPT.md` is the owner's full brief. Wher
 | 2C · `b0cead36` | Signed-in MP4 upload fallback for phones in five languages | Mock upload, cross-origin headers and non-English filename lookup checked |
 | 2C · `40373529` | Preview and sample guidance, required media checks, one-episode alternatives, plugin cases 19–22 | Missing footage, local files and graphics blocked. Agreed alternatives left saved recipes unchanged |
 | Fixes · `7e179bc4` to `7ebaec5e` | The review's eight findings, four tools instead of six, tutorial and example sentences | Nine tests in `apps/api`, and the first milestone over HTTP between two connections: 63 tools, balance unchanged at 200 |
+| Merge · `eb8dd4e8` | `main` with its 3D explainers | All suites, lint, type checks, builds and the real-browser tests |
 
 Find the commits with `git log --oneline -- RECIPE_STUDIO_PLAN.md`. Keep future changes separately reviewable. Update the ledger, `apps/docs/content/docs/progress/todo.mdx`, `pending-test.mdx` and the Chinese changelog as appropriate. Move accepted features into the feature documentation after owner review.
 
