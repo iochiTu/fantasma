@@ -12,6 +12,7 @@ exactamente lo que quieres y a entender qué está haciendo el asistente.
 | --- | --- | --- |
 | Videos completos | `plan_video`, `start_video`, `get_video`, `show_video`, `change_video`, `stop_video` | Planear un video con su guion y su precio; crearlo entero, sin pasar nunca del precio que aceptaste; seguirlo; cambiar un plano, el estilo, la voz o el idioma; detenerlo |
 | Uno como otro vídeo | `study_upload`, `save_format`, `list_formats`, `delete_format` | Mide cómo está hecho un vídeo de tu cuenta; lo guarda como formato; lo vuelve a encontrar; lo borra. Después, `plan_video` sigue ese formato |
+| Tus propios formatos | `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `delete_account_recipe` | Encuentra los formatos que guardaste, desde cualquier chat de tu cuenta; lee uno con sus versiones; lo guarda, lo cambia o lo restaura; lo borra. Todo gratis. Después, `plan_video` prepara un episodio nuevo |
 | Tu estilo, portadas, una revisión | `save_brand`, `make_cover`, `check_video` | Guarda una vez tu usuario, tu logotipo, tus colores, la voz y las palabras finales para todos los videos nuevos; crea una portada con letras grandes; encuentra dónde la gente dejaría de mirar |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | La guía con todas las recetas, tu saldo, los modelos que puedes usar con sus duraciones, tamaños y precios, el precio de una solicitud antes de empezar, y tendencias e ideas de videos actuales |
 | Subidas | `upload_image`, `upload_audio`, `upload_video` | Añadir una imagen (PNG, JPEG, WebP) o música (MP3, M4A, AAC, WAV, Ogg), de hasta 20 MB, desde un enlace público o el propio archivo; o un MP4 (de hasta 200 MB y 5 minutos), como un clip hecho con código, desde un enlace público |
@@ -88,6 +89,29 @@ Algunas cosas se rechazan, las pida quien las pida:
 
 Si el vídeo es tuyo, dilo: entonces sus palabras, imágenes y tomas se pueden volver a usar.
 
+## Formatos que vuelves a usar [#account-recipes]
+
+Cuando un video queda como te gusta, o tienes una idea para una serie, guarda cómo se hace como receta en tu cuenta. Puedes hacerlo desde el teléfono, y
+cualquier asistente conectado a la misma cuenta la encuentra: la diseñas en uno y mañana la usas en otro. Guardar, cambiar y planificar no cuesta nada.
+
+| Quieres | Di |
+| --- | --- |
+| Diseñar un formato | *Diseña un juego diario de adivinanzas con tres pistas y guárdalo en mi cuenta. No hagas un video.* |
+| Guardar cómo se hizo un video | *Guarda cómo hicimos este* |
+| Hacer el siguiente | *Mi juego de ciudades, sobre Lisboa. Muéstrame antes el guion y el precio* |
+| Cambiar solo este episodio | *Esta vez, un comienzo más corto* |
+| Cambiar todos los siguientes | *A partir de ahora, termina con una pregunta* |
+| Deshacer un cambio | *Vuelve a la versión anterior* |
+
+- **Bastan tus palabras.** No hace falta recordar el nombre. Si encajan varias recetas, el agente te pregunta cuál es.
+- **Un episodio conserva la versión con la que se hizo,** aunque después cambies o borres la receta.
+- **Cada cambio se guarda** como una versión a la que puedes volver.
+- **Una receta guarda el método, no el video.** Los nombres, datos, archivos, enlaces y rutas quedan fuera. Si dejas en ella tu correo o tu teléfono, el agente te pregunta si debe
+  salir en todos los episodios.
+- **No puede gastar nada.** El precio de cada episodio lo sigues aceptando tú.
+- **Las recetas que usan tomas propias, mapas animados o archivos de tu computadora** lo indican. Si falta algo, el agente propone otra manera solo para ese episodio y no cambia la receta.
+- Las recetas con páginas e imágenes propias se quedan [en tu computadora](/docs/agents/local#recipes).
+
 ## Cómo arma un agente un corto
 
 1. El agente escribe de 3 a 8 planos, cada uno con una imagen, una línea y un subtítulo (o lo hace `draft_short`), y te dice el precio.
@@ -159,6 +183,7 @@ los clips, imágenes y voces que hacen tus agentes también se copian a <UI k="c
 - <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
 - <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.recipe.label" />: *<UI k="cloud.agents.promptPresets.recipe.prompt" plain />*
 
 Estas usan archivos de tu equipo, así que necesitan el [agente local](/docs/agents/local):
 

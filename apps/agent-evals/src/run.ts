@@ -79,12 +79,12 @@ async function runCase(test: EvalCase): Promise<Scored> {
 }
 
 async function outcome(practice: Awaited<ReturnType<typeof startPractice>>, home: string): Promise<Omit<Run, "turns"> & { board?: Buffer }> {
-    const { jobs, spent, canvases, board, files = [] } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
+    const { jobs, spent, canvases, board, recipes, files = [] } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
     // What the web app makes is only in its Assets: the server deletes its copy at once.
     const count = (kind: string) => done.filter((job) => job.kind === kind).reduce((sum, job) => sum + job.results.length, 0) + files.filter((file) => file.kind === kind && !file.finished).length;
     return {
         videos: [...done.filter((job) => job.kind === "render").flatMap((job): MadeVideo[] => job.results.map(({ durationSec, width, height }) => ({ durationSec, width, height }))), ...await localVideos(home), ...files.filter(({ finished }) => finished)],
-        media: { image: count("image"), video: count("video"), audio: count("audio") }, spent, ...(canvases ? { canvases } : {}), ...(board ? { board } : {}),
+        media: { image: count("image"), video: count("video"), audio: count("audio") }, recipes, spent, ...(canvases ? { canvases } : {}), ...(board ? { board } : {}),
     };
 }
 

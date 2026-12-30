@@ -86,6 +86,11 @@ export class ProductionStore {
         return this.one(this.db, "SELECT * FROM productions WHERE id = $1 AND user_id = $2", id, userId);
     }
 
+    /** The last video planned from a story. */
+    async ofStory(userId: string, storyId: string): Promise<ProductionRow | undefined> {
+        return this.one(this.db, "SELECT * FROM productions WHERE user_id = $1 AND story_id = $2 ORDER BY updated_at DESC, id LIMIT 1", userId, storyId);
+    }
+
     async latest(userId: string, limit: number): Promise<ProductionRow[]> {
         return (await this.db.query("SELECT * FROM productions WHERE user_id = $1 ORDER BY updated_at DESC, id LIMIT $2", [userId, limit])).rows.map(toProduction);
     }

@@ -28,6 +28,7 @@ import { ShortBatchService, ShortService } from "./shorts";
 import { BrandService } from "./brand";
 import { ClippingService } from "./clipping";
 import { FormatService } from "./formats";
+import { RecipeService } from "./recipes";
 import { ProductionService } from "./productions";
 import { StoryEdits } from "./story-edits";
 import { StoryService } from "./stories";
@@ -69,6 +70,7 @@ export type Services = {
     storyEdits: StoryEdits;
     /** Videos made from start to finish for an assistant. */
     productions: ProductionService; formats: FormatService;
+    recipes: RecipeService;
     /** The user's logo, colors and handle on their videos. */
     brands: BrandService;
     /** Long videos' words and clips, for users who keep them in the account. */
@@ -160,6 +162,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const deviceJobs = new DeviceRenderJobs({ store, events, now, log, wake: () => runner.wake() });
     const runner: JobRunner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push, devices: deviceJobs });
     const formats = new FormatService({ database, store, blobs, renderer, moderator, now, log });
+    const recipes = new RecipeService(database, now);
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake(), devices: deviceJobs });
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
@@ -172,7 +175,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const storyEdits = new StoryEdits({ stories, catalog });
     const brands = new BrandService({ database, store, blobs, assets, jobs, stories, moderator, renderer, now });
     const clipping = new ClippingService({ database, now });
-    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, brands, devices: deviceJobs, push, now, log });
+    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, recipes, brands, devices: deviceJobs, push, now, log });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });
@@ -180,5 +183,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, brands, clipping, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, recipes, brands, clipping, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

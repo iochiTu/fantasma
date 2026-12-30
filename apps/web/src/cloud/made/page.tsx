@@ -1,8 +1,8 @@
-import { assetResponseSchema, generationJobResponseSchema, madeIdSchema, storyResponseSchema, type Asset } from "@fantasmai/contracts";
+import { MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, assetResponseSchema, generationJobResponseSchema, madeIdSchema, storyResponseSchema, type Asset } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { Clapperboard, Cloud, Download, ExternalLink, FolderOpen, FolderPlus, Loader2 } from "lucide-react";
+import { CheckCircle2, Clapperboard, Cloud, Download, ExternalLink, FileVideo, FolderOpen, FolderPlus, Loader2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -39,9 +39,68 @@ export function MadeRoute() {
                 <h1 className="studio-title">{t("cloud.made.title")}</h1>
                 <p className="max-w-prose text-sm text-muted-foreground">{t("cloud.made.ownKey")}</p>
                 <div><Button type="button" onClick={() => switchWebMode("cloud")}><Cloud className="size-4" aria-hidden />{t("cloud.ownKey.switchToCloud")}</Button></div>
-            </> : <Result key={id} id={id} />}
+            </> : id === "upload" ? <ReferenceUpload /> : <Result key={id} id={id} />}
         </div>
     </div>;
+}
+
+/** A chat connector may not have access to the phone's files. The user picks and approves one MP4 here. */
+function ReferenceUpload() {
+    const { t } = useTranslation(["workbench", "common"]);
+    const picker = useRef<HTMLInputElement>(null);
+    const [file, setFile] = useState<File>();
+    const [preview, setPreview] = useState<string>();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string>();
+    const [saved, setSaved] = useState<string>();
+    useEffect(() => {
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [file]);
+
+    const upload = async () => {
+        if (!file || busy) return;
+        setBusy(true);
+        setError(undefined);
+        try {
+            const { asset } = await cloudJson("/v1/assets/video", assetResponseSchema, {
+                method: "POST", body: file, headers: { "Content-Type": "video/mp4", "X-File-Name": encodeURIComponent(file.name) },
+            });
+            setSaved(asset.id);
+        } catch (problem) {
+            setError(problem instanceof CloudApiError ? problem.message : t("common:status.error"));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return <section className="mx-auto flex w-full max-w-md flex-col gap-4 py-6 sm:py-12">
+        {saved ? <CheckCircle2 className="size-8 text-primary" aria-hidden /> : <FileVideo className="size-8 text-primary" aria-hidden />}
+        <h1 className="studio-title">{t("cloud.made.uploadTitle")}</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground" role="status">
+            {saved ? t("cloud.made.uploadDone") : t("cloud.made.uploadHelp", { minutes: MAX_CLIP_SEC / 60, mb: UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2 })}
+        </p>
+        {preview && <video className="max-h-[42dvh] w-full rounded-xl bg-muted" src={preview} controls playsInline preload="metadata" />}
+        {file && <p className="break-all text-sm font-medium">{file.name}</p>}
+        {saved ? <Button asChild variant="outline"><Link to={`/made/${saved}`}>{t("cloud.made.openFile")}</Link></Button> : <>
+            <input ref={picker} hidden type="file" accept="video/mp4,.mp4" onChange={event => {
+                const selected = event.target.files?.[0];
+                if (selected) { setFile(selected); setError(undefined); }
+                event.target.value = "";
+            }} />
+            <Button disabled={busy} variant={file ? "outline" : "default"} className="h-12" onClick={() => picker.current?.click()}>
+                <FolderOpen aria-hidden />{t("cloud.made.chooseVideo")}
+            </Button>
+            {file && <Button className="h-12" disabled={busy || file.size > UPLOAD_VIDEO_MAX_BYTES} onClick={() => void upload()}>
+                {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
+                {t(busy ? "cloud.made.uploading" : "cloud.made.uploadVideo")}
+            </Button>}
+            {file && file.size > UPLOAD_VIDEO_MAX_BYTES && <p role="alert" className="text-sm text-destructive">{t("cloud.made.tooLarge")}</p>}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </>}
+    </section>;
 }
 
 function Result({ id }: { id: string }) {

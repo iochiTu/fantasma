@@ -1,6 +1,6 @@
 import {
     ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, askWhatNext, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
-    type ProductionWait, type Shot, type StoryRecord,
+    BUILTIN_BGM_IDS, CAPTION_LOOKS, type AccountRecipe, type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { ADDS, CHANGES, LONG_VIDEO_NOTE, READS, STARTS, agentFile, type Tools } from "./mcp-common";
@@ -10,6 +10,18 @@ import { SHOWS_CARD } from "./video-card";
 import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
 
 const videoId = z.string().min(1).max(100);
+
+/** Settings worth proposing when the assistant turns an episode into a format. No cast, script, references or personal assets, nor its language, which is often one episode's. */
+export function recipeSettings(story: StoryRecord, { plan }: ProductionRow, musicModel?: string): NonNullable<AccountRecipe["defaults"]> {
+    const { voice, preset, captionStyle, musicAssetId } = story.style;
+    const captions = story.style.captions === false ? "off" : (Object.keys(CAPTION_LOOKS) as (keyof typeof CAPTION_LOOKS)[])
+        .find(key => CAPTION_LOOKS[key].animation === captionStyle?.animation);
+    const music = musicAssetId ? BUILTIN_BGM_IDS.find(id => musicModel === `builtin:${id}`) : "none";
+    return {
+        kind: plan.kind, version: plan.version, targetSec: story.targetSec, aspectRatio: story.aspect,
+        ...(preset ? { look: { preset } } : {}), ...(voice ? { voice } : {}), ...(captions ? { captions } : {}), ...(music ? { music } : {}),
+    };
+}
 const round = (value: number) => Math.round(value * 10) / 10;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
@@ -55,7 +67,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
             case "planned": {
                 if (!price) return "A model it needs is switched off or has no price now: see list_models, or try again later.";
                 const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version or a shorter video. Only the user can add credits, in Fantasmai itself (account menu).` : "";
-                return `Fix what warnings names first (change_video, free). ${row.plan.openings ? "Show the user the openings side by side in one line each and say which you would take; start_video with opening makes the chosen one. If they asked you to decide, choose. " : ""}Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
+                return `If the user asked only for a preview, show the script, timing, warnings and price and stop. Otherwise fix outstanding issues first (change_video, free). ${row.plan.openings ? "Show the user the openings side by side in one line each and say which you would take; start_video with opening makes the chosen one. If they asked you to decide, choose. " : ""}Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
             }
             case "running": return row.step === "render" && row.plan.joinOn === "computer" ? `Everything is made. The local Fantasmai app joins it now on the user's computer.${long ? "" : " If it doesn't within a few minutes, the server does."} Call get_video there.` : wait;
             case "waiting": return row.waitingFor === "computer" && !row.plan.ownShotIds.length ? WAITING_LONG : WAITING[row.waitingFor!];
@@ -63,8 +75,9 @@ export function registerProductionTools({ server, run, runForCard, services, use
             case "failed": return `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
             case "done": {
                 const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
-                const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}", its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
-                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}`;
+                const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}"${row.plan.recipe ? `, recipeId "${row.plan.recipe.id}" and the new inputs` : ""}, its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
+                const reuse = row.plan.recipe ? " Change this episode only unless the user asks you to update the recipe." : " If they like this new format, offer to save it as a recipe. Only on request, read get_video with script true and follow get_guide topic recipes.";
+                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}${reuse}`;
             }
         }
     };
@@ -88,7 +101,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
         const [rendered] = row.status === "done" ? await store.assetsForJobs(state.parts["render:video"]?.jobs.slice(-1) ?? []) : [];
         const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
         const like = planned && plan.formatId ? await services.formats.find(user.id, plan.formatId) : undefined;
-        const lengths = like ? plannedShotLengths(story, plan, models) : [];
+        const lengths = like || details ? plannedShotLengths(story, plan, models) : [];
         const warnings = planned ? [...state.warnings, ...(serverCanJoin(story, plan, models) || plan.ownShotIds.length ? [] : [`${LONG_VIDEO_NOTE} Tell the user before they agree to the price.`]), ...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
             lengthSec: plannedLength(story, plan, models), shots: shots.length, firstSec: lengths[0] ?? 0, words: spokenWords(lines.map((shot) => shotVoiceLine(shot)).join(" ")),
         }, Math.min(...storyClipLengths(models))) : [])] : state.warnings;
@@ -97,6 +110,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
         return {
             video: {
                 id: row.id, storyId: story.id, title: story.title, status: row.status, ...(making ? { step: row.step } : {}), kind: plan.kind, version: plan.version,
+                ...(plan.recipe ? { recipe: plan.recipe } : {}),
                 aspectRatio: story.aspect, language: story.contentLocale, lengthSec: round(state.joinedSec ?? rendered?.durationSec ?? plannedLength(story, plan, models)),
                 ...(making ? { made: {
                     pictures: count(picturesToMake(story, plan), shots.length - plan.ownShotIds.length), voices: count(voicesToMake(story), lines.length),
@@ -108,7 +122,11 @@ export function registerProductionTools({ server, run, runForCard, services, use
                 ...(row.errorCode ? { errorCode: row.errorCode, message: i18n.t(`errors:${row.errorCode}`) } : {}),
                 spentCredits: spent, ...(most === undefined ? {} : { maxCredits: most }),
             },
-            ...(showPictures ? { script: shots.map((shot, index) => viewShot(story, row, shot, index, clips)) } : {}),
+            ...(details ? { recipeSettings: recipeSettings(story, row), ...(plan.formatId ? { formatId: plan.formatId } : {}) } : {}),
+            ...(showPictures ? { script: shots.map((shot, index) => ({
+                ...viewShot(story, row, shot, index, clips),
+                ...(details ? { seconds: lengths[index], camera: shot.camera, transition: shot.transition } : {}),
+            })) } : {}),
             ...(showPictures && story.cast.length ? { cast: story.cast.map(({ name, description, refAssetIds }) => ({ name, description, ...(refAssetIds.length ? { refAssetIds } : {}) })) } : {}),
             ...(planned || row.waitingFor ? { price, balance: balance.available } : {}),
             ...(versions.length > 1 ? { versions } : {}),
@@ -116,7 +134,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
                 opening: index + 1, ...(voiceover ? { voiceover } : {}), ...(dialogue ? { dialogue } : {}), shows: description, ...(index + 1 === plan.openings!.chosen ? { inTheScript: true } : {}),
             })) } : {}),
             ...(warnings.length ? { warnings } : {}),
-            ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id } } : {}),
+            ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id, ...(plan.recipe ? { recipeId: plan.recipe.id } : {}) } } : {}),
             // For the local app, which joins it with the user's own files.
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
             // Its page in the web app: the pictures as they are made, then the video.
@@ -170,7 +188,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
         return {
             videos: await Promise.all(rows.map(async (row) => {
                 const story = await stories.get(user.id, row.storyId);
-                return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
+                return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status,
+                    ...(row.plan.recipe ? { recipe: row.plan.recipe } : {}), ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
             })),
             next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
         };

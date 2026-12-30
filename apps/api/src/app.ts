@@ -131,7 +131,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         strictTransportSecurity: "max-age=31536000",
     }));
     const allowOrigin = (origin: string, c: Context<Env>) => c.req.path.startsWith(WELL_KNOWN) ? "*" : isAllowedOrigin(config, origin) ? origin : null;
-    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, APP_COMMAND_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
+    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "X-File-Name", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, APP_COMMAND_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
         c.set("locale", locale);

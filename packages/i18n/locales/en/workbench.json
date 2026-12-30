@@ -1569,6 +1569,10 @@
           "label": "Product ad",
           "prompt": "With Fantasmai, make a 15-second ad for my desk lamp: warm light, a wooden foot, dims when you touch it. Show it in a cozy room in the evening, with a friendly voice."
         },
+        "recipe": {
+          "label": "My own format",
+          "prompt": "With Fantasmai, design a daily guessing game: a city, three clues from hard to easy, the answer at the end. Save it as a recipe in my account, then show me today's script and price for Lisbon. Don't make the video yet."
+        },
         "clips": {
           "label": "Clips from a long video",
           "prompt": "With Fantasmai, find the five best moments of the podcast in my Videos folder and make vertical clips with captions."
@@ -3350,6 +3354,13 @@
       "yourself": "Upload it yourself"
     },
     "made": {
+      "uploadTitle": "Add a reference video",
+      "uploadHelp": "Upload an MP4 you can use to the Fantasmai account connected to your chat. Your assistant can see the file and its name. Up to {{minutes}} min and {{mb}} MB.",
+      "chooseVideo": "Choose a video",
+      "uploadVideo": "Upload to my account",
+      "uploading": "Uploading…",
+      "uploadDone": "Saved. Return to your chat and tell your assistant the name of this video.",
+      "tooLarge": "This file is too large. Choose a smaller video.",
       "title": "Made for you",
       "loading": "Loading…",
       "missing": "Nothing to show here. It may have been deleted, or it belongs to another account.",

@@ -523,12 +523,12 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         tool("delete_format", DELETE_FORMAT.title, DELETE_FORMAT.description, { id: formatIdInput }, { ...writes, destructiveHint: true, idempotentHint: true }, async ({ id }) => ok({ deleted: id, name: (await formats.delete(id)).format.name }));
     }
 
-    tool("list_recipes", "List recipes", "The recipes there are for kinds of video: the user's own, kept on this computer (written here, or sent to them by someone), and the built-in ones. Look here before you make a kind of video you have no recipe for, and when the user names one (\"my usual unboxing\"). If none fits, that is no reason to say no: work it out yourself, make the video, and keep how with save_recipe. Free.",
+    tool("list_recipes", "List recipes", "The recipes there are for kinds of video: the user's own, kept on this computer (written here, or sent to them by someone), and the built-in ones. Look here before you make a kind of video you have no recipe for, and when the user names one (\"my usual unboxing\"). If none fits, that is no reason to say no: work it out yourself, make the video, and offer to save it with save_recipe. Free.",
         {}, reads, async () => {
             const { recipes: own, problems } = await recipes.all();
             return ok({
                 recipes: own.map(recipeLine), builtIn: GUIDE_RECIPES.map(({ title, description, topic }) => ({ title, description, readWith: `get_guide, topic "${topic}"` })), folder: library.recipes, ...(problems.length ? { problems } : {}),
-                next: "One fits: read_recipe with its id and, when you are going to make a video, its name in video. None fits: work out your own (get_guide, topic \"recipes\"), make the video, and save_recipe once it looks right.",
+                next: "One fits: read_recipe with its id and, when you are going to make a video, its name in video. None fits: work out your own (get_guide, topic \"recipes\"), make the video, and offer save_recipe when they like it.",
             });
         });
 
@@ -537,11 +537,11 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             const { recipe, texts, notShown, workFolder } = await recipes.read(id, video), page = recipe.files.find(({ name }) => /\.html?$/i.test(name))?.name;
             return { content: [{ type: "text", text: JSON.stringify({
                 recipe: recipeLine(recipe), folder: recipe.folder, ...(workFolder ? { workFolder } : {}), ...(notShown.length ? { notShown } : {}), ...(recipe.madeHere ? {} : { careful: FROM_OTHERS }),
-                next: `${workFolder ? `Change the copies in workFolder, not the recipe${page ? `; preview_code_clip and render_code_clip take the page there as file ("${join(workFolder, page)}")` : ""}. ` : recipe.files.length ? "To make a video with it, call read_recipe again with video: that copies its files for you to change. " : ""}Follow the steps for the user's subject. What the recipe should have told you, or the user corrects: put it in with save_recipe and this id.`,
+                next: `${workFolder ? `Change the copies in workFolder, not the recipe${page ? `; preview_code_clip and render_code_clip take the page there as file ("${join(workFolder, page)}")` : ""}. ` : recipe.files.length ? "To make a video with it, call read_recipe again with video: that copies its files for you to change. " : ""}Follow the steps for the user's subject. Only permanent changes the user requests go back into save_recipe with this id.`,
             }) }, { type: "text", text: `RECIPE.md\n\n${recipe.steps}` }, ...texts.map(({ name, text }) => ({ type: "text" as const, text: `${name}\n\n${text}` }))] };
         });
 
-    tool("save_recipe", "Save a recipe", "Writes down how a kind of video is made, so that it takes minutes the next time, and so that the user can pass it on. For kinds that neither the guide nor list_recipes has: work it out, make the video, and once it looks right save the recipe without asking. It is a small folder on the user's computer, free, nothing is uploaded, and it is easily deleted; say in one line that it is there and can be shared. With id it changes a recipe: do that when the user corrected something or a step went wrong, so the next video starts better. Write it for an assistant that knows nothing of this chat, and for any subject.",
+    tool("save_recipe", "Save a recipe", "Writes down how a kind of video is made, so that it takes minutes the next time, and so that the user can pass it on. For kinds that neither the guide nor list_recipes has: work it out, make the video, and offer to save it once they like it. Save only on request. It is a small folder on the user's computer, free, nothing is uploaded, and it is easily deleted; say in one line that it is there and can be shared. With id it changes a recipe: do that only for changes the user wants in future videos. Write it for an assistant that knows nothing of this chat, and for any subject.",
         saveRecipeInput, { ...writes, destructiveHint: true }, async (input) => {
             const { recipe, warnings } = await recipes.save(input);
             return ok({ recipe: recipeLine(recipe), folder: recipe.folder, ...(warnings.length ? { warnings } : {}), next: `${warnings.length ? "Fix what warnings names with save_recipe and this id. " : ""}Tell the user in one line that this recipe is on their computer now, that you will use it when they ask for such a video again, and that they can share it (share_recipe).` });

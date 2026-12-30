@@ -3,7 +3,7 @@ import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
     brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
-    type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
+    accountRecipeId, recipeNeeds, recipeVersion, type AccountRecipe, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
@@ -16,6 +16,7 @@ import type { FormatService } from "./formats";
 import type { JobService } from "./jobs";
 import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState } from "./production-store";
 import type { PushService } from "./push";
+import type { RecipeService } from "./recipes";
 import type { AssetRow, JobRow, Store, UserRow } from "./store";
 import type { StoryService } from "./stories";
 import { storyCharacterInput, storyLocationInput, type StoryEdits } from "./story-edits";
@@ -94,7 +95,11 @@ export const planVideoInput = {
     template: z.enum(VIDEO_TEMPLATE_IDS).optional().describe(`A proven order of shots with a look and voice to match: ${VIDEO_TEMPLATE_IDS.map((name) => `${name} (${VIDEO_TEMPLATE_PLANS[name].for})`).join(", ")}. get_guide topic "templates" says what each shot does.`),
     brand: z.boolean().optional().describe("false: without the look saved with save_brand, which every new video gets by itself. true: also for storyId."),
     formatId: planFormatInput,
-    storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
+    recipeId: accountRecipeId.optional().describe("Use read_account_recipe first. Write a fresh script following its steps. Only supply settings that override the recipe for this episode."),
+    recipeVersion: recipeVersion.optional().describe("Pin the exact version you read with recipeId."),
+    recipeAdaptation: z.string().trim().min(1).optional().describe("Only for an alternative the user agreed to for this episode. State what replaces a missing technique or source. Never change the stored recipe."),
+    inputs: z.record(z.string(), z.string().trim().min(1)).optional().describe("Episode values by recipe input name. Use them in your script."),
+    storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made. An episode of a recipe keeps its recipe, version and inputs."),
 };
 const planSchema = z.object(planVideoInput).strict();
 export type PlanVideoInput = z.input<typeof planSchema>;
@@ -196,6 +201,7 @@ type PartKind = "sheet" | "picture" | "voice" | "clip" | "render";
 const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTERNAL"]);
 
 export type ProductionDeps = {
+    recipes: RecipeService;
     database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService; formats: FormatService; brands: BrandService;
     devices: Pick<DeviceRenderJobs, "available">; push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
 };
@@ -244,6 +250,24 @@ const openingOf = (story: Pick<StoryRecord, "cast">, { description, camera, voic
 /** What is said last in a video, for the one that goes on from it. */
 const lastLines = (story: StoryRecord) => videoShots(story).map(shotVoiceLine).filter(Boolean).slice(-2).join(" ");
 
+/** An episode's values under the names its recipe gives them, however they are written. `kept` are those it had with another version. */
+function episodeInputs({ inputs: fields = [] }: AccountRecipe, given: Record<string, string> = {}, kept: Record<string, string> = {}): Record<string, string> {
+    const value = (from: Record<string, string>, name: string) => Object.entries(from).find(([key]) => sameName(key, name))?.[1];
+    const values = Object.fromEntries(fields.flatMap(({ name }) => { const found = value(given, name) ?? value(kept, name); return found === undefined ? [] : [[name, found]]; }));
+    const missing = fields.filter(({ name, optional }) => !optional && !(name in values)).map(({ name }) => name);
+    const unknown = Object.keys(given).filter((key) => !fields.some(({ name }) => sameName(key, name)));
+    if (missing.length || unknown.length) throw refuse("inputs", `recipe_inputs: ${[
+        ...(missing.length ? [`missing ${missing.join(", ")}`] : []), ...(unknown.length ? [`no such input: ${unknown.join(", ")}`] : []),
+        fields.length ? `this recipe asks for ${fields.map(({ name, optional }) => optional ? `${name} (optional)` : name).join(", ")}` : "this recipe asks for nothing: leave inputs out",
+    ].join("; ")}`);
+    return values;
+}
+
+/** The same episode's values with some of them changed. Its recipe may be gone, so a name it doesn't know is only added. */
+const inputsAgain = (kept: Record<string, string>, given: Record<string, string> = {}) => ({
+    ...kept, ...Object.fromEntries(Object.entries(given).map(([key, value]) => [Object.keys(kept).find((name) => sameName(key, name)) ?? key, value])),
+});
+
 /** What a format says about a whole video. What the assistant gives counts more. */
 function likeFormat(format: VideoFormat) {
     const targetSec = formatLength(format);
@@ -274,11 +298,21 @@ export class ProductionService {
 
     /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
     async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
-        const given = planSchema.parse(input);
+        const asked = planSchema.parse(input);
         const { stories, edits, formats, brands } = this.deps;
-        const like = given.formatId ? await formats.get(user.id, given.formatId, "formatId") : undefined;
+        const before = asked.storyId ? (await this.db.ofStory(user.id, asked.storyId))?.plan : undefined;
+        const { recipe, used, goesOn } = await this.episodeRecipe(user, asked, before);
+        // A story that follows this recipe already has its settings, with what the user changed for this episode.
+        const given = goesOn && before ? { kind: before.kind, version: before.version, ...asked } : recipe ? planSchema.parse({
+            ...recipe.defaults, ...asked, ...(recipe.defaults?.look ? { look: { ...recipe.defaults.look, ...asked.look } } : {}),
+        }) : asked;
+        const formatId = given.formatId ?? recipe?.formatId;
+        const followed = formatId ? await formats.find(user.id, formatId) : undefined;
+        if (formatId && !followed) throw given.formatId ? refuse("formatId", "no_such_format") : refuse("recipeId", "recipe_format_gone");
+        // Its lines go on being kept from repeating the original's; the format's own settings aren't put on it again.
+        const like = followed ?? (goesOn && before?.formatId ? await formats.find(user.id, before.formatId) : undefined);
         if (like) await formats.refuseCopies(user, like, scriptTexts(given), apiKeyId);
-        const request = like ? { ...likeFormat(like.format), ...given } : given;
+        const request = followed && !goesOn ? { ...likeFormat(followed.format), ...given } : given;
         const earlier = request.previousVideoId ? await this.before(user.id, request.previousVideoId) : undefined;
         const template = request.template ? { ...VIDEO_TEMPLATES[request.template], ...VIDEO_TEMPLATE_PLANS[request.template] } : undefined;
         const kind = request.kind ?? template?.kind ?? earlier?.plan.kind ?? "short", usual = PRODUCTION_DEFAULTS[kind];
@@ -336,13 +370,48 @@ export class ProductionService {
             });
             return await this.db.create({
                 userId: user.id, apiKeyId, storyId, state,
-                plan: { ...base, clipShotIds, ...(like ? { formatId: like.id } : {}), ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}), notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" },
+                plan: {
+                    ...base, clipShotIds, ...(like ? { formatId: like.id } : {}),
+                    ...(used ? { recipe: used } : {}),
+                    ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
+                    notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p",
+                },
             });
         } catch (error) {
             // Nothing half-planned stays behind in the user's stories.
             if (started) await stories.delete(user.id, started.id).catch(() => undefined);
             throw error;
         }
+    }
+
+    /**
+     * The recipe an episode follows. Planned again, it keeps the one it has, with its version and values (`goesOn`), even once that recipe was
+     * changed or deleted. Refused when something the recipe can't do without is missing, unless the user agreed to do without it this once.
+     */
+    private async episodeRecipe(user: UserRow, { recipeId, recipeVersion, inputs, recipeAdaptation, script, storyId, formatId }: z.infer<typeof planSchema>, before?: ProductionPlan): Promise<{ recipe?: AccountRecipe; used?: ProductionPlan["recipe"]; goesOn?: boolean }> {
+        const id = recipeId ?? before?.recipe?.id;
+        if (!id) {
+            if (recipeVersion || inputs || recipeAdaptation) throw refuse("recipeId", "no_such_recipe");
+            return {};
+        }
+        const kept = before?.recipe?.id === id ? before.recipe : undefined;
+        const same = kept && (!recipeVersion || recipeVersion === kept.version);
+        const saved = same ? undefined : await this.deps.recipes.read(user.id, id, recipeVersion);
+        const recipe = saved?.recipe, adaptation = recipeAdaptation ?? kept?.adaptation;
+        const used = same ? { ...kept, inputs: inputsAgain(kept.inputs, inputs), adaptation }
+            : { id, version: saved!.version, title: recipe!.title, requires: recipe!.requires, inputs: episodeInputs(recipe!, inputs, kept?.inputs), adaptation };
+        const itsFormat = recipe ? recipe.formatId : before?.formatId;
+        if (itsFormat && formatId && itsFormat !== formatId) throw refuse("formatId", "recipe_format");
+        const shots = script?.scenes.flatMap((scene) => scene.shots), written = shots || !storyId ? [] : storyShots(await this.deps.stories.get(user.id, storyId));
+        if (!shots && !written.length) throw refuse("script", "recipe_script");
+        if (!adaptation) {
+            const needs = recipeNeeds(used), local = shots?.some((shot) => shot.videoOnComputer) ?? false;
+            const hasClip = local || (shots?.some((shot) => shot.videoAssetId) ?? written.some((shot) => shot.clipAssetId));
+            if (needs.localFiles && !local) throw refuse("recipeId", "recipe_local");
+            if (needs.preparedClip && !hasClip) throw refuse("recipeId", "recipe_graphics");
+            if (needs.footage && !hasClip) throw refuse("recipeId", "recipe_footage");
+        }
+        return { recipe, used, goesOn: Boolean(kept) };
     }
 
     /** The video another one goes on from, with its story. */

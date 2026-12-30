@@ -20,7 +20,7 @@ One sentence from the user is enough. You choose the way, length, look and words
 
 ## 2. Choose the way
 
-Every new video, whatever its kind, is made with the same few calls: `plan_video` (your script, its price), `start_video` (with the limit the user agreed to), `get_video` (until it is done), and `change_video` for whatever should be different. The skills say how to write for each kind.
+For new videos use `plan_video` (your script and its price), `start_video` (agreed budget), then `get_video` until finished. Adjust with `change_video`.
 
 | The user wants | Skill |
 | --- | --- |
@@ -31,7 +31,7 @@ Every new video, whatever its kind, is made with the same few calls: `plan_video
 | Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps; 3D explainers | `fantasmai-edit` |
 | Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
-| A kind nothing here describes: never say no, make your own recipe (`list_recipes`, `save_recipe`) | `fantasmai-edit`, guide topic `recipes` |
+| My usual format, saving or changing recipes | Guide topic `recipes`, [account example](examples/recipes.md), `list_recipes` on this computer |
 
 If your assistant shows no such skills, use `get_guide` with the topic `video`, `templates`, `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
 

@@ -50,6 +50,20 @@ export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxD
 
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
+    no_such_recipe: "No such recipe or version here. list_account_recipes lists the recipes, and read_account_recipe the versions of one.",
+    recipe_changed: "Another edit has been saved. Read the latest recipe, preserve its changes and check conflicts with the user.",
+    recipe_restore: "To go back to an earlier version give restoreVersion, edit and summary, without recipe or fromVideoId.",
+    recipe_script: "Read the recipe. Write the original script yourself using its steps and the episode inputs, then include script in plan_video. This avoids a paid text draft.",
+    recipe_example: "Choose a finished video in this account with get_video, or remove the example link.",
+    recipe_local: "This needs files on the user's computer. Use the local agent or ask if an alternative would work for this episode. Only then describe it in recipeAdaptation.",
+    recipe_graphics: "Prepare the graphics on a computer and include the clip. Or offer a simpler episode first and describe it in recipeAdaptation only after the user agrees.",
+    recipe_footage: "This recipe needs footage. Find the user's clip with list_files or send the uploadVideo link from get_account. Use the chosen clip in the script.",
+    recipe_format: "Keep the recipe's reference format. To use a different reference, first make a separate recipe.",
+    recipe_format_gone: "The studied format this recipe follows was deleted, and with it the check that episodes don't repeat the original. Tell the user. If they agree, save the recipe without formatId (read the version, then recipe with edit); or study the video again, save_format, and save the recipe with the new formatId.",
+    recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
+    recipe_inputs: "Give inputs under the names the recipe asks for, listed in the error. Take the values from the user's request, and ask only for what they left out.",
+    recipe_input_names: "Two inputs of the recipe have the same name. Give each its own.",
+    recipe_private: "A recipe is for any episode, so what the error names has to go: write what belongs there instead, such as \"the user's logo\".",
     // What zod calls a value of the wrong kind or size.
     too_small: "It is missing, empty or too small.",
     too_big: "It is too long or too large.",

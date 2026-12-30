@@ -22,7 +22,7 @@ On the user's computer, free, nothing uploaded, their files never changed. `get_
    - A ranking ("the funniest dog moments", 5 to 1): real videos, never generated ones. Find about three times as many as you need, watch every one, keep the few that are really funny, and lay the list over them ([example](examples/ranking.md)).
    - A map explainer (how a metro, a border or a route changed): the facts from sources first, then a page with real map data on which lines grow and trains or ships move, with drawn scenes in between. Never a generated map ([example](examples/map-explainer.md)).
    - A 3D explainer (why something hurts, how a plant or a machine works inside): the facts first, then a few models you draw yourself, cut open, on the guide's ready stage with light, camera, captions and labels ([example](examples/3d-explainer.md)).
-   - **Another kind, that nothing here describes:** `list_recipes` first, since the user may have a recipe for it (`read_recipe`). If not, take the kind apart, try its hardest part, make it, and keep how with `save_recipe` ([example](examples/own-recipe.md)).
+   - **Another kind:** read guide topic `recipes`. Look for account recipes with `list_account_recipes` if connected, and `list_recipes` locally. For a new format, try the hardest part, then offer to save it. Only save on request. Keep local files on the computer ([example](examples/own-recipe.md)).
 6. `render_local_video`. `hasAiMedia` is true only if something in it was made by AI.
 7. Look at the result, fix it, and give the user the path. If it is something to post, add a title, a caption and 4-6 hashtags.
 
