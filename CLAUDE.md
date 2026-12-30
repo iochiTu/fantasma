@@ -190,7 +190,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `crossfade` shot dissolves into the render (`crossfade` on a render clip, overlapping by up to `CROSSFADE_SEC`; `renderTimeline`
   keeps captions and prices on the shorter timeline). `style.musicAssetId` (the user's audio upload) plays under the animatic and
   render, ducked under the voice lines (`music.duck`, a sidechain compressor). Every render is levelled to `LOUDNESS_LUFS` (-16) in
-  two passes: a measuring run (`loudnorm` print only), then a fixed gain (`loudnessGainDb`; silence stays as it is). The render card
+  two passes: a measuring run (`loudnorm` print only), then a fixed gain (`loudnessGainDb`; silence stays as it is). Peaks that then pass `TRUE_PEAK_DB` are turned down for a moment,
+  by `MAX_LIMIT_DB` at most, so one bang doesn't keep a whole video quiet (server: `alimiter`; browser and phone: `limiterCurve` in story-render, worked out from the whole sound so that its chapters fit). The render card
   offers 1080p and shows `spentCredits` (every charged take of the story) and the cost per finished minute (`storyMinuteCredits`).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);

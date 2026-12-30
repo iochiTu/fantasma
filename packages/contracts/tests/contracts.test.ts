@@ -206,9 +206,11 @@ test("a notification opens only a screen of the app, never another site or app",
 });
 
 test("loudnessGainDb and browser render schemas", async () => {
-    const { browserRenderFinishRequestSchema, browserRenderSettleResponseSchema, browserRenderStartRequestSchema, browserRenderStartResponseSchema, loudnessGainDb } = await import("../src/render.ts");
+    const { browserRenderFinishRequestSchema, browserRenderSettleResponseSchema, browserRenderStartRequestSchema, browserRenderStartResponseSchema, loudnessGainDb, peaksPass } = await import("../src/render.ts");
     assert.equal(loudnessGainDb({ integrated: -22, truePeak: -10 }), 6);
-    assert.equal(loudnessGainDb({ integrated: -26, truePeak: -5 }), 3.5, "clamped by truePeak <= -1.5 dBTP");
+    assert.equal(loudnessGainDb({ integrated: -26, truePeak: -5 }), 10, "a short peak doesn't hold it back");
+    assert.equal(loudnessGainDb({ integrated: -30, truePeak: 0 }), 10.5, "but no peak is turned down by more than 12 dB");
+    assert.deepEqual([peaksPass(-5, 10), peaksPass(-12, 10), peaksPass(1, -2)], [true, false, true]);
     assert.equal(loudnessGainDb({ integrated: -50, truePeak: -45 }), 20, "clamped at +20 dB");
     assert.equal(loudnessGainDb({ integrated: 0, truePeak: 0 }), -16);
     assert.equal(loudnessGainDb({ integrated: -65, truePeak: -60 }), 0, "silence stays untouched");

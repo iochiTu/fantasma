@@ -1,5 +1,7 @@
+import { LIMIT_RELEASE_SEC, MAX_LIMIT_DB, TRUE_PEAK_DB, loudnessGainDb } from "@fantasmai/contracts";
+
 /**
- * ITU-R BS.1770-4 integrated loudness (LUFS) and 4x oversampled true peak (dBTP) meter, plus gain leveling and
+ * ITU-R BS.1770-4 integrated loudness (LUFS) and 4x oversampled true peak (dBTP) meter, plus gain leveling, peak limiting and
  * music ducking envelope generation. Pure TypeScript so it runs identically in browser and Node unit tests.
  */
 
@@ -98,14 +100,19 @@ function buildOversamplePhases(tapsPerPhase = 12): Float64Array[] {
 
 const OVERSAMPLE_PHASES = buildOversamplePhases(12);
 
-/** Measures peak sample amplitude across all channels using 4x sinc interpolation, in dBTP. */
-export function measureTruePeakDb(channels: readonly Float32Array[]): number {
-    let peak = 0;
+/**
+ * Notes the highest amplitude of each block of `blockSamples`, between the samples too (4x sinc interpolation), where `peaks`
+ * doesn't have a higher one yet. The first sample is number `from` of the whole sound.
+ */
+function notePeaks(samples: Float32Array, from: number, blockSamples: number, peaks: number[]): void {
     const tapsLen = OVERSAMPLE_PHASES[0]!.length;
     const center = tapsLen / 2 - 1;
-    for (const samples of channels) {
-        const len = samples.length;
-        for (let i = 0; i < len; i++) {
+    const len = samples.length;
+    for (let start = 0; start < len;) {
+        const block = Math.floor((from + start) / blockSamples), end = Math.min(len, (block + 1) * blockSamples - from);
+        while (peaks.length <= block) peaks.push(0);
+        let peak = peaks[block]!;
+        for (let i = start; i < end; i++) {
             const direct = Math.abs(samples[i]!);
             if (direct > peak) peak = direct;
             if (i < center || i + tapsLen - center >= len) continue;
@@ -119,9 +126,24 @@ export function measureTruePeakDb(channels: readonly Float32Array[]): number {
                 if (abs > peak) peak = abs;
             }
         }
+        peaks[block] = peak;
+        start = end;
     }
-    return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
 }
+
+const decibels = (amplitude: number) => amplitude > 0 ? 20 * Math.log10(amplitude) : -Infinity;
+
+/** Measures peak sample amplitude across all channels using 4x sinc interpolation, in dBTP. */
+export function measureTruePeakDb(channels: readonly Float32Array[]): number {
+    const peaks = [0];
+    for (const samples of channels) notePeaks(samples, 0, Infinity, peaks);
+    return decibels(peaks[0]!);
+}
+
+/** The limiter's step: how finely peaks are noted, and the volume is set. */
+const LIMIT_BLOCK_SEC = 0.001;
+/** Blocks in the 100 ms the loudness is measured by. */
+const HOP_BLOCKS = 100;
 
 const loudnessOf = (energy: number) => energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity;
 
@@ -132,16 +154,18 @@ const loudnessOf = (energy: number) => energy > 0 ? -0.691 + 10 * Math.log10(ene
  */
 export class LoudnessMeter {
     private readonly stages: [Biquad, Biquad];
-    private readonly hopSamples: number;
     private readonly channels: { filters: [[number, number], [number, number]]; tail: Float32Array }[] = [];
-    /** Energy of each finished 100 ms, all channels together, and of the one being filled. */
-    private readonly hops: number[] = [];
-    private open = { energy: 0, samples: 0 };
-    private peakDb = -Infinity;
+    /** Energy of each block, all channels together. */
+    private readonly energies: number[] = [];
+    private samples = 0;
+    /** Samples in each of `peaks`' blocks. */
+    readonly blockSamples: number;
+    /** The highest amplitude in each block, of all channels: what `limiterCurve` needs. */
+    readonly peaks: number[] = [];
 
     constructor(sampleRate: number) {
         this.stages = kWeightingBiquads(sampleRate);
-        this.hopSamples = Math.max(1, Math.round(0.1 * sampleRate));
+        this.blockSamples = Math.max(1, Math.round(LIMIT_BLOCK_SEC * sampleRate));
     }
 
     add(piece: readonly Float32Array[]): void {
@@ -153,31 +177,38 @@ export class LoudnessMeter {
             const joined = new Float32Array(channel.tail.length + length);
             joined.set(channel.tail);
             joined.set(samples, channel.tail.length);
-            this.peakDb = Math.max(this.peakDb, measureTruePeakDb([joined]));
+            notePeaks(joined, this.samples - channel.tail.length, this.blockSamples, this.peaks);
             channel.tail = joined.slice(-OVERSAMPLE_PHASES[0]!.length);
             const first = applyBiquad(samples, this.stages[0], channel.filters[0]);
             return applyBiquad(first, this.stages[1], channel.filters[1], first);
         });
         for (let at = 0; at < length;) {
-            const end = Math.min(length, at + this.hopSamples - this.open.samples);
+            const block = Math.floor((this.samples + at) / this.blockSamples), end = Math.min(length, (block + 1) * this.blockSamples - this.samples);
             let energy = 0;
             for (const samples of weighted) for (let i = at; i < end; i++) energy += samples[i]! * samples[i]!;
-            this.open.energy += energy;
-            this.open.samples += end - at;
+            this.energies[block] = (this.energies[block] ?? 0) + energy;
             at = end;
-            if (this.open.samples === this.hopSamples) {
-                this.hops.push(this.open.energy);
-                this.open = { energy: 0, samples: 0 };
-            }
         }
+        this.samples += length;
     }
 
-    result(): { integrated: number; truePeak: number } {
-        const { hops, hopSamples, open, peakDb: truePeak } = this;
+    /** With a `curve` from limiterCurve, the loudness is that of the sound turned down by it; the peak stays that of the sound itself. */
+    result(curve?: Float32Array | null): { integrated: number; truePeak: number } {
+        const { energies: blocks, blockSamples, samples } = this, hopSamples = HOP_BLOCKS * blockSamples;
+        const hops: number[] = [];
+        let total = 0;
+        for (let block = 0, hop = 0; block < blocks.length; block++) {
+            const energy = blocks[block]! * (curve ? ((curve[block]! + curve[block + 1]!) / 2) ** 2 : 1);
+            total += energy;
+            hop += energy;
+            if ((block + 1) % HOP_BLOCKS) continue;
+            if ((block + 1) * blockSamples <= samples) hops.push(hop);
+            hop = 0;
+        }
+        const truePeak = decibels(this.peaks.reduce((highest, peak) => Math.max(highest, peak), 0));
         const energies: number[] = [];
         if (hops.length < 4) {
-            const samples = hops.length * hopSamples + open.samples;
-            if (samples) energies.push((hops.reduce((sum, energy) => sum + energy, 0) + open.energy) / samples);
+            if (samples) energies.push(total / samples);
         } else for (let at = 3; at < hops.length; at++) energies.push((hops[at - 3]! + hops[at - 2]! + hops[at - 1]! + hops[at]!) / (4 * hopSamples));
         const mean = (list: number[]) => list.reduce((sum, energy) => sum + energy, 0) / list.length;
         const heard = energies.filter((energy) => loudnessOf(energy) > -70);
@@ -260,5 +291,57 @@ export function applyGain(channels: readonly Float32Array[], gainDb: number): vo
             const scaled = samples[i]! * linear;
             samples[i] = scaled > 1 ? 1 : scaled < -1 ? -1 : scaled;
         }
+    }
+}
+
+/** How fast the volume goes down before a peak, and comes back after it. */
+const LIMIT_ATTACK_DB_PER_SEC = MAX_LIMIT_DB / 0.005;
+const LIMIT_RELEASE_DB_PER_SEC = MAX_LIMIT_DB / LIMIT_RELEASE_SEC;
+
+/**
+ * How much to turn a sound down at the edges of a LoudnessMeter's blocks, so that no peak passes TRUE_PEAK_DB once it is turned up
+ * by `gainDb`: down in the few milliseconds before a peak and back up after it, everything else as it was. One more value than
+ * blocks. Null: no peak passes it. It is that of the whole sound, so its chapters fit together.
+ */
+export function limiterCurve({ peaks, blockSamples }: Pick<LoudnessMeter, "peaks" | "blockSamples">, gainDb: number, sampleRate: number): Float32Array | null {
+    const reduction = new Float32Array(peaks.length + 1), blockSec = blockSamples / sampleRate;
+    let limits = false;
+    for (const [block, peak] of peaks.entries()) {
+        const over = decibels(peak) + gainDb - TRUE_PEAK_DB;
+        if (over <= 0) continue;
+        limits = true;
+        reduction[block] = Math.max(reduction[block]!, over);
+        reduction[block + 1] = over;
+    }
+    if (!limits) return null;
+    for (let edge = 1; edge < reduction.length; edge++) reduction[edge] = Math.max(reduction[edge]!, reduction[edge - 1]! - LIMIT_RELEASE_DB_PER_SEC * blockSec);
+    for (let edge = reduction.length - 2; edge >= 0; edge--) reduction[edge] = Math.max(reduction[edge]!, reduction[edge + 1]! - LIMIT_ATTACK_DB_PER_SEC * blockSec);
+    return reduction.map((db) => 10 ** (-db / 20));
+}
+
+/**
+ * The gain that brings a measured sound to LOUDNESS_LUFS, and the limiter's curve for the peaks it takes too far. A bang counts for
+ * much of the loudness, so once it is turned down the rest may go up a little more: measured again until that hardly changes.
+ */
+export function levelling(meter: LoudnessMeter, sampleRate: number): { gainDb: number; curve: Float32Array | null } {
+    const measured = meter.result();
+    let gainDb = loudnessGainDb(measured), curve = limiterCurve(meter, gainDb, sampleRate);
+    for (let round = 0; curve && round < 4; round++) {
+        const next = loudnessGainDb({ ...meter.result(curve), truePeak: measured.truePeak });
+        if (Math.abs(next - gainDb) < 0.1) break;
+        gainDb = next;
+        curve = limiterCurve(meter, gainDb, sampleRate);
+    }
+    return { gainDb, curve };
+}
+
+/** Turns the peaks down in-place as `limiterCurve` says. The channels' first sample is number `from` of the whole sound. */
+export function applyLimiter(channels: readonly Float32Array[], curve: Float32Array, blockSamples: number, from = 0): void {
+    const length = channels[0]?.length ?? 0;
+    for (let start = 0; start < length;) {
+        const block = Math.floor((from + start) / blockSamples), first = block * blockSamples - from, end = Math.min(length, first + blockSamples);
+        const before = curve[block] ?? 1, step = ((curve[block + 1] ?? 1) - before) / blockSamples;
+        if (before !== 1 || step) for (const samples of channels) for (let i = start; i < end; i++) samples[i] = samples[i]! * (before + step * (i - first));
+        start = end;
     }
 }

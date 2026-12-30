@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loudnessGainDb, renderRequestSchema } from "@fantasmai/contracts";
 import { activeCaptions, captionMetrics, drawCaptions, layoutCaptions, popScale, wrapCaptionLines, type TextCanvasContext } from "../src/captions.ts";
-import { LoudnessMeter, applyGain, duckingGainPoints, gainAt, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
+import { LoudnessMeter, applyGain, applyLimiter, duckingGainPoints, gainAt, levelling, limiterCurve, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
 import { buildRenderSchedule, fitRect, layersAt, segmentSampleTimestamps } from "../src/schedule.ts";
 
 function sineStereo(freq: number, amplitude: number, seconds: number, sampleRate = 48_000): [Float32Array, Float32Array] {
@@ -228,6 +228,44 @@ test("the loudness of a sound given in pieces is that of the whole", () => {
         assert.ok(Math.abs(pieces.truePeak - whole.truePeak) < 1e-9, `${pieces.truePeak} and ${whole.truePeak}`);
     }
     assert.deepEqual(new LoudnessMeter(48_000).result(), { integrated: -Infinity, truePeak: -Infinity });
+});
+
+test("one bang doesn't keep a quiet sound quiet: only the bang is turned down", () => {
+    const rate = 48_000, bangAt = 3 * rate, make = () => {
+        const channels = sineStereo(440, 0.05, 6, rate);
+        for (const samples of channels) for (let i = 0; i < 960; i++) samples[bangAt + i] = 0.9 * Math.sin(i * 0.9);
+        return channels;
+    };
+    const channels = make(), meter = new LoudnessMeter(rate);
+    meter.add(channels);
+    const { gainDb, curve } = levelling(meter, rate);
+    assert.ok(curve);
+    assert.ok(gainDb > 8, `turned up properly, got ${gainDb} dB`);
+    applyLimiter(channels, curve, meter.blockSamples);
+    applyGain(channels, gainDb);
+    const after = measureLoudness(channels, rate);
+    assert.ok(Math.abs(after.integrated + 16) < 1, `about -16 LUFS, got ${after.integrated}`);
+    assert.ok(after.truePeak < -1.4, `within the limit, got ${after.truePeak} dBTP`);
+    // Away from the bang only the gain is heard: a hundredth of a second before it, and a quarter after.
+    const original = make(), linear = 10 ** (gainDb / 20);
+    for (const at of [1000, bangAt - 480, bangAt + 960 + rate / 4]) assert.ok(Math.abs(channels[0]![at]! - original[0]![at]! * linear) < 1e-6, `sample ${at}`);
+
+    // Measured and limited in pieces it is the same sound.
+    const pieces = make(), size = 100_003, inPieces = new LoudnessMeter(rate), cut = (at: number) => pieces.map((samples) => samples.subarray(at, at + size));
+    for (let at = 0; at < pieces[0]!.length; at += size) inPieces.add(cut(at));
+    assert.deepEqual(limiterCurve(inPieces, gainDb, rate), curve);
+    for (let at = 0; at < pieces[0]!.length; at += size) {
+        applyLimiter(cut(at), curve, meter.blockSamples, at);
+        applyGain(cut(at), gainDb);
+    }
+    assert.deepEqual(pieces, channels);
+
+    // The loudness foretold for the limited sound is the one it has.
+    assert.ok(Math.abs(meter.result(curve).integrated + gainDb - after.integrated) < 0.1);
+
+    const calm = new LoudnessMeter(rate);
+    calm.add(sineStereo(440, 0.05, 1, rate));
+    assert.equal(limiterCurve(calm, 6, rate), null, "nothing to limit");
 });
 
 test("a volume is the same wherever a chapter begins", () => {
