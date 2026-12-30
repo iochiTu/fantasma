@@ -1,4 +1,5 @@
 import { STILL_ZOOM } from "@fantasmai/contracts";
+import { readTime } from "./schedule";
 
 /** A picture or video laid over the finished video, under its captions: a see-through title, a chart, a logo. */
 export type RenderOverlay = {
@@ -30,12 +31,12 @@ export function overlayOpacity(overlay: RenderOverlay, timeSec: number): number 
     return Math.max(0, edge) * (overlay.opacity ?? 1);
 }
 
-/** The frames an overlay is on screen for, and the moment of its file each one shows. */
+/** When to read an overlay's file (`readTime`) for each frame it is on screen for. */
 export function overlaySampleTimes(overlay: RenderOverlay, { fps, totalFrames }: { fps: number; totalFrames: number }): number[] {
-    const times: number[] = [];
+    const times: number[] = [], from = overlay.trimStartSec ?? 0, to = from + overlay.endSec - overlay.startSec;
     for (let frame = 0; frame < totalFrames; frame++) {
         const at = frame / fps;
-        if (at + EPSILON >= overlay.startSec && at < overlay.endSec - EPSILON) times.push((overlay.trimStartSec ?? 0) + Math.max(0, at - overlay.startSec));
+        if (at + EPSILON >= overlay.startSec && at < overlay.endSec - EPSILON) times.push(readTime(from + Math.max(0, at - overlay.startSec), to));
     }
     return times;
 }

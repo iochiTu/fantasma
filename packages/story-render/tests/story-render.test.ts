@@ -73,11 +73,10 @@ test("render schedule computes clip timings, crossfade overlaps, alpha layers, K
     assert.deepEqual([undefined, 0, 1].map((cropX) => Math.round(fitRect(1920, 1080, 720, 1280, 1, "fill", cropX).x) + 0), [-778, 0, -1556]);
     assert.equal(fitRect(1080, 1920, 1280, 720, 1, "fit", 0).x, 437.5);
 
-    // Video sample timestamps for clip1 stay monotonic across [0..3) at 30fps -> 90 frames from 1.000s to 3.967s
+    // Video sample timestamps for clip1 stay monotonic across [0..3) at 30fps -> 90 frames from 1.000s to 3.967s, each read a moment later (frame-times.test.ts)
     const stamps = segmentSampleTimestamps(schedule, 0);
     assert.equal(stamps.length, 90);
-    assert.equal(stamps[0], 1);
-    assert.ok(Math.abs(stamps.at(-1)! - (1 + 89 / 30)) < 1e-6);
+    assert.ok(stamps.every((time, frame) => Math.abs(time - (1 + frame / 30)) <= 0.001 + 1e-6));
 });
 
 test("caption metrics, CJK/Latin wrapping, active windows and bottom-up layout match server styling", () => {

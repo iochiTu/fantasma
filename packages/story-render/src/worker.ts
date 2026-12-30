@@ -6,7 +6,7 @@ import {
 import { drawCaptions, drawWatermark } from "./captions";
 import { createBackdrop, cropAround, framingAt, isStacked, splitViews, type FramingPart } from "./framing";
 import { drawOverlay, overlayHides, overlaySampleTimes, type RenderOverlay } from "./overlays";
-import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
+import { fitRect, layersAt, segmentReadTime, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
 import { drawHookTitle, type HookTitle } from "./title";
 
@@ -318,7 +318,8 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                     const sample = await nextVideoSample(active);
                     if (sample) {
                         const picture = { width: sample.displayWidth, height: sample.displayHeight };
-                        const at = framing && framingAt(framing, layer.segment.trimStartSec + layer.localTimeSec);
+                        // At the moment its picture was read, so that both change at the same frame.
+                        const at = framing && framingAt(framing, segmentReadTime(layer.segment, layer.localTimeSec));
                         between = Boolean(at?.split) && isStacked({ width, height });
                         if (at?.split) {
                             for (const { from, to } of splitViews(at.split, picture, { width, height })) sample.draw(ctx, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);

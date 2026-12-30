@@ -48,6 +48,20 @@ export type DrawRect = { x: number; y: number; width: number; height: number };
 const EPSILON = 1e-6;
 
 /**
+ * How much later than its exact time a frame is asked for; much less than any frame lasts. A file answers with the last frame that
+ * starts by the time asked for, and WebM keeps times in whole milliseconds: frame 2 of 30 a second is at 0.067, so asking for 0.066667
+ * gives frame 1. A trim may be rounded to milliseconds as well, which adds up to one.
+ */
+const READ_LATER_SEC = 0.001;
+
+/** When to read a file for its picture at `atSec`. Reading later never brings in the frame at `endSec`, where the part that plays ends. */
+export const readTime = (atSec: number, endSec: number): number => Math.max(atSec, Math.min(atSec + READ_LATER_SEC, endSec - EPSILON));
+
+/** When to read a segment's file for its picture `localTimeSec` after it starts. */
+export const segmentReadTime = ({ trimStartSec, durationSec }: Pick<ScheduledSegment, "trimStartSec" | "durationSec">, localTimeSec: number): number =>
+    readTime(trimStartSec + localTimeSec, trimStartSec + durationSec);
+
+/**
  * Resolves clip lengths, crossfade overlaps, aspect ratio, and output frame dimensions from a RenderRequest
  * and the local assets it references.
  */
@@ -168,7 +182,7 @@ export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, d
 }
 
 /**
- * Source video timestamps (in seconds of the input file) for every output frame where `segment` is visible,
+ * When to read the source video (`segmentReadTime`, in seconds of the input file) for every output frame where `segment` is visible,
  * computed with the exact same `layersAt` schedule used by the worker loop so decoding stays monotonically synced.
  */
 export function segmentSampleTimestamps(schedule: Pick<RenderSchedule, "segments" | "totalFrames" | "fps">, segmentIndex: number): number[] {
@@ -179,7 +193,7 @@ export function segmentSampleTimestamps(schedule: Pick<RenderSchedule, "segments
     const end = segmentIndex === schedule.segments.length - 1 ? schedule.totalFrames : Math.min(schedule.totalFrames, Math.ceil((segment.startSec + segment.durationSec) * schedule.fps) + 1);
     for (let frame = first; frame < end; frame++) {
         const layer = layersAt(schedule.segments, frame / schedule.fps).find((entry) => entry.segment.index === segmentIndex);
-        if (layer) timestamps.push(layer.segment.trimStartSec + layer.localTimeSec);
+        if (layer) timestamps.push(segmentReadTime(layer.segment, layer.localTimeSec));
     }
     return timestamps;
 }

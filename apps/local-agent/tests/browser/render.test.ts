@@ -164,6 +164,38 @@ test("code becomes a clip, a see-through overlay and part of a mixed video", asy
     assert.deepEqual(await colours(mixed.path, [[600, 60]], 1.7), ["001"], "before the overlay appears");
 });
 
+/** Shows which frame it is, in six blocks along the top: white for 1, black for 0, the lowest first. See-through below them. */
+const COUNTER = `<!doctype html><style>body{margin:0;display:flex}i{flex:1;height:20vh}</style>${"<i></i>".repeat(6)}<script>
+window.fantasmaiSeek = (t) => document.querySelectorAll("i").forEach((block, bit) => { block.style.background = Math.round(t * 30) >> bit & 1 ? "#fff" : "#000"; });
+window.fantasmaiSeek(0);
+</script>`;
+
+/** The number each frame of a 720x1280 video shows, looked at in the middle of its time so that rounding can't matter. */
+const countedFrames = async (path: string, count: number) => {
+    const dir = await mkdtemp(join(folder, "count-"));
+    await writeFile(join(dir, "video.mp4"), await readFile(path));
+    await writeFile(join(dir, "index.html"), `<video id=v src=video.mp4 muted preload=auto></video><script>window.fantasmaiReady=false;
+        const x=Object.assign(document.createElement("canvas"),{width:720,height:1280}).getContext("2d",{willReadFrequently:true}),seen=[];
+        const look=()=>{v.currentTime=(seen.length+0.5)/30;}; v.onloadeddata=look;
+        v.onseeked=()=>{x.drawImage(v,0,0);seen.push([0,1,2,3,4,5].reduce((n,bit)=>n+(x.getImageData(bit*120+60,128,1,1).data[1]>128?1<<bit:0),0));
+        if(seen.length<${count})look();else{console.error(JSON.stringify(seen));window.fantasmaiReady=true;}};</script>`);
+    const seen = await call("preview_code_clip", { file: dir, times: [0], size: 160 });
+    return JSON.parse((JSON.parse(seen.content[0]!.text!) as { pageErrors: string[] }).pageErrors[0]!) as number[];
+};
+
+test("every frame of a WebM is shown once, as a clip and laid over one", async () => {
+    // A WebM keeps its times in whole milliseconds: its third frame is at 0.067 s, a little after the render's own.
+    const counter = await finish((await call<{ job: Job }>("render_code_clip", { html: COUNTER, durationSec: 1.5, fps: 30, resolution: "720p", transparent: true, name: "Counter" })).structuredContent!.job);
+    assert.match(counter.file!.path, /Counter\.webm$/);
+    const [blue] = (await call<{ files: Media[] }>("list_local_media", { kind: "image" })).structuredContent!.files.filter((file) => file.path.endsWith("blue.png"));
+    const video = await finish((await call<{ job: Job }>("render_local_video", {
+        title: "Counted", hasAiMedia: false, aspectRatio: "9:16", resolution: "720p",
+        clips: [{ media: counter.file!.id }, { media: blue!.id, durationSec: 1.5, motion: "none" }], overlays: [{ media: counter.file!.id, overClip: 2 }],
+    })).structuredContent!.job);
+    const numbers = Array.from({ length: 45 }, (_, index) => index);
+    assert.deepEqual(await countedFrames(video.path, 90), [...numbers, ...numbers]);
+});
+
 test("the guide's page for cut-out memes takes the green out of a clip and shows its right moment", async () => {
     const dir = join(folder, "meme"), square = "<!doctype html><style>body{margin:0;background:#14c832}div{position:absolute;inset:120px;background:#dc1e1e;animation:a 2s steps(1) both}@keyframes a{50%{background:#fff}}</style><div></div>";
     const green = await finish((await call<{ job: Job }>("render_code_clip", { html: square, width: 360, height: 360, durationSec: 2, name: "Green" })).structuredContent!.job);
