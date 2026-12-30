@@ -28,7 +28,7 @@ Every new video, whatever its kind, is made with the same few calls: `plan_video
 | Characters who come back, a drama, a series, a minute or longer | `fantasmai-story` |
 | "Like this one": a new video from the idea of another | `fantasmai-remake` |
 | The best moments of a long video | `fantasmai-clips` |
-| Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps | `fantasmai-edit` |
+| Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps; 3D explainers | `fantasmai-edit` |
 | Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
 | A kind nothing here describes: never say no, make your own recipe (`list_recipes`, `save_recipe`) | `fantasmai-edit`, guide topic `recipes` |

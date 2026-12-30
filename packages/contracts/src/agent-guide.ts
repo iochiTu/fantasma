@@ -2,6 +2,7 @@ import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
 import { SPEECH_VOICES } from "./catalog";
 import { COLLAGE_PAGE } from "./collage-page";
 import { MAP_PAGE } from "./map-page";
+import { STAGE_PAGE } from "./stage-page";
 import { PRODUCTION_DEFAULTS, type ProductionKind } from "./productions";
 import { RANKING_PAGE } from "./ranking-page";
 import { STORY_LIMITS } from "./story";
@@ -30,6 +31,7 @@ export const GUIDE_RECIPES: readonly { title: string; description: string; topic
     { title: "A cut-out meme", description: "green-screen cats in one room, with names and \"POV: …\"", topic: "code" },
     { title: "A ranking", description: "\"Ranking the funniest cat moments\", 7 to 1, with real clips", topic: "code" },
     { title: "A map explainer", description: "how a metro, a border or a trade route changed; lines that grow, trains and ships that move", topic: "code" },
+    { title: "A 3D explainer", description: "how a body, a plant or a machine works inside, cut open, with big words on top", topic: "code" },
     { title: "One like another video", description: "its structure with a new subject", topic: "remake" },
     { title: "Clips of a long video", description: "the best moments of a talk, stream or game, with captions", topic: "clipping" },
 ];
@@ -155,6 +157,7 @@ ${[
         mode === "hosted" ? `- "A cat meme: POV, opening gifts with the family": cut-out cats in one room need the local agent (topic "code"). Here: the same joke as a short, one cat per shot, with plan_video.` : `- "A cat meme: POV, opening gifts with the family": topic "code", cut-out memes. The joke as a list of moments, green-screen clips on one picture, labels, and a sound for every reaction.`,
         mode === "hosted" ? `- "Rank the funniest cat moments": real clips under a list that counts down need the local agent (topic "code"). Here they can join their own clips with "Add my video" in Shorts in the web app. Never fill a ranking of real animals with AI pictures.` : `- "Rank the funniest cat moments": topic "code", rankings. Real videos, which you find and look at one by one, not generated ones; then the list over them.`,
         mode === "hosted" ? `- "Explain how this metro line grew, on a map": an animated map needs the local agent (topic "code"). Don't generate maps: their lines and names come out wrong.` : `- "Explain how this metro line grew, on a map": topic "code", map explainers. Real lines and places from OpenStreetMap, drawn by a page you fill in, never by an image or video model.`,
+        mode === "hosted" ? `- "Show in 3D how a zip works inside": a 3D scene drawn with code needs the local agent (topic "code"), or your own 3D tools and upload_video.` : `- "Show in 3D how a zip works inside": topic "code", 3D explainers. You draw a few models, cut open, on a ready stage with light, camera, captions and labels.`,
         mode === "hosted" ? `- "Make one of those videos where …" and no topic has that kind: topic "recipes", make your own.` : `- "Make one of those videos where …" and no topic has that kind: list_recipes, else work it out (topic "recipes"), make it, and save_recipe.`,
         mode === "hosted" ? "" : `- "My friend sent me this recipe" with a file: add_recipe, say what is in it, then read_recipe. "Send my friend how we made this": save_recipe if it isn't kept yet, then share_recipe.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
@@ -391,6 +394,7 @@ ${mode === "hosted" ? `You are connected to the hosted server, which doesn't run
 - A cut-out meme (several green-screen cats in one room, "POV: …" on top) needs the local agent too: it takes the green out and layers the clips. Without it, make the same joke as a short, one cat per shot (plan_video).
 - A ranking (real clips from place 7 to 1 under a title and a list) needs the local agent as well, which finds, looks at and joins the clips.
 - A map explainer (real metro lines, borders and routes that move) needs the local agent too. Never generate a map: its lines and names come out wrong.
+- A 3D explainer (a thing cut open, drawn with three.js) needs the local agent, or your own 3D tools and upload_video. AI clips get the inside of things wrong.
 The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
 1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
 2. Numbered pictures: add_frame_sequence for what Blender, After Effects and others render. Blender: blender -b scene.blend -o //frames/frame_#### -F PNG -a (for see-through parts, turn on Film > Transparent and RGBA first).
@@ -468,6 +472,24 @@ ${MAP_PAGE}
 5. The drawn scenes are your own pages, SVG or canvas. Decide the look once, in one file that every scene loads: 5-6 colors, with a line the same color as on the map, and one way to draw people, trains and signs, as functions. A street above and a tunnel below in one picture explains a lot. In every scene something moves all the time: a train passes, people walk, a barrier falls.
 6. render_code_clip, one clip per scene, then render_local_video with each clip's voice, cuts, captionLook "minimal", and a whoosh or ding on a new date. Built-in music repeats every few seconds: under a video of over two minutes, ask for the user's own track.
 7. Watch all of it: does every date, name and line say what your sources say? Hand it over with the sources and the map's credit.
+
+## 3D explainers: how something works inside, cut open
+The kind with one question on top the whole time, soft clay-like models, a new picture every 2-4 s, and short captions with the key word in yellow or red. You draw the models with code (three.js); video models get the inside of things wrong.
+1. The facts first, from sources you looked up, and what they disagree on: say so in the video. About health: general information, not advice; when to see a doctor; the sources on the last picture and in the post.
+2. The script, 45-75 s: the question, why (two or three causes), a number or a study, what to do, a question to the viewer. Then the voice, one text, and its words' times, as above.
+3. The list of models before any code: 4-7 of them carry a whole film. One big close-up, one cut open, one or two things that act on them, one that compares amounts. Each has a function that puts it in the state of a moment (how open, how far, how red), so it can be used again from another side. People are the hardest: a head, simple eyes and three mouths, a hand joined to a sleeve, or leave them out.
+4. Save this page as an index.html in its own folder. The seed only shows how it is done: replace HEADLINE, everything under "Your models", and SHOTS, and leave the stage below them as it is. The whole film is one page and one clip:
+${STAGE_PAGE}
+   - A shot's for is from its first word to the next shot's first word; captions and labels have the words' times, less where the shot starts. Longer than 4 s? Change the picture inside draw, at a word.
+   - Free for the models in 9:16: between the headline and the caption, about 18% to 70% of the height. Something is hidden? Move the model or the camera, not the words.
+   - A label stays on what it names: on is a mesh or a point. Read each one against the picture and the source: two labels the wrong way round make the video false.
+   - Shapes: ball, layer, tube, three's own (CylinderGeometry, CapsuleGeometry, LatheGeometry for anything round, ExtrudeGeometry for a flat outline) and addons such as RoundedBoxGeometry. For bumps move the points of a SphereGeometry and call computeVertexNormals(). surface() gives skin, wood or paper its grain.
+   - Things that touch must really touch: work out the point where the blade meets the skin, and move both from there. Nothing ends in the air: a sleeve or a pipe goes on out of the picture.
+   - Colors look pale? Choose stronger ones rather than less light. Change back when the topic changes: blue, plum, red for what hurts, green for what helps.
+   - In every shot something moves, apart from the camera: it grows, beats, falls, opens.
+5. preview_code_clip, 12 moments at a time, until every shot has been seen at the word it shows, not only at its start. Look for: words over words, a model behind the headline, gaps, things that float, and whether the picture shows what is said. Fix, look again; two or three rounds are normal.
+6. render_code_clip with durationSec = all for together: a minute of film takes a few minutes. Then render_local_video: { "clips": [ { "media": "m_film", "voice": "m_voice" } ], "music": { "media": "m_music", "volume": 0.16 }, … } with a few quiet soundEffects, and no captions: they are in the picture. hasAiMedia: true if the voice is AI.
+7. Watch all of it and hand it over with the sources. Say what is simplified: sizes, amounts, colors.
 ${mode === "both" ? `
 ## With AI clips and stories
 - Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.
