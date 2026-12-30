@@ -1,6 +1,6 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, which is on GitHub. A full review at `0973f996` found the cross-device journey working against a local mock server, one test failing because of this branch, and seven other gaps to close. No deployment, merge or live assistant trial has been performed. Staging still runs a build without the recipe tools.
+**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. No deployment, merge or live assistant trial has been performed. Staging still runs a build without the recipe tools.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
@@ -8,14 +8,15 @@ The goal is for a creator to teach Fantasmai a reusable video format in one chat
 
 **First milestone** — Save a recipe on a phone, then find it and preview a new episode in a fresh chat with a different assistant. The creator should never have to paste the recipe again. The credit balance should stay unchanged.
 
-Do these in order. Steps 1–3 need no accounts or credits. Steps 4–6 need the owner.
+Steps 1–3 are done. The rest needs the owner.
 
-1. [ ] **Get the owner's decision on the tool limit** ([finding 1](#findings-to-fix)). The API suite fails until it is settled.
-2. [ ] **Fix findings 2–5**, one commit each. They decide whether a second assistant finds the recipe and whether the episode stays linked to it.
-3. [ ] **Fix findings 6–8** and update the tutorial. Ask the owner whether to keep the journey check as `apps/api/tests/recipes.test.ts`: `AGENTS.md` limits new tests to plugins and model protocols, while the rest of `apps/api` is covered by tests.
-4. [ ] **Deploy to staging, with the owner's approval.** API first (the migration runs when it starts), then web (`/made/upload` and the plugin files). See `deploy/fly/README.md`. Confirm with `curl https://fantasmai-api-staging.fly.dev/v1/agent-guide?topic=recipes`, which must name `list_account_recipes`.
-5. [ ] **Run steps 1–3 of the [creator trial](#creator-trial-to-run-next)** with the clients in [What each assistant allows](#what-each-assistant-allows). Record results in the [trial log](#trial-log).
-6. [ ] Run trial steps 4, 5 and 7 with disposable data. Step 6 waits for an approved budget. Then review with the owner before Phase 3.
+1. [x] **Tool limit.** The owner chose to raise it to 63 on 2026-12-30.
+2. [x] **Findings 2–5**, one commit each.
+3. [x] **Findings 6–8**, the tutorial and the example sentences. The owner agreed to keep `apps/api/tests/recipes.test.ts`.
+4. [ ] **Bring in `main`, with the owner's approval.** It has the 3D explainers since (`d4ac7d5c`), which a deploy from this branch would take off staging. Four files conflict: `CLAUDE.md`, `packages/contracts/src/agent-guide.ts`, `packages/contracts/src/index.ts` and the `fantasmai-edit` skill. Add the 3D recipe to "offer to save", and run `pnpm agents:skills` afterwards.
+5. [ ] **Deploy to staging, with the owner's approval.** API first (the migration runs when it starts), then web (`/made/upload` and the plugin files). See `deploy/fly/README.md`. Confirm with `curl https://fantasmai-api-staging.fly.dev/v1/agent-guide?topic=recipes`, which must name `list_account_recipes`.
+6. [ ] **Run steps 1–3 of the [creator trial](#creator-trial-to-run-next)** with the clients in [What each assistant allows](#what-each-assistant-allows). Record results in the [trial log](#trial-log).
+7. [ ] Run trial steps 4, 5 and 7 with disposable data. Step 6 waits for an approved budget. Then review with the owner before Phase 3.
 
 ## Review of the branch
 
@@ -26,7 +27,7 @@ Reviewed at `0973f996` by reading all the recipe code, running the tests, and pl
 | Journey step | Locally verified | Real assistant | Real device |
 | --- | --- | --- | --- |
 | Design and save a recipe, no charge | Yes | No | No |
-| A second connection lists and reads it | Yes, by exact words only ([finding 2](#findings-to-fix)) | No | No |
+| A second connection lists and reads it | Yes, whatever the user calls it | No | No |
 | Original script, timing and price from `plan_video` | Yes (22 s, 51 credits, balance unchanged) | No | No |
 | One-time change leaves the recipe at version 1 | Yes | No | No |
 | Permanent change makes version 2, history kept | Yes | No | No |
@@ -34,45 +35,51 @@ Reviewed at `0973f996` by reading all the recipe code, running the tests, and pl
 | An episode keeps the version it was planned with | Yes, also after the recipe is deleted | No | No |
 | Another account can't list, read or plan with it | Yes | No | No |
 | No credits before `start_video`, then exactly the quote | Yes (0, then 51 of 51 with mock media) | No | No |
-| MP4 upload page | Not in this review (no FFmpeg here). Earlier with a mock only | No | No |
+| MP4 upload page | Yes, with FFmpeg on macOS: previewed first, sent only on the tap, found by a name in Cyrillic and Chinese | No | No |
+| An episode planned again keeps recipe, version, inputs and language | Yes | No | No |
 
 Nothing has owner acceptance yet.
 
 ### Tests
 
+On macOS with FFmpeg, after the fixes:
+
 | Suite | Result |
 | --- | --- |
-| `apps/agent-evals` | 13 passed |
-| `packages/contracts` | 51 passed, 1 skipped |
+| `apps/api` | 422 passed, 1 skipped (needs a real bucket) |
 | `apps/web` | 155 passed |
-| `apps/api` | 399 passed, 3 failed, 12 skipped |
-| `apps/local-agent` | 73 passed, 2 failed |
+| `apps/local-agent` | 75 passed |
+| `packages/contracts` | 52 passed |
+| `packages/i18n` | 44 passed |
+| `apps/docs` | 19 passed |
+| `apps/agent-evals` | 13 passed |
+| `apps/mobile` | 13 passed |
 | `pnpm i18n:check` | Passed |
+| Type checks: api, contracts, web, mobile, local-agent, agent-evals | No errors |
 
-- **Caused by this branch:** `agents.test.ts`, "an agent makes media over MCP with an API key", stops at `65 tools`. It passes on `e58d8073`.
-- **Already failing on `e58d8073` on the same Windows computer:** two in `apps/api` ("FFmpeg and ffprobe only get local files…", "previews are made two at a time…") and two in `apps/local-agent` ("Gemini's app gets all skills as one…", "with an account: videos stay here…"). The first starts a fake `ffprobe` that Windows can't run. The causes of the others weren't confirmed. Run these on macOS or Linux before reading anything into them.
-- Not run: type check, build, the paid assistant evaluation (`pnpm agents:eval --only 19,20,21,22`), and everything that needs FFmpeg.
-- No test covers recipes in `apps/api`. The earlier checks were temporary scripts.
+- `apps/api/tests/recipes.test.ts` has nine tests: versions and restoring, finding, other accounts, planning again, missing material, saving from a video, inputs, private text, and deleted sources and old settings.
+- The four failures the review saw on Windows, besides the tool limit, don't happen on macOS.
+- Not run: builds, and the paid assistant evaluation (`pnpm agents:eval --only 19,20,21,22`).
 
 ### Findings to fix
 
-"Seen" means it happened in the local run. "Read" means it follows from the code and wasn't tried.
+All fixed. What the review found, and what happens now:
 
-1. **Too many tools (seen, needs a decision).** The six recipe tools bring the hosted server from 59 to 65. The project's own limit is 60, because assistants choose badly with more, and the tool list is now about 137 KB of JSON. Recommended: fold history into `read_account_recipe` and restore into `save_account_recipe`, which leaves 63, then either raise the limit to 63 with a reason or drop three older tools. Whichever is chosen, update the test's list, `references/tools.md` (`pnpm agents:skills`), the guide and `CLAUDE.md`.
-2. **A recipe is easily missed (seen, most important for the milestone).** `list_account_recipes` needs every word of the query in the title, description or category. For "City in Three Clues", the searches "city guessing game", "guessing", "geography", "my usual city" and "ciudad" all found nothing. The answer looks the same as for an account without recipes, so an assistant may invent a new format. Return every recipe, best matches first, and say how many there are and whether any matched. Accounts have few recipes.
-3. **An episode can lose its recipe (seen).** `change_video` tells assistants to add or reorder shots with `save_story_script` and then `plan_video` with `storyId`. The new plan has no recipe. Passing `recipeId` as well is refused with `recipe_script`. The finished video then offers to save "this new format" again, and `produced` stays false. Keep the recipe when a story is planned again, and accept `recipeId` with `storyId` without a script.
-4. **A one-time language becomes permanent (seen).** Saving from a finished video copies its language. A recipe saved from a one-off Spanish episode makes every later episode Spanish. Leave `language` out of `recipeSettings` unless the user asks for it, or have the answer name it so the assistant checks.
-5. **Input names must match exactly (seen).** `City` instead of `city` is refused, and the hint doesn't name the expected inputs. Ignore case and list the names in the hint.
-6. **The private-text check is both too strict and too loose (seen).** "Compare work/home/school life" is refused as a private path, and the answer doesn't say which words were the problem. An email address and a phone number are saved without a word. The local recipes already warn about email addresses. Say what was found, tighten the path rule, and warn about contact details.
-7. **Deleted sources block later edits (read).** Once an example video or a studied format is gone, saving or restoring a recipe that names it is refused. Restoring can't drop the link. Drop a missing `exampleVideoId` by itself. For a missing `formatId` explain it, since originality checks depend on it.
-8. **Old versions may stop opening (read).** `read` checks saved content against today's strict schema. If a voice, music track or field is ever removed, recipes that use it can't be read. Ignore unknown settings when reading, and stay strict when saving.
+1. **Too many tools** (`7e179bc4`). `read_account_recipe` lists the versions, and `save_account_recipe` restores one with `restoreVersion`. That leaves four recipe tools and 63 in all; the owner raised the limit from 60 to 63. The guide's overview didn't name the tools for saving and deleting either, which the same test would have refused next.
+2. **A recipe was easily missed** (`bb5d79a0`). The list always has every recipe, best matches first, with `total` and `matching`. Accents don't count, and Chinese and Japanese are taken apart into words.
+3. **An episode could lose its recipe** (`3417faef`). Planned again with `storyId`, it keeps recipe, version, inputs, the originality check and how much moves. The recipe's defaults aren't put over what was changed for the episode. Another version is used only when `recipeVersion` asks for it. `recipeId` works with `storyId` without a script when the story has shots.
+4. **A one-time language became permanent** (`b6bb144b`). The language isn't taken from a video, and the answer names the `defaults` every new episode begins with.
+5. **Input names had to match exactly** (`c1edd8c6`). Case and spaces don't count, and a refusal names what is missing and what the recipe asks for.
+6. **The private-text check** (`e5c53bb5`). It says which field has what ("a file path (/home/anna)"), and never repeats a key. "work/home/school" passes. An email address or phone number is saved with a warning to ask the user. The local app uses the same patterns.
+7. **Deleted sources blocked later edits** (`e08f8f41`). A missing example video is dropped with a warning when a recipe is edited or restored. A missing studied format is still refused, with an explanation and the way out, since originality checks depend on it.
+8. **Old versions might stop opening** (`e08f8f41`). Settings that no longer exist are left out and named in `leftOut`. Saving stays strict.
 
 Smaller points:
 
-- The tutorial's tool table (`apps/docs/content/tutorial/*/agents/tools.mdx`) doesn't mention account recipes, and neither do the example sentences in Agents & API. `agents/local.mdx` still says "recipes aren't stored in your account" just above the new line on saving one there.
+- Done (`7ebaec5e`): the tutorial has a section on account recipes in five languages, and Agents & API and the phone app have an example sentence for them.
 - People can't see their recipes in the web or phone app. Until Phase 3, an assistant is the only way to check what was saved.
 - Recipes are MCP only. A custom GPT built on the REST actions can't use them.
-- `plan_video` with `previousVideoId` alone doesn't carry the recipe over. The assistant has to pass `recipeId` again.
+- `plan_video` with `previousVideoId` alone doesn't carry the recipe over, since the next episode needs inputs of its own. `nextEpisode` now names the `recipeId` to pass.
 - The upload page takes only `video/mp4`. iPhones record `.mov`, so test early whether iOS converts the file when it is picked.
 - The number of recipes, versions, inputs and the length of a summary have no limit. Discuss before adding one, as `AGENTS.md` asks.
 
@@ -104,7 +111,7 @@ Give a new assistant this file first. For a code review, it can also read `git d
 
 **Starter prompt**
 
-> Continue Fantasmai Recipe Studio from RECIPE_STUDIO_PLAN.md. Read AGENTS.md and inspect the branch and current changes before editing. Phases 1A–2C are implemented and reviewed. Start with "Next session" and "Findings to fix", tell me which checks you can actually perform, and record results here. Keep local and account recipes separate. Work on one stage at a time. Ask before spending credits, publishing, merging or starting Phase 3. If you only have the Markdown, walk me through the creator trial and mark anything you cannot verify.
+> Continue Fantasmai Recipe Studio from RECIPE_STUDIO_PLAN.md. Read AGENTS.md and inspect the branch and current changes before editing. Phases 1A–2C are implemented, reviewed and corrected. Start with "Next session", tell me which checks you can actually perform, and record results here. Keep local and account recipes separate. Work on one stage at a time. Ask before spending credits, publishing, merging or starting Phase 3. If you only have the Markdown, walk me through the creator trial and mark anything you cannot verify.
 
 ### Getting the branch
 
@@ -138,6 +145,7 @@ Keep the code private. `RECIPE_STUDIO_PROMPT.md` is the owner's full brief. Wher
 | 2B · `3d7f508f` | Extract settings from a finished video, optional example, refine, copy and combine via the assistant | Mock production completed at its 40-credit quote. Unfinished source rejected |
 | 2C · `b0cead36` | Signed-in MP4 upload fallback for phones in five languages | Mock upload, cross-origin headers and non-English filename lookup checked |
 | 2C · `40373529` | Preview and sample guidance, required media checks, one-episode alternatives, plugin cases 19–22 | Missing footage, local files and graphics blocked. Agreed alternatives left saved recipes unchanged |
+| Fixes · `7e179bc4` to `7ebaec5e` | The review's eight findings, four tools instead of six, tutorial and example sentences | Nine tests in `apps/api`, and the first milestone over HTTP between two connections: 63 tools, balance unchanged at 200 |
 
 Find the commits with `git log --oneline -- RECIPE_STUDIO_PLAN.md`. Keep future changes separately reviewable. Update the ledger, `apps/docs/content/docs/progress/todo.mdx`, `pending-test.mdx` and the Chinese changelog as appropriate. Move accepted features into the feature documentation after owner review.
 
@@ -167,8 +175,8 @@ Use a test environment with the updated API, database migration, web app and hos
 
 ## Where the code lives
 
-- `packages/contracts/src/recipes.ts`, `apps/api/src/db.ts` and `apps/api/src/recipes.ts` define content and enforce account ownership. `video_recipes` holds the current title and revision. `video_recipe_versions` holds snapshots. Duplicate names, common secret patterns and private references are checked. Free text still needs review.
-- `apps/api/src/mcp-recipes.ts` registers `list_account_recipes`, `read_account_recipe`, `save_account_recipe`, `recipe_history`, `restore_recipe` and `delete_account_recipe`. For edits send complete content and `edit` with the id and current version as `expectedVersion`. A restore creates a new version. Omit `edit` and use a new title for an independent copy.
+- `packages/contracts/src/recipes.ts`, `apps/api/src/db.ts` and `apps/api/src/recipes.ts` define content and enforce account ownership. `video_recipes` holds the current title and revision. `video_recipe_versions` holds snapshots. Duplicate names, common secret patterns and private references are refused, contact details pointed out. Free text still needs review. `readSavedRecipe` opens versions with settings that no longer exist.
+- `apps/api/src/mcp-recipes.ts` registers `list_account_recipes`, `read_account_recipe` (with the versions), `save_account_recipe` (also restores one with `restoreVersion`) and `delete_account_recipe`. For edits send complete content and `edit` with the id and current version as `expectedVersion`. A restore creates a new version. Omit `edit` and use a new title for an independent copy.
 - `apps/api/src/productions.ts` and `mcp-productions.ts` connect a recipe to `plan_video`. The assistant writes the original `script` from the creative steps and supplies `brief`, `recipeId`, `recipeVersion` and string-valued `inputs`. The server checks fields and supported settings. The production retains its title, recipe identity, revision, inputs and agreed `recipeAdaptation`. A duration target is approximate.
 - With `get_video` and `script` enabled, the assistant can generalize shot order and timing. `save_account_recipe` with `fromVideoId` inherits supported defaults from a finished video. Only set `exampleVideoId` on request. Creative interpretation, choosing a match, merging and confirming intent are assistant responsibilities.
 - `get_account` and `list_account_recipes` return `uploadVideo`. The signed-in web page in `apps/web/src/cloud/made/page.tsx` uses the existing video upload API. Use `list_files` after the user confirms. A computer's `save_recipe` writes locally. To move a method, get consent and write portable directions into a new account recipe.
