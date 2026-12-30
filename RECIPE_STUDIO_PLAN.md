@@ -1,6 +1,6 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). `main` with its 3D explainers is merged in (`eb8dd4e8`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. Staging runs this branch (`cc7d47ed`) since 2026-12-30. The branch has not been merged into `main` or tried with a live assistant.
+**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). `main` with its 3D explainers is merged in (`eb8dd4e8`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. Staging runs this branch (`cc7d47ed`) since 2026-12-30. The branch was merged into `main` on GitHub (`0fdb5dc5`). It has not been tried with a live assistant. Stage 1 of the [recipe marketplace](#recipe-marketplace), the Recipes page, is built but not deployed.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
@@ -198,6 +198,152 @@ From the sessions that built the branch. The newer results are under [Review of 
 - The four new assistant scenarios are defined in `apps/agent-evals/src/cases.ts`. To run them with a signed-in coding assistant after the owner agrees to use that plan, see `apps/agent-evals/README.md` and `pnpm agents:eval --only 19,20,21,22`. The optional Claude Code flag is `--agent claude`. A live assistant run is separate from the 13 local checks.
 - No build, type check, live assistant evaluation, production deployment or real paid generation was run.
 
+## Recipe marketplace
+
+**Status:** the owner approved Stage 1 and all six recommendations on 2026-12-30, with up to about 200 credits for example videos. Stage 1 is built, and the owner approved all nine example videos on 2026-12-30. It isn't deployed. Still to try after a deploy: a real sign-in on a phone, and a live assistant finding a saved recipe. Stages 2 and 3 are proposals. Each starts only when the owner says so. It replaces Phases 4 and 7 of the roadmap.
+
+**Goal:** a creator sees a video they like, taps "Use this recipe", and makes one about their own subject. Later, they can share the formats they invented.
+
+**Main limit:** a recipe is followed by an assistant, so someone without ChatGPT, Claude or another connected assistant can't use one yet. The page has to say this early and link to the setup.
+
+### Decisions for the owner
+
+All six were decided as recommended on 2026-12-30.
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | Where does it live? | A Recipes page in the web app at `/recipes`, open to people who aren't signed in |
+| 2 | What is in it at first? | The six built-in recipes and three new ones that work on a phone |
+| 3 | May we spend credits on example videos? | Yes, with a limit the owner sets. About four examples need paid pictures and voices. A 22-second test episode was quoted at 51 credits, so expect roughly 200 in all. The others are made on the computer, and only an AI voice in them would cost credits |
+| 4 | What may people do with a shared recipe? | Use it, change it and share their version, naming the original. Videos belong to whoever makes them. A lawyer should check the wording |
+| 5 | Who approves shared recipes? | Admins. Operators can look, as with Topics & news |
+| 6 | Can recipes be sold? | Not in these stages |
+
+### Two kinds of recipe
+
+| | Directions | With files |
+| --- | --- | --- |
+| What it is | Written steps and settings, no code | A `RECIPE.md` with pages, code and pictures |
+| Where it works | Any connected assistant, also on a phone | An assistant on a computer with the Fantasmai app |
+| "Use this recipe" | Saves a copy to the account | Gives a sentence with a link for the assistant |
+| Exists today | Account recipes, with versions | `share_recipe` and `add_recipe`, which also takes a link |
+
+"Clips of a long video" is a third case. It opens the Clipping page, which works in a computer's browser without the app.
+
+### Stage 1: Browse
+
+Only Fantasmai's own recipes. This shows whether people want recipes before we take on other people's content.
+
+**What people see**
+
+- A page of cards. Each has an example video that plays, a name, and "Works on a phone" or "Needs a computer". Search and that one filter are enough for nine recipes.
+- A page for each recipe (`/recipes/<name>`) with the video, what it makes, what you need, whether it costs credits, and the button.
+- For directions, the button signs the person in if needed, saves the recipe and shows a sentence to say to their assistant. For the rest it shows the sentence at once, or opens Clipping.
+- Links to it from the landing page and the sidebar.
+
+**What to build**
+
+- [x] The list, in a new `packages/contracts/src/recipe-library.ts`: id, kind, needs, example, and the full content of the three new recipes. `GUIDE_RECIPES` stays what assistants read, and a test keeps the two in step. Names and descriptions go through `@fantasmai/i18n` in all five languages.
+- [x] The page, in `apps/web/src/cloud/recipes/`. Today every address except `/` goes to sign-in, so `startCloud` has to let `/recipes` through. Like the landing page, it runs before the workbench starts and may import no stores but the theme's.
+- [x] In own-key mode the page asks our API for nothing, and marks the recipes that need an account.
+- [x] Saving: a session-only route that copies a listed recipe with `RecipeService.save`, under its name in the user's language. A new column on `video_recipes` notes which one it came from. Saving it twice says that it is already there.
+- [x] Nine example videos, 12–25 seconds and at most 3 MB each, with a still picture. They go in `packages/workbench/public/recipe-examples/`. A folder called `recipes` would clash with the page's address on the web server.
+- [x] The ranking example uses freely licensed clips and shows their credits. The map keeps its credit line. AI-made examples are marked.
+- [x] A section in the tutorial and a line in the agent guide. No new MCP tool: we are at the limit of 63.
+
+**Done when**
+
+- Someone who isn't signed in opens a recipe's link on a phone, watches the example, signs in, saves it, and a new chat with a connected assistant finds it by name. The credit balance doesn't change.
+- It works in five languages, in light and dark, and with the keyboard.
+- The owner has watched all nine examples and approved them.
+
+**What we can learn:** how many recipes are saved and how many videos are planned with them. Visits aren't counted, because the web app has no analytics and the privacy policy names none. Recipes used on the computer aren't counted either.
+
+### Stage 2: Share
+
+**Before it starts**
+
+- [ ] Steps 1–3 of the [creator trial](#creator-trial-to-run-next) work with two real assistants.
+- [ ] The owner has looked at the numbers from Stage 1.
+- [ ] The new terms are written and checked by a lawyer.
+
+#### 2A: Recipes made of directions
+
+**What people do**
+
+1. Open "My recipes" on the Recipes page. This list is new: today only an assistant can show what was saved.
+2. Choose Share, and see exactly what others will see.
+3. Choose a public name. It is never filled in from the email or the sign-in name.
+4. Choose a finished video of up to 60 seconds as the example.
+5. Confirm that they may share it, and send it.
+6. See the answer there: waiting, listed, changes needed (with the reason), or taken down.
+
+**What to build**
+
+- [ ] Tables for shared recipes, their versions and reports, with row-level security. A version is a snapshot and never changes after it is sent. A newer version is reviewed again while the approved one stays listed.
+- [ ] Our own copy of the example video and its still, so that the listing survives if the creator deletes the original. Their keys must be added to `Store.referencedBlobKeys` and to `FILE_COLUMNS` in `restore.ts`, or the cleanup would delete them. `Store.deleteAccount` has a list of tables that needs the new ones too.
+- [ ] Automatic checks on sending. Keys, links, file paths and file ids are refused, as when saving. Email addresses and phone numbers, which only give a warning when saving, are refused too. `checkPrompt` and `checkCopying` look for unsafe text and for real people, characters and brands.
+- [ ] A person always decides. Both of those checks let text through when the moderation service doesn't answer, so the reviewer has to see whether they ran.
+- [ ] A Shared recipes page in the admin portal, built like the Topics & news drafts: approve, ask for changes, refuse, take down. It needs a new permission, `recipes`, and every action goes into `admin_actions`.
+- [ ] Public read routes, limited per address like the others, with signed links for the videos. `PUBLIC_PATHS` compares whole paths, so a recipe's own address needs a rule of its own. Keep these routes apart from the private ones, for example under `/v1/recipe-library`.
+- [ ] A Report button. `/v1/reports` accepts only the user's own files, so shared recipes need their own reports, shown on the portal's Reports page. People who aren't signed in get the support address.
+- [ ] A way to stop one account from sharing without suspending it.
+- [ ] Terms and privacy in five languages: what sharing allows, what becomes public, and how to ask for removal. This is a significant change, so users are told before it takes effect.
+
+**Rules**
+
+- Only a person shares, on the web page. Assistants, keys and connected apps can't.
+- Recipes that follow a studied video (`formatId`) can't be shared. The check against copying the original belongs to the study in the creator's account and wouldn't travel with the recipe.
+- Someone who saved a recipe keeps their copy when the creator changes or deletes it. They are offered the newer version. If we took it down, their assistant is told so and why.
+- An assistant reading a stranger's recipe is told that someone else wrote it, and that it can't allow spending, uploading or running anything. The local app already does this (`FROM_OTHERS`).
+- Deleting an account removes its shared recipes and their files. Copies other people saved stay, without the name.
+
+**Done when:** one account shares a recipe, an admin approves it, and a second account saves it and plans a video with it. Also: a refused recipe is never public, a reported one can be taken down in the portal, and deleting the first account removes the listing and its files.
+
+#### 2B: Recipes with files
+
+These contain code written by strangers, so they come after 2A has run for a while.
+
+- [ ] The creator uploads the `.recipe.zip` that `share_recipe` already makes.
+- [ ] The server reads it with the same code as the local app. Move the parts that only read and check out of `apps/local-agent/src/recipes.ts` into a shared package. The limits stay at 60 files and 20 MB, counted while unpacking.
+- [ ] The server and the portal never open its pages. The reviewer sees the steps, the files, every site the pages load from and every command, and plays the recipe in the local app's closed browser.
+- [ ] Recipes that ask to install or run programs are refused.
+- [ ] A fixed download address that forwards to a signed link. `add_recipe` follows redirects, so the sentence keeps working.
+- [ ] The creator confirms that they may pass on the pictures, sounds and fonts in it.
+
+**Remaining risk:** a shared recipe's pages can load only from sites written in them, but they could still send something to one of those sites. The reviewer has to check every site, not only the look of the video.
+
+**Done when:** a second computer adds the recipe from the page and makes a video. A test recipe that hides an unlisted address, a program file or an oversized zip is stopped.
+
+### Stage 3: Grow
+
+Choose from this list after Stage 2 has real use. The order is a suggestion.
+
+1. **Remixes.** A changed copy can be shared and names the original, also after the original is gone.
+2. **Creator pages.** All recipes by one public name.
+3. **"Most used".** Counted from saves and finished videos, without the creator's own. Videos made on a computer send us nothing and can't be counted. Show no numbers until they mean something.
+4. **Previews for shared links.** Every address of the web app sends the same page today, so a link in a chat shows no picture of the recipe. This needs a page made on the server.
+5. **Recipes in the phone app.** Check Apple's and Google's current rules for user content first: filtering, reporting, blocking people and a contact.
+6. **Finding shared recipes in a chat.** An option on `list_account_recipes`, not a new tool, and only when the user asks for it.
+7. **A public GitHub repository** with the recipe format and Fantasmai's own computer recipes. Developers could suggest recipes there, and those go through the same review.
+
+### Left out on purpose
+
+- Listing recipes automatically from GitHub, as dsh-plugin.org does.
+- Star ratings and comments, which would need moderation of their own.
+- Adverts.
+- Paid recipes. They would need payouts to creators, tax, refunds and a way to settle disputes.
+
+### What could go wrong
+
+| Risk | What we do |
+| --- | --- |
+| Few people have an assistant connected | Say so on the page and link to the setup. Look at saves against planned videos after Stage 1 |
+| A recipe tries to steer someone's assistant | A person reviews every version, assistants are told who wrote it, and spending still needs the user's yes |
+| Someone shares another creator's format or characters | Checks before review, a rights confirmation, reports and removal |
+| Reviews pile up | Start with directions only. If the queue grows, limit how many each person can have waiting |
+| The page looks empty | Open with nine good examples, and add our own before asking others |
+
 ## Deferred roadmap
 
-After the creator trial, reassess Phase 3 mobile management and interactive cards. Phase 4 is a playable recipe gallery. Phase 5 adds reusable graphics. Phase 6 explores isolated custom rendering. Phase 7 covers community sharing. These are future proposals. The owner has prioritized conversational reuse first.
+After the creator trial, reassess Phase 3 mobile management and interactive cards. Phase 5 adds reusable graphics. Phase 6 explores isolated custom rendering. Phases 4 (gallery) and 7 (community sharing) are now the [Recipe marketplace](#recipe-marketplace), whose first stage is built. The rest are future proposals. The owner has prioritized conversational reuse first.

@@ -1,12 +1,14 @@
 import "./landing.css";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
 import { ArrowDown, ArrowRight, Bot, Check, ChevronDown, Copy, KeyRound, Pause } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { legalUrl } from "../config";
 import { PageControls } from "./controls";
 import { DEMOS, type DemoId } from "./demo";
-import { cleanIdea, pendingIdea } from "./idea";
+import { cleanIdea, pendingIdea, setPendingIdea } from "./idea";
+import { recipesPath } from "../recipes/address";
+import { RecipeStrip } from "../recipes/view";
 import { LiveCaption, Phone, useBeat, type LandingImage } from "./phone";
 
 /**
@@ -25,7 +27,9 @@ const PHONES = [
 ] as const satisfies readonly { id: string; image: LandingImage }[];
 /** The five hero reels stand in an arch: the outer ones sit lower and lean outward. */
 const PHONE_PLACES = ["lg:translate-y-14 lg:-rotate-5", "lg:translate-y-4 lg:-rotate-2", "", "lg:translate-y-4 lg:rotate-2", "lg:translate-y-14 lg:rotate-5"];
-const SECTIONS = ["assistants", "earn", "how", "features", "price", "faq"] as const;
+/** Marks this page's entry in the browser history when it was left from its recipes. */
+const LEFT_AT_RECIPES = "fantasmaiRecipes";
+const SECTIONS = ["assistants", "earn", "how", "recipes", "features", "price", "faq"] as const;
 const POINTS = ["connect", "plan", "control"] as const;
 const EARNINGS = [
     { id: "payouts", image: "reel-tips", objectPosition: "center" },
@@ -67,18 +71,33 @@ function Thumb({ image, className = "", objectPosition = "center" }: { image: La
     return <img src={`/landing/${image}.webp`} alt="" loading="lazy" style={{ objectPosition }} className={`object-cover ${className}`} />;
 }
 
-export function LandingPage({ invited, onStart, onSignIn, onOwnKey }: {
+export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
     invited: boolean;
     /** Continue to sign-in, with the idea typed so far ("" for none). */
     onStart: (idea: string) => void;
     onSignIn: () => void;
     /** Continue without an account, with the idea typed so far. */
     onOwnKey?: (idea: string) => void;
+    /** Opens another page for visitors: the Recipes page. */
+    go: (path: string) => void;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const [idea, setIdea] = useState(pendingIdea);
     const ideaBox = useRef<HTMLTextAreaElement>(null);
     const start = () => onStart(cleanIdea(idea));
+    /** To the Recipes page. Back finds what was typed, and the page where it was left. */
+    const openRecipes = (path: string) => {
+        setPendingIdea(idea);
+        history.replaceState({ [LEFT_AT_RECIPES]: true }, "", location.href);
+        go(path);
+    };
+    useLayoutEffect(() => {
+        if (!(history.state as Record<string, unknown> | null)?.[LEFT_AT_RECIPES]) return;
+        history.replaceState(null, "", location.href);
+        const section = document.getElementById("recipes");
+        section?.focus({ preventScroll: true });
+        section?.scrollIntoView({ behavior: "auto" });
+    }, []);
 
     useEffect(() => {
         const before = document.title;
@@ -100,9 +119,10 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey }: {
                     <span className="size-6 shrink-0 bg-[var(--sun)]" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />
                     {t("common:app.name")}
                 </span>
+                {/* All of them don't fit beside "Start free" on a narrower screen in every language: there the last is only at the foot of the page. */}
                 <nav aria-label={t("cloud.landing.nav.label")} className="mx-auto hidden items-center lg:flex">
                     {SECTIONS.map((id) => <a key={id} href={`#${id}`} onClick={(event) => { event.preventDefault(); goTo(id); }}
-                        className={`rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap text-white/75 transition-colors hover:bg-white/10 hover:text-white xl:px-3.5 ${focusRing}`}>
+                        className={`rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap text-white/75 transition-colors hover:bg-white/10 hover:text-white xl:px-3.5 ${id === "faq" ? "max-xl:hidden" : ""} ${focusRing}`}>
                         {t(`cloud.landing.nav.${id}`)}
                     </a>)}
                 </nav>
@@ -243,6 +263,18 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey }: {
                             </div>
                         </Step>
                     </ol>
+                </div>
+            </section>
+
+            <section id="recipes" tabIndex={-1} className={`${section} border-t border-border`}>
+                <div className={container}>
+                    <h2 className={`${heading} max-w-[16em]`}>{t("cloud.landing.recipes.title")}</h2>
+                    <p className="mt-5 max-w-[42em] text-lg text-pretty text-muted-foreground">{t("cloud.landing.recipes.body")}</p>
+                    <RecipeStrip go={openRecipes} className="mt-10" />
+                    <a href={recipesPath()} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); openRecipes(recipesPath()); }}
+                        className={`mt-9 inline-flex h-12 items-center gap-2 rounded-full border border-border px-5 font-medium transition-colors hover:bg-accent ${focusRing}`}>
+                        {t("cloud.landing.recipes.all")}<ArrowRight className="size-4" aria-hidden />
+                    </a>
                 </div>
             </section>
 

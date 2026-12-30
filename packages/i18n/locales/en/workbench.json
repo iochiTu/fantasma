@@ -1155,6 +1155,7 @@
       "nav": {
         "label": "Page sections",
         "how": "How it works",
+        "recipes": "Recipes",
         "assistants": "AI Agents",
         "features": "Features",
         "earn": "Make money",
@@ -1400,6 +1401,11 @@
         "terms": "Terms of Use",
         "privacy": "Privacy Policy",
         "trademarks": "ChatGPT and Codex are trademarks of OpenAI, Claude is a trademark of Anthropic, and Gemini and Antigravity are trademarks of Google. Grok, Cursor, TikTok, YouTube, Instagram and X are trademarks of their owners. Fantasmai isn't affiliated with or endorsed by any of them. The videos on this page are illustrations."
+      },
+      "recipes": {
+        "title": "Start from a recipe",
+        "body": "Each one is a kind of video with the order of shots worked out for you. Watch an example, change the subject to yours, and let your assistant make it.",
+        "all": "See all recipes"
       }
     },
     "account": {
@@ -3458,6 +3464,80 @@
         "hint": "Make pictures and clips on this computer, without credits.",
         "action": "Set it up"
       }
+    },
+    "recipes": {
+      "title": "Recipes",
+      "intro": "Kinds of videos your assistant can make for you. Every example here was made with its recipe. Pick one, change the subject, and ask.",
+      "search": "Search recipes",
+      "filter": "Where it works",
+      "all": "All",
+      "on": {
+        "phone": "Works on a phone",
+        "computer": "Needs a computer"
+      },
+      "nothing": "No recipe fits that. You can also describe the video to your assistant in your own words.",
+      "showAll": "Show all recipes",
+      "yourOwn": "Nothing that fits? Tell your assistant about the video you have in mind. It can work out a recipe with you and save it in your account.",
+      "back": "All recipes",
+      "exampleOf": "Example: {{title}}",
+      "example": "An example made with this recipe.",
+      "exampleEnglish": "It is in English; yours can be in your language.",
+      "exampleAi": {
+        "all": "Its pictures and voice were made with AI.",
+        "voice": "Its voice was made with AI.",
+        "pictures": "Its pictures were made with AI."
+      },
+      "use": "Use this recipe",
+      "signInToUse": "Sign in to use this recipe",
+      "saving": "Saving…",
+      "saveNote": "Free. You get a copy in your account that you can change, and your assistant finds it from any chat.",
+      "saved": "Saved in your account as “{{title}}”.",
+      "already": "You already have it in your account, as “{{title}}”.",
+      "chosen": "The recipe you chose. We save it for you once you’re signed in:",
+      "say": "Now say this to your assistant",
+      "orSay": "Or say this to your assistant on this computer",
+      "changeIt": "Change the subject to yours.",
+      "notConnected": "Your assistant isn’t connected to Fantasmai yet?",
+      "connect": "Connect it",
+      "openClipping": "Open Clipping",
+      "clippingNote": "Works here in the browser, without an assistant.",
+      "needsCloud": "This recipe needs a Fantasmai account and credits. It doesn’t work with your own API keys.",
+      "needs": {
+        "title": "What you need",
+        "assistant": "An AI assistant connected to Fantasmai",
+        "assistantBody": "Claude, ChatGPT, Codex, Gemini or another one. You make the video by asking it.",
+        "assistantOnComputer": "Claude Desktop, Claude Code, Codex, Cursor or another one that runs on your computer. Chats in a browser or on a phone can’t make this one.",
+        "account": "A Fantasmai account",
+        "accountBody": "It keeps the recipe, the pictures and the finished video.",
+        "computer": "A computer",
+        "computerBody": "The video is made on it by the free local program, which your assistant starts. Agents & API shows how to set it up.",
+        "computerOwnKey": "The video is made on it by the free local program, which your assistant starts. Agents & API in Fantasmai Cloud shows how to set it up.",
+        "computerClipping": "With Chrome, Edge or Safari. Your video stays on it.",
+        "reference": "The video you like, as an MP4 file",
+        "referenceBody": "Only how it is built is used, never its words, pictures or people.",
+        "referenceUpload": "Upload it to your account",
+        "longVideo": "A long video",
+        "longVideoBody": "A talk, an interview, a stream or a game, as a file."
+      },
+      "cost": {
+        "title": "What it costs",
+        "credits": "Credits for the pictures and the voice. Your assistant shows you the script and the price before it starts.",
+        "free": "No credits: it is made on your computer. Only AI voices, pictures or clips that you ask for cost credits.",
+        "clipping": "A few credits for finding the moments and making the clips. You see the price first.",
+        "clippingOwnKey": "No credits. Finding the moments uses the text model you set up."
+      },
+      "sentences": {
+        "guess-the-city": "With Fantasmai, make a video with my recipe “{{title}}”. The city is Lisbon. Show me the script and the price first.",
+        "what-if": "With Fantasmai, make a video with my recipe “{{title}}”. The question is: What if the Moon vanished tonight? Show me the script and the price first.",
+        "a-day-back-then": "With Fantasmai, make a video with my recipe “{{title}}”. We follow a tomb painter in Egypt, 3,200 years ago. Show me the script and the price first.",
+        "one-like-another": "With Fantasmai, look at the video example.mp4 in my account. Make a new one about my flower shop with the same structure and pace, but with your own words and pictures. Show me the script and the price first.",
+        "clips-of-a-long-video": "With Fantasmai, make three short clips with captions from the best moments of talk.mp4 in my Downloads folder.",
+        "map-explainer": "With Fantasmai, make a short map explainer: how the Suez Canal shortened the way by ship from London to Mumbai. Follow the map recipe in its guide.",
+        "3d-explainer": "With Fantasmai, make a short 3D explainer: how a key opens a lock, cut open so that we see the pins. Follow the 3D recipe in its guide.",
+        "ranking": "With Fantasmai, make a ranking of the five funniest goats, with real clips that are free to use. Follow the ranking recipe in its guide.",
+        "cut-out-meme": "With Fantasmai, make a cut-out meme: “POV: opening a bag of chips”, with four animals in one kitchen. Follow the cut-out recipe in its guide."
+      },
+      "shortened": "shortened and cropped"
     }
   },
   "agent": {

@@ -51,7 +51,7 @@ async function startOwnKey() {
 
 /**
  * Fantasmai Cloud / Own-key startup: boots directly into Own-key mode when selected (zero network calls to
- * Fantasmai or Supabase), or shows the landing page and signs into Fantasmai Cloud, ensures the local workspace belongs to that account, and
+ * Fantasmai or Supabase), or shows the pages for visitors and signs into Fantasmai Cloud, ensures the local workspace belongs to that account, and
  * starts the Cloud workbench.
  *
  * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
@@ -83,7 +83,8 @@ export async function startCloud() {
     const { currentSession, supabase } = await import("./auth");
     let session = await currentSession();
     if (!session) {
-        const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: true, landing: location.pathname === "/" });
+        const { showSignIn, startsOnPublicPage } = await import("./sign-in");
+        const choice = await showSignIn({ invited, allowOwnKey: true, pages: startsOnPublicPage() });
         if (choice.kind === "own-key") {
             setStoredMode("own-key");
             await startOwnKey();
