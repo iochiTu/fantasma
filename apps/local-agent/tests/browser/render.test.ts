@@ -227,6 +227,18 @@ test("the guide's page for cut-out memes shows every frame of a WebM once", asyn
     assert.deepEqual(await countedFrames(made.file!.path, 45), Array.from({ length: 45 }, (_, index) => index));
 });
 
+test("a page that plays a WebM shows every frame of it once, to its end or again from its start", async () => {
+    const dir = join(folder, "played"), [counter] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Counter.webm"));
+    await mkdir(dir);
+    await writeFile(join(dir, "counter.webm"), await readFile(counter!.path));
+    const numbers = Array.from({ length: 45 }, (_, index) => index);
+    for (const [attribute, after] of [["", Array<number>(15).fill(44)], ["loop", numbers.slice(0, 15)]] as const) {
+        await writeFile(join(dir, "index.html"), `<!doctype html><style>body{margin:0}video{display:block;width:100vw}</style><video src="counter.webm" autoplay muted ${attribute}></video>`);
+        const made = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 2, resolution: "720p", name: `Played ${attribute}` })).structuredContent!.job);
+        assert.deepEqual(await countedFrames(made.file!.path, 60), [...numbers, ...after], attribute);
+    }
+});
+
 test("the guide's list for rankings lies over the clips and names the one that plays", async () => {
     const dir = join(folder, "ranking");
     await mkdir(dir);

@@ -110,7 +110,9 @@ export function pageClock() {
             if (!state.playing || element.tagName !== "VIDEO" || !(element.duration > 0)) return undefined;
             if (!element.paused) real.pause.call(element);
             const time = state.at + ((now - state.from) / 1000) * element.playbackRate;
-            const target = element.loop ? time % element.duration : Math.min(time, element.duration - 0.001);
+            const last = element.duration - 0.001, exact = element.loop ? time % element.duration : Math.min(time, last);
+            // A millisecond later: WebM rounds its times to one, so at the exact time the frame before is often still there.
+            const target = Math.max(exact, Math.min(exact + 0.001, last));
             if (Math.abs(element.currentTime - target) < 0.001) return undefined;
             return new Promise((resolve) => {
                 const done = () => { real.clearTimeout(timer); element.removeEventListener("seeked", done); resolve(); };
