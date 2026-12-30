@@ -1,7 +1,8 @@
 /**
  * The page behind "cut-out" memes (cats from green-screen clips on one picture, with labels), which the agent guide's topic
  * "code" gives to assistants to copy and fill in: they change only SCENE. Kept apart so that the local agent's tests can run
- * it as it is. It draws each moment in `fantasmaiSeek`, so every clip shows exactly its frame, in the preview too.
+ * it as it is. It draws each moment in `fantasmaiSeek`, so every clip shows exactly its frame, in the preview too: a clip is asked
+ * for a millisecond later, since WebM rounds its times to one and would often answer with the frame before.
  */
 export const COLLAGE_PAGE = `<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}video{position:absolute;width:2px;height:2px;opacity:0}</style><canvas id="out" width="1080" height="1920"></canvas>
 <script>
@@ -41,7 +42,7 @@ const cutOut = (item, { width, height } = item.pad.canvas) => {
 const write = (text, x, y, size, color) => { out.font = "800 " + size + "px Arial, sans-serif"; out.textAlign = "center"; out.textBaseline = "middle"; if (color === "#fff") { out.lineWidth = size / 5; out.lineJoin = "round"; out.strokeStyle = "#000"; out.strokeText(text, x, y); } out.fillStyle = color; out.fillText(text, x, y); };
 window.fantasmaiSeek = async (t) => {
   const shown = SCENE.filter(({ at = 0, until = 1e9 }) => t >= at && t < until);
-  await Promise.all(shown.filter(({ el }) => el?.duration).map(({ el, at = 0, from = 0, to = el.duration }) => new Promise((ok) => { el.onseeked = ok; el.currentTime = from + (t - at) % (to - from - 0.02); })));
+  await Promise.all(shown.filter(({ el }) => el?.duration).map(({ el, at = 0, from = 0, to = el.duration }) => new Promise((ok) => { el.onseeked = ok; el.currentTime = from + (t - at) % (to - from - 0.02) + 0.001; })));
   for (const item of shown) {
     const { x, y, w, h, el, pad } = item;
     if (el) {

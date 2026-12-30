@@ -215,6 +215,18 @@ test("the guide's page for cut-out memes takes the green out of a clip and shows
     assert.deepEqual(await colours(made.file!.path, at, 1.9), ["111", "001", "111"], "the clip has moved on");
 });
 
+test("the guide's page for cut-out memes shows every frame of a WebM once", async () => {
+    const dir = join(folder, "counted-meme"), [counter] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Counter.webm"));
+    await mkdir(dir);
+    await writeFile(join(dir, "counter.webm"), await readFile(counter!.path));
+    const page = COLLAGE_PAGE.replace(/const SCENE = \[.*?\n\];/s, `const SCENE = ${JSON.stringify([{ file: "counter.webm", x: 540, y: 960, w: 1080 }])};`);
+    assert.ok(page.includes("counter.webm") && !page.includes("mom.mp4"));
+    await writeFile(join(dir, "index.html"), page);
+    const made = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 1.5, resolution: "720p", name: "Counted meme" })).structuredContent!.job);
+    assert.deepEqual(made.pageErrors ?? [], []);
+    assert.deepEqual(await countedFrames(made.file!.path, 45), Array.from({ length: 45 }, (_, index) => index));
+});
+
 test("the guide's list for rankings lies over the clips and names the one that plays", async () => {
     const dir = join(folder, "ranking");
     await mkdir(dir);
