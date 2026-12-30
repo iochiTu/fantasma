@@ -281,7 +281,8 @@ move to `packages/contracts`, so web and server use the same ones. The web keeps
 
 **How many tools?** Online it goes from 37 to 57: 5 for productions, 3 for formats, 8 for the app link, 3 here, and `find_free_media`
 (see F). The local app adds about 25 of its own beside them. Too many tools make assistants choose badly, so a test holds the online
-number at 60, and the acceptance test counts wrong choices in every part.
+number at 60, and the acceptance test counts wrong choices in every part. Since the account's recipes (`RECIPE_STUDIO_PLAN.md`, four tools) the
+limit is 63: they need tools of their own to be found, and nothing older could go without taking something away.
 
 ### F. Every resource we can use
 

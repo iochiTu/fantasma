@@ -50,8 +50,9 @@ export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxD
 
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
-    no_such_recipe: "No such recipe or revision here. Try list_account_recipes or recipe_history.",
+    no_such_recipe: "No such recipe or version here. list_account_recipes lists the recipes, and read_account_recipe the versions of one.",
     recipe_changed: "Another edit has been saved. Read the latest recipe, preserve its changes and check conflicts with the user.",
+    recipe_restore: "To go back to an earlier version give restoreVersion, edit and summary, without recipe or fromVideoId.",
     recipe_script: "Read the recipe. Write the original script yourself using its steps and the episode inputs, then include script in plan_video. This avoids a paid text draft.",
     recipe_example: "Choose a finished video in this account with get_video, or remove the example link.",
     recipe_local: "This needs files on the user's computer. Use the local agent or ask if an alternative would work for this episode. Only then describe it in recipeAdaptation.",

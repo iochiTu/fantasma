@@ -92,9 +92,9 @@ export class RecipeService {
         });
     }
 
-    async restore(userId: string, edit: RecipeEdit, version: number) {
+    async restore(userId: string, edit: RecipeEdit, version: number, summary: string) {
         const previous = await this.read(userId, edit.id, version);
-        return this.save(userId, previous.recipe, `Restored version ${version}`, edit);
+        return this.save(userId, previous.recipe, summary, edit);
     }
 
     async remove(userId: string, edit: RecipeEdit) {

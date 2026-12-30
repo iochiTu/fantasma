@@ -21,14 +21,14 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
 
     server.registerTool("read_account_recipe", {
         title: "Read a saved recipe",
-        description: "Read a private recipe including its settings and creative instructions. Free, in any chat signed into this account.",
-        inputSchema: { id: accountRecipeId, version: recipeVersion.optional().describe("Omit for the latest. For a past revision see recipe_history.") },
+        description: "Read a private recipe including its settings, creative instructions and what changed in each saved version. Free, in any chat signed into this account.",
+        inputSchema: { id: accountRecipeId, version: recipeVersion.optional().describe("Omit for the latest. For an earlier one take its number from revisions.") },
         annotations: READS,
     }, ({ id, version }) => run(async () => {
-        const saved = await recipes.read(user.id, id, version);
+        const saved = await recipes.read(user.id, id, version), revisions = await recipes.history(user.id, id);
         const needs = recipeNeeds(saved.recipe);
         return {
-            ...saved, needs, note, uploadVideo: services.appLink.made("upload"),
+            ...saved, revisions, needs, note, uploadVideo: services.appLink.made("upload"),
             next: [
                 "For recipe design alone, stop before making media. For an episode, mention the recipe and collect only missing required inputs.",
                 needs.preparedClip && "This recipe needs finished graphics. Use a prepared clip or make it with the local agent. Never claim the server can animate it.",
@@ -42,15 +42,21 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
 
     server.registerTool("save_account_recipe", {
         title: "Save a private recipe",
-        description: "Save a reusable format in the user's account or revise it in ordinary language. Free, even before making any video. Only when requested. Never upload local files.",
+        description: "Save a reusable format in the user's account, revise it in ordinary language, or go back to an earlier version (restoreVersion). Every save keeps the versions before it. Free, even before making any video. Only when requested. Never upload local files.",
         inputSchema: {
-            recipe: accountRecipeSchema.describe("Full reusable recipe. For edits, read it first and keep everything else."),
+            recipe: accountRecipeSchema.optional().describe("Full reusable recipe. For edits, read it first and keep everything else. Leave it out only with restoreVersion."),
             summary: z.string().trim().min(1).describe("What changed, in the user's language, without episode details."),
-            edit: z.object(edit).strict().optional().describe("For updates only. Omit for new recipes and independent copies."),
+            edit: z.object(edit).strict().optional().describe("For updates and restoring only. Omit for new recipes and independent copies."),
+            restoreVersion: recipeVersion.optional().describe("Go back to this version, a number from revisions in read_account_recipe: it is saved again as the newest. Needs edit, without recipe."),
             fromVideoId: z.string().optional().describe("Save how a finished production was made. First study get_video with script true, generalize the steps yourself. Inherits settings and reference format, not media or script."),
         },
         annotations: ADDS,
-    }, ({ recipe, summary, edit, fromVideoId }) => run(async () => {
+    }, ({ recipe, summary, edit, restoreVersion, fromVideoId }) => run(async () => {
+        if (restoreVersion) {
+            if (!edit || recipe || fromVideoId) throw new ApiError("VALIDATION_FAILED", { restoreVersion: ["recipe_restore"] });
+            return { ...await recipes.restore(user.id, edit, restoreVersion, summary), next: "Say which version is back. The versions in between and all videos are kept." };
+        }
+        if (!recipe) throw new ApiError("VALIDATION_FAILED", { recipe: ["required"] });
         if (fromVideoId) {
             const video = await productions.get(user.id, fromVideoId);
             if (video.status !== "done") throw new ApiError("VALIDATION_FAILED", { fromVideoId: ["recipe_example"] });
@@ -64,18 +70,6 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
             next: "Tell the user the name and what was saved privately. A new chat connected to this account can find it by name. Saving never starts a video.",
         };
     }));
-
-    server.registerTool("recipe_history", {
-        title: "See recipe changes",
-        description: "List saved versions of an account recipe with what changed, newest first. Free.",
-        inputSchema: { id: accountRecipeId }, annotations: READS,
-    }, ({ id }) => run(async () => ({ id, revisions: await recipes.history(user.id, id), note })));
-
-    server.registerTool("restore_recipe", {
-        title: "Restore a recipe version",
-        description: "Restore a chosen revision as a new version when requested. Keeps past versions and videos. Free.",
-        inputSchema: { ...edit, version: recipeVersion.describe("The revision to restore, from recipe_history.") }, annotations: ADDS,
-    }, ({ version, ...target }) => run(async () => ({ ...await recipes.restore(user.id, target, version) })));
 
     server.registerTool("delete_account_recipe", {
         title: "Delete a private recipe",
