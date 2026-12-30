@@ -1,6 +1,6 @@
 # Example: "Make one of those text message stories: two sisters, and their parrot is gone."
 
-A kind of video no recipe describes. That is no reason to say no: work it out, make it, keep how. On the user's computer, free.
+A kind of video no recipe describes. That is no reason to say no: work it out, make it, offer to keep how. On the user's computer, free.
 
 **Is there one already?** The user's own recipes, and those they got from others, are on their computer:
 

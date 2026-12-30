@@ -42,7 +42,7 @@ export const accountRecipeSchema = z.object({
     }).strict()).optional().describe("Things that change per episode. Give each a distinct name, e.g. country."),
     defaults: recipeDefaults.optional(),
     requires: z.array(z.enum(["images", "clips", "voice", "music", "captions", "footage", "custom_graphics", "local_files"])).optional()
-        .describe("Essential techniques. Use custom_graphics for animated maps, countdowns, code or layered overlays requiring a computer."),
+        .describe("Essential techniques. Use custom_graphics for animated maps, 3D explainers, countdowns, code or layered overlays requiring a computer."),
     formatId: label.optional().describe("Keep the source format for a studied reference, so the same originality checks apply."),
     exampleVideoId: label.optional().describe("Optional finished video in this account, only when the user wants to keep it as an example."),
 }).strict();

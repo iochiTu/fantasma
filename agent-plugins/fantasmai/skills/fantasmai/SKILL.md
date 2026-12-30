@@ -28,7 +28,7 @@ For new videos use `plan_video` (your script and its price), `start_video` (agre
 | Characters who come back, a drama, a series, a minute or longer | `fantasmai-story` |
 | "Like this one": a new video from the idea of another | `fantasmai-remake` |
 | The best moments of a long video | `fantasmai-clips` |
-| Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps | `fantasmai-edit` |
+| Their own footage cut together, titles, charts; drawn films; cat memes; rankings; animated maps; 3D explainers | `fantasmai-edit` |
 | Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
 | My usual format, saving or changing recipes | Guide topic `recipes`, [account example](examples/recipes.md), `list_recipes` on this computer |
