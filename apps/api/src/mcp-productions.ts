@@ -11,14 +11,14 @@ import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, vid
 
 const videoId = z.string().min(1).max(100);
 
-/** Settings worth proposing when the assistant turns an episode into a format. No cast, script, references or personal assets. */
+/** Settings worth proposing when the assistant turns an episode into a format. No cast, script, references or personal assets, nor its language, which is often one episode's. */
 export function recipeSettings(story: StoryRecord, { plan }: ProductionRow, musicModel?: string): NonNullable<AccountRecipe["defaults"]> {
     const { voice, preset, captionStyle, musicAssetId } = story.style;
     const captions = story.style.captions === false ? "off" : (Object.keys(CAPTION_LOOKS) as (keyof typeof CAPTION_LOOKS)[])
         .find(key => CAPTION_LOOKS[key].animation === captionStyle?.animation);
     const music = musicAssetId ? BUILTIN_BGM_IDS.find(id => musicModel === `builtin:${id}`) : "none";
     return {
-        kind: plan.kind, version: plan.version, targetSec: story.targetSec, language: story.contentLocale, aspectRatio: story.aspect,
+        kind: plan.kind, version: plan.version, targetSec: story.targetSec, aspectRatio: story.aspect,
         ...(preset ? { look: { preset } } : {}), ...(voice ? { voice } : {}), ...(captions ? { captions } : {}), ...(music ? { music } : {}),
     };
 }

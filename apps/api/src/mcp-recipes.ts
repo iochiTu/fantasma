@@ -52,7 +52,7 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
             summary: z.string().trim().min(1).describe("What changed, in the user's language, without episode details."),
             edit: z.object(edit).strict().optional().describe("For updates and restoring only. Omit for new recipes and independent copies."),
             restoreVersion: recipeVersion.optional().describe("Go back to this version, a number from revisions in read_account_recipe: it is saved again as the newest. Needs edit, without recipe."),
-            fromVideoId: z.string().optional().describe("Save how a finished production was made. First study get_video with script true, generalize the steps yourself. Inherits settings and reference format, not media or script."),
+            fromVideoId: z.string().optional().describe("Save how a finished production was made. First study get_video with script true, generalize the steps yourself. Inherits settings and reference format, not media, script or language: put language in defaults only if every episode should have it."),
         },
         annotations: ADDS,
     }, ({ recipe, summary, edit, restoreVersion, fromVideoId }) => run(async () => {
@@ -70,8 +70,8 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
             if (video.plan.formatId) recipe.formatId = video.plan.formatId;
         }
         return {
-            ...await recipes.save(user.id, recipe, summary, edit),
-            next: "Tell the user the name and what was saved privately. A new chat connected to this account can find it by name. Saving never starts a video.",
+            ...await recipes.save(user.id, recipe, summary, edit), ...(recipe.defaults ? { defaults: recipe.defaults } : {}),
+            next: `Tell the user the name and what was saved privately. ${recipe.defaults ? `Every new episode begins with defaults${fromVideoId ? ", most of them taken from that video" : ""}: if one was meant for a single episode, save again without it. ` : ""}A new chat connected to this account can find it by name. Saving never starts a video.`,
         };
     }));
 

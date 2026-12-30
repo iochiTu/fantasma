@@ -154,3 +154,16 @@ test("what a recipe can't do without is asked for, also when an episode is plann
     assert.deepEqual([linked.video.recipe!.id, linked.video.version], [simple.id, "pictures"]);
     assert.equal(await spent(), 0);
 });
+
+test("a recipe saved from a finished video takes its settings, but not the language of that episode", async () => {
+    const { call, refused, settle } = await agent();
+    const plan = await call<Episode>("plan_video", { ...lisbon, inputs: undefined, language: "es", version: "pictures", captions: "karaoke", music: "none" });
+    assert.deepEqual((await refused("save_account_recipe", { recipe: city, summary: "As we made it", fromVideoId: plan.video.id })).error.fields, { fromVideoId: ["recipe_example"] });
+    await call("start_video", { id: plan.video.id, maxCredits: plan.price!.total });
+    assert.equal((await settle(plan.video.id)).video.status, "done");
+    const saved = await call<Saved & { defaults: Record<string, unknown> }>("save_account_recipe", { recipe: { ...city, defaults: { targetSec: 30 } }, summary: "As we made it", fromVideoId: plan.video.id });
+    assert.deepEqual([saved.defaults.language, saved.defaults.version, saved.defaults.captions, saved.defaults.music, saved.defaults.targetSec], [undefined, "pictures", "karaoke", "none", 30]);
+    assert.match(saved.next, /meant for a single episode/);
+    assert.deepEqual((await call<Read>("read_account_recipe", { id: saved.id })).recipe.defaults, saved.defaults);
+    assert.equal((await call<Episode>("plan_video", { ...lisbon, recipeId: saved.id })).video.language, "en");
+});
