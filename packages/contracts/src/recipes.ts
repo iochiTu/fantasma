@@ -48,6 +48,25 @@ export const accountRecipeSchema = z.object({
 }).strict();
 export type AccountRecipe = z.infer<typeof accountRecipeSchema>;
 
+/** A saved version, which may name a voice, track or field that Fantasmai has no more: those are left out and named. Saving stays strict. */
+export function readSavedRecipe(content: unknown): { recipe: AccountRecipe; leftOut: string[] } {
+    const saved = structuredClone(content), leftOut: string[] = [];
+    for (;;) {
+        const read = accountRecipeSchema.safeParse(saved);
+        if (read.success) return { recipe: read.data, leftOut };
+        // The last first, so that places in a list stay right while others go.
+        const gone = read.error.issues.flatMap((issue) => issue.code === "unrecognized_keys" ? issue.keys.map((key) => [...issue.path, key]) : [issue.path]).reverse();
+        for (const path of gone) {
+            const key = path.at(-1)!, holder = path.slice(0, -1).reduce<unknown>((value, step) => (value as Record<string | number, unknown> | undefined)?.[step], saved);
+            // Something it can't be without is missing: that isn't an old setting.
+            if (!holder || typeof holder !== "object" || !(key in holder)) throw read.error;
+            if (Array.isArray(holder)) holder.splice(Number(key), 1);
+            else delete (holder as Record<string, unknown>)[key];
+            leftOut.push(path.join("."));
+        }
+    }
+}
+
 /** The assistant can supply a rendered clip or a local shot, but the hosted renderer cannot run recipe code. */
 export function recipeNeeds({ requires = [] }: Pick<AccountRecipe, "requires">) {
     return {

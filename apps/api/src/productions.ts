@@ -307,7 +307,8 @@ export class ProductionService {
             ...recipe.defaults, ...asked, ...(recipe.defaults?.look ? { look: { ...recipe.defaults.look, ...asked.look } } : {}),
         }) : asked;
         const formatId = given.formatId ?? recipe?.formatId;
-        const followed = formatId ? await formats.get(user.id, formatId, "formatId") : undefined;
+        const followed = formatId ? await formats.find(user.id, formatId) : undefined;
+        if (formatId && !followed) throw given.formatId ? refuse("formatId", "no_such_format") : refuse("recipeId", "recipe_format_gone");
         // Its lines go on being kept from repeating the original's; the format's own settings aren't put on it again.
         const like = followed ?? (goesOn && before?.formatId ? await formats.find(user.id, before.formatId) : undefined);
         if (like) await formats.refuseCopies(user, like, scriptTexts(given), apiKeyId);

@@ -59,6 +59,7 @@ const ISSUE_HINTS: Record<string, string> = {
     recipe_graphics: "Prepare the graphics on a computer and include the clip. Or offer a simpler episode first and describe it in recipeAdaptation only after the user agrees.",
     recipe_footage: "This recipe needs footage. Find the user's clip with list_files or send the uploadVideo link from get_account. Use the chosen clip in the script.",
     recipe_format: "Keep the recipe's reference format. To use a different reference, first make a separate recipe.",
+    recipe_format_gone: "The studied format this recipe follows was deleted, and with it the check that episodes don't repeat the original. Tell the user. If they agree, save the recipe without formatId (read the version, then recipe with edit); or study the video again, save_format, and save the recipe with the new formatId.",
     recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
     recipe_inputs: "Give inputs under the names the recipe asks for, listed in the error. Take the values from the user's request, and ask only for what they left out.",
     recipe_input_names: "Two inputs of the recipe have the same name. Give each its own.",

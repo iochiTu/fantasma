@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createdApiKeySchema } from "@fantasmai/contracts";
+import { accountRecipeSchema, createdApiKeySchema, readSavedRecipe } from "@fantasmai/contracts";
 import { agent, connect, shot, type Refusal, type Video } from "./production-helpers.ts";
 
 /** Recipes in the account (recipes.ts): a format saved in one chat, found and used from another. */
@@ -200,4 +200,55 @@ test("what is private or belongs to one episode is refused by name, and contact 
         assert.ok(saved.warnings[0]!.startsWith(`steps has ${what}.`), saved.warnings[0]);
         assert.match(saved.next, /Go through warnings/);
     }
+});
+
+test("a recipe outlives its example video, and says so when its studied format is gone", async () => {
+    const { s, me, call, refused, settle } = await agent();
+    const study = { whose: "mine", durationSec: 20, width: 720, height: 1280, cuts: [5, 10, 15], fingerprints: [], marks: [] };
+    const { format } = await call<{ format: { id: string } }>("save_format", { studyId: "st_abc", name: "Three clues", hook: { type: "question", shows: "a place without its name", untilSec: 5 }, parts: [{ role: "asks", untilSec: 5 }, { role: "three clues, then the answer", untilSec: 20 }], captions: { look: "viral" }, study });
+    const plan = await call<Episode>("plan_video", { ...lisbon, inputs: undefined, formatId: format.id, version: "pictures" });
+    await call("start_video", { id: plan.video.id, maxCredits: plan.price!.total });
+    assert.equal((await settle(plan.video.id)).video.status, "done");
+    const { id } = await call<Saved>("save_account_recipe", { recipe: { ...city, exampleVideoId: plan.video.id }, summary: "As we made it", fromVideoId: plan.video.id });
+    const { recipe } = await call<Read>("read_account_recipe", { id });
+    assert.deepEqual([recipe.formatId, recipe.exampleVideoId], [format.id, plan.video.id]);
+
+    // An episode follows the format, also when it is planned again.
+    const episode = await call<Episode>("plan_video", { ...lisbon, recipeId: id });
+    const again = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: episode.video.storyId });
+    assert.equal((await s.services.productions.get(me.user.id, again.video.id)).plan.formatId, format.id);
+
+    // The example goes: the link goes with it, by itself. Only a new link has to be right.
+    await s.services.stories.delete(me.user.id, plan.video.storyId);
+    const edited = await call<Saved & { warnings: string[] }>("save_account_recipe", { recipe: { ...recipe, steps: `${recipe.steps} End with a question.` }, summary: "Ends with a question", edit: { id, expectedVersion: 1 } });
+    assert.match(edited.warnings.join(" "), /example video isn't in this account any more/);
+    assert.equal((await call<Read>("read_account_recipe", { id })).recipe.exampleVideoId, undefined);
+    assert.equal((await call<Saved>("save_account_recipe", { restoreVersion: 1, summary: "Back", edit: { id, expectedVersion: 2 } })).version, 3);
+    assert.deepEqual((await refused("save_account_recipe", { recipe: { ...city, title: "Other", exampleVideoId: plan.video.id }, summary: "x" })).error.fields, { recipe: ["recipe_example"] });
+
+    // The format goes: nothing is dropped quietly, since it keeps episodes from repeating the original.
+    await call("delete_format", { id: format.id });
+    const planned = await refused("plan_video", { ...lisbon, recipeId: id });
+    assert.deepEqual(planned.error.fields, { recipeId: ["recipe_format_gone"] });
+    assert.match(planned.hint!, /without formatId/);
+    assert.deepEqual((await refused("save_account_recipe", { restoreVersion: 1, summary: "Back", edit: { id, expectedVersion: 3 } })).error.fields, { recipe: ["recipe_format_gone"] });
+    const { formatId: _format, exampleVideoId: _example, ...plain } = recipe;
+    await call("save_account_recipe", { recipe: plain, summary: "Without the studied format", edit: { id, expectedVersion: 3 } });
+    assert.equal((await call<Episode>("plan_video", { ...lisbon, recipeId: id })).video.recipe!.version, 4);
+});
+
+test("a version with settings that no longer exist still opens, without them", async () => {
+    const { s, call } = await agent();
+    const { id } = await call<Saved>("save_account_recipe", { recipe: { ...city, requires: ["images", "clips", "voice"] }, summary: "First version" });
+    const old = { ...city, mood: "calm", requires: ["images", "holograms", "clips", "smells"], defaults: { ...city.defaults, music: "a-track-we-dropped", look: { palette: "blue", grain: "coarse" } } };
+    await s.services.database.query("UPDATE video_recipe_versions SET content = $2::jsonb WHERE recipe_id = $1", [id, JSON.stringify(old)]);
+    const read = await call<Read & { leftOut: string[] }>("read_account_recipe", { id });
+    assert.deepEqual(read.recipe, { ...city, requires: ["images", "clips"], defaults: { ...city.defaults, look: { palette: "blue" } } });
+    assert.deepEqual([...read.leftOut].sort(), ["defaults.look.grain", "defaults.music", "mood", "requires.1", "requires.3"]);
+    assert.match(read.next, /no longer has/);
+    assert.equal((await call<Episode>("plan_video", { ...lisbon, recipeId: id })).video.recipe!.version, 1);
+    assert.equal((await call<Saved>("save_account_recipe", { restoreVersion: 1, summary: "Tidied", edit: { id, expectedVersion: 1 } })).version, 2);
+
+    assert.equal(accountRecipeSchema.safeParse(old).success, false, "saving stays strict");
+    assert.throws(() => readSavedRecipe({ title: "No steps" }), "what isn't a recipe isn't read as one");
 });

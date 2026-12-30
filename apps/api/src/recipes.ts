@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, accountRecipeSchema, type AccountRecipe } from "@fantasmai/contracts";
+import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, accountRecipeSchema, readSavedRecipe, type AccountRecipe } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 
@@ -53,8 +53,8 @@ export class RecipeService {
             JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = COALESCE($3, r.version)
             WHERE r.user_id = $1 AND r.id = $2`, [userId, id, version ?? null]);
         if (!row) throw refuse("no_such_recipe");
-        const recipe = accountRecipeSchema.parse(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
-        return { id, ...revision(row), currentVersion: Number(row.current_version), recipe,
+        const { recipe, leftOut } = readSavedRecipe(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
+        return { id, ...revision(row), currentVersion: Number(row.current_version), recipe, ...(leftOut.length ? { leftOut } : {}),
             produced: Boolean(row.latest_video), ...(row.latest_video ? { latestVideoId: String(row.latest_video) } : {}) };
     }
 
@@ -87,15 +87,17 @@ export class RecipeService {
             if (edit) await this.current(tx, userId, edit);
             const taken = await tx.query("SELECT id FROM video_recipes WHERE user_id = $1 AND lower(title) = lower($2) AND id <> $3", [userId, recipe.title, id]);
             if (taken.rows.length) throw refuse("recipe_name_taken");
+            const hasFormat = async (format: unknown) => (await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, format])).rows.length > 0;
             if (exampleVideoId) {
-                const { rows: [example] } = await tx.query("SELECT plan->>'formatId' AS format_id FROM productions WHERE user_id = $1 AND id = $2 AND status = 'done'", [userId, exampleVideoId]);
-                if (!example) throw refuse("recipe_example");
-                if (example.format_id && example.format_id !== formatId) throw refuse("recipe_format");
+                const { rows: [example] } = await tx.query("SELECT status, plan->>'formatId' AS format_id FROM productions WHERE user_id = $1 AND id = $2", [userId, exampleVideoId]);
+                // A recipe outlives its example: once that video is gone, or is being changed, the recipe can still be edited and restored.
+                if (!example && edit) {
+                    delete recipe.exampleVideoId;
+                    warnings.push("The example video isn't in this account any more, so the recipe no longer names it.");
+                } else if (!example || (!edit && example.status !== "done")) throw refuse("recipe_example");
+                else if (example.format_id && example.format_id !== formatId && await hasFormat(example.format_id)) throw refuse("recipe_format");
             }
-            if (formatId) {
-                const format = await tx.query("SELECT id FROM video_formats WHERE user_id = $1 AND id = $2 AND format IS NOT NULL", [userId, formatId]);
-                if (!format.rows.length) throw refuse("no_such_format");
-            }
+            if (formatId && !await hasFormat(formatId)) throw refuse(edit ? "recipe_format_gone" : "no_such_format");
             const at = new Date(this.now()).toISOString();
             const params = [userId, id, recipe.title, version, at];
             if (edit) {
