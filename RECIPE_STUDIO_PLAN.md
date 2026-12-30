@@ -1,6 +1,6 @@
 # Fantasmai Recipe Studio
 
-**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). `main` with its 3D explainers is merged in (`eb8dd4e8`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. The branch has not been merged into `main`, deployed or tried with a live assistant. Staging still runs a build without the recipe tools.
+**Current checkpoint** — Phases 1A through 2C are implemented on `feat/recipe-studio`, and all eight findings of the review at `0973f996` are fixed (`7e179bc4` to `7ebaec5e`). `main` with its 3D explainers is merged in (`eb8dd4e8`). Every test suite passes on macOS, and the first milestone works between two connections to a local server. Staging runs this branch (`cc7d47ed`) since 2026-12-30. The branch has not been merged into `main` or tried with a live assistant.
 
 The goal is for a creator to teach Fantasmai a reusable video format in one chat and make a new episode from another device. The creator should be able to do this without learning a schema, writing code or re-explaining a previous conversation.
 
@@ -8,13 +8,16 @@ The goal is for a creator to teach Fantasmai a reusable video format in one chat
 
 **First milestone** — Save a recipe on a phone, then find it and preview a new episode in a fresh chat with a different assistant. The creator should never have to paste the recipe again. The credit balance should stay unchanged.
 
-Steps 1–4 are done. The rest needs the owner.
+Steps 1–5 are done. The rest needs the owner.
 
 1. [x] **Tool limit.** The owner chose to raise it to 63 on 2026-12-30.
 2. [x] **Findings 2–5**, one commit each.
 3. [x] **Findings 6–8**, the tutorial and the example sentences. The owner agreed to keep `apps/api/tests/recipes.test.ts`.
 4. [x] **Bring in `main`** (`eb8dd4e8`). Its 3D explainers are kept as they were, and a new recipe is still offered and saved only on request, where `main` kept it without asking. If `main` moves again before a deploy, merge it again first.
-5. [ ] **Deploy to staging, with the owner's approval.** API first (the migration runs when it starts), then web (`/made/upload` and the plugin files). See `deploy/fly/README.md`. Confirm with `curl https://fantasmai-api-staging.fly.dev/v1/agent-guide?topic=recipes`, which must name `list_account_recipes`.
+5. [x] **Deploy to staging** (`cc7d47ed`, 2026-12-30): API release v19, then web release v10. A deploy of `main` before this branch is merged would take the recipe tools off again. To go back, deploy the image of API v18 or web v9 (`fly releases --image`); the new tables can stay.
+   - Checked: health, the migration, the guide's four recipe tools, sign-in details for assistants, the plugin files, and in a signed-in browser the home page and `/made/upload` (opened, nothing uploaded). No errors in the API's log.
+   - Not checked: the tools through a signed-in assistant, which is step 6.
+   - The plugin's version is still 0.5.0 although its skills changed. Anyone who installed it earlier should install it again before the trial, or may keep the old skills.
 6. [ ] **Run steps 1–3 of the [creator trial](#creator-trial-to-run-next)** with the clients in [What each assistant allows](#what-each-assistant-allows). Record results in the [trial log](#trial-log).
 7. [ ] Run trial steps 4, 5 and 7 with disposable data. Step 6 waits for an approved budget. Then review with the owner before Phase 3.
 
@@ -169,8 +172,8 @@ Use a test environment with the updated API, database migration, web app and hos
 
 | Live check | Status | Evidence to add |
 | --- | --- | --- |
-| ChatGPT connection | Pending, needs a staging deploy | Device, sign-in method, test revision and available recipe tools |
-| Claude connection | Pending, needs a staging deploy | Device, sign-in method, test revision and available recipe tools |
+| ChatGPT connection | Pending | Device, sign-in method, test revision and available recipe tools |
+| Claude connection | Pending | Device, sign-in method, test revision and available recipe tools |
 | Phone to second assistant | Pending | Source and destination, recipe version, preview language and credit change |
 | Episode edits and permanent changes | Pending | Version after each edit, restore outcome and stale edit behavior |
 | Phone upload and web review | Pending | iOS and Android results, sign-in, file lookup, theme and accessibility |
