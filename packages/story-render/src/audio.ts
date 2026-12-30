@@ -1,6 +1,6 @@
-import { clipSoundOn, loudnessGainDb, type RenderRequest } from "@fantasmai/contracts";
+import { clipSoundOn, type RenderRequest } from "@fantasmai/contracts";
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input, type InputAudioTrack } from "mediabunny";
-import { LoudnessMeter, applyGain, duckingGainPoints, gainAt, type GainPoint } from "./loudness";
+import { LoudnessMeter, applyGain, applyLimiter, duckingGainPoints, gainAt, levelling, type GainPoint } from "./loudness";
 import type { RenderSchedule, ScheduledSegment } from "./schedule";
 import { RENDER_AUDIO_SAMPLE_RATE } from "./support";
 
@@ -153,8 +153,9 @@ function segmentGain(segments: readonly ScheduledSegment[], index: number): Gain
 
 /**
  * Mixes the clips' sound, voice lines, sound effects and looped, ducked music chapter by chapter in an OfflineAudioContext, and
- * levels it to -16 LUFS with our BS.1770 meter and `loudnessGainDb`. The loudness is that of the whole video, measured before the
- * first chapter is given out, so all of them get the same gain. A chapter holds exactly the samples the whole mix would have there:
+ * levels it to -16 LUFS with our BS.1770 meter, turning down for a moment the peaks that then pass the limit
+ * (`levelling`). Loudness and peaks are those of the whole video, measured before the first chapter is given out, so all of them
+ * get the same gain. A chapter holds exactly the samples the whole mix would have there:
  * everything is placed on whole samples counted from the video's start, and volumes go on from where the chapter before left them.
  */
 export async function mixSound(
@@ -266,12 +267,14 @@ export async function mixSound(
         if (durationSec <= keepSec) kept[index] = channels;
         onProgress?.((index + 1) / chapters);
     }
-    const gainDb = loudnessGainDb(meter.result());
+    const { gainDb, curve } = levelling(meter, sampleRate);
     return {
         sampleRate, frameCount, chapterFrames,
         chapter: async (index) => {
             const channels = kept[index] ?? await mix(index);
             kept[index] = undefined;
+            // Before the gain, which cuts off what is past full volume.
+            if (curve) applyLimiter(channels, curve, meter.blockSamples, index * chapterFrames);
             applyGain(channels, gainDb);
             return channels;
         },

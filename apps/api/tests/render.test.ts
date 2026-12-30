@@ -407,7 +407,7 @@ test("ducked music is pushed down by the clips' sound, and the mix is levelled i
     assert.match(graph, /\[bed\]\[key\]sidechaincompress=[^[]*\[m\]/);
     assert.match(graph, /\[clips\]\[m\]amix=[^[]*,volume=-3\.25dB\[a\]/);
     // The measuring run: sound only, loudnorm's report, nothing written.
-    const measure = finalArgs({ list: "segments.txt", durationSec: 20, captions: "captions.ass", music, output: "out.mp4", level: "measure" });
+    const measure = finalArgs({ list: "segments.txt", durationSec: 20, captions: "captions.ass", music, output: "out.mp4", measure: true });
     assert.match(measure[measure.indexOf("-filter_complex") + 1], /loudnorm=I=-16:TP=-1\.5:LRA=11:print_format=json\[a\]$/);
     assert.doesNotMatch(measure.join(" "), /subtitles|out\.mp4/);
     assert.deepEqual(measure.slice(-3), ["-f", "null", "-"]);
@@ -415,7 +415,9 @@ test("ducked music is pushed down by the clips' sound, and the mix is levelled i
     assert.deepEqual(parseLoudness('[Parsed_loudnorm_0 @ 0x1]\n{\n\t"input_i" : "-23.40",\n\t"input_tp" : "-9.10",\n\t"input_lra" : "3.0"\n}\n'), { integrated: -23.4, truePeak: -9.1 });
     assert.equal(parseLoudness("no report"), null);
     assert.equal(loudnessGainDb({ integrated: -23.4, truePeak: -9.1 }), 7.4, "turned up to -16 LUFS");
-    assert.equal(loudnessGainDb({ integrated: -20, truePeak: -2 }), 0.5, "but never past a true peak of -1.5 dB");
+    assert.equal(loudnessGainDb({ integrated: -20, truePeak: -2 }), 4, "also when a short peak then has to be limited");
+    const limited = finalArgs({ list: "segments.txt", durationSec: 20, output: "out.mp4", level: 4, limit: true });
+    assert.match(limited[limited.indexOf("-filter_complex") + 1], /volume=4\.00dB,aresample=192000,alimiter=limit=0\.8414:[^,]*level=0[^,]*,aresample=48000\[a\]$/);
     assert.equal(loudnessGainDb({ integrated: -9, truePeak: 0.5 }), -7, "too loud: turned down");
     assert.equal(loudnessGainDb({ integrated: -Infinity, truePeak: -Infinity }), 0, "silence is left alone");
     assert.equal(loudnessGainDb({ integrated: -70, truePeak: -50 }), 0);
@@ -710,6 +712,32 @@ test("FFmpeg dissolves clips into each other, ducks the music under a voice line
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
+});
+
+test("FFmpeg turns a quiet video up although it has a bang, and turns only the bang down", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));
+    try {
+        const make = (file: string, source: string, args: string[] = []) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", source, ...args, path.join(dir, file)]);
+            assert.equal(result.status, 0, result.stderr?.toString());
+            return new Uint8Array(readFileSync(path.join(dir, file)));
+        };
+        const files: Record<string, Uint8Array> = {
+            still: make("still.png", "color=c=blue:size=320x180", ["-frames:v", "1"]),
+            line: make("line.wav", "aevalsrc='0.06*sin(2*PI*440*t)+0.85*between(t,2,2.02)*sin(2*PI*900*t)':s=48000:d=4"),
+        };
+        const assets = new Map(Object.keys(files).map((id): [string, AssetRow] => [id, {
+            id, userId: "u", kind: id === "line" ? "audio" : "image", contentType: id === "line" ? "audio/wav" : "image/png", storageKey: id, bytes: files[id]!.length, source: "upload", parentAssetIds: [], createdAt: "",
+        }]));
+        const request = renderRequestSchema.parse({ kind: "render", aspectRatio: "16:9", clips: [{ assetId: "still", durationSec: 4, voiceAssetId: "line" }] });
+        const video = await ffmpeg!.renderer.render({ request, assets, read: async (row) => files[row.id]! }, new AbortController().signal);
+        const out = path.join(dir, "out.mp4");
+        writeFileSync(out, video.bytes);
+        const measured = parseLoudness(spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "loudnorm=print_format=json", "-f", "null", "-"]).stderr.toString())!;
+        assert.ok(Math.abs(measured.integrated + 16) < 1.5, `about -16 LUFS, got ${measured.integrated}`);
+        // AAC may add a little to a peak.
+        assert.ok(measured.truePeak < -0.5, `the bang stays within the limit, got ${measured.truePeak} dBTP`);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("FFmpeg puts the logo at the top left for the whole video, and leaves out one it can't read", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {

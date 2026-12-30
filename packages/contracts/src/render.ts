@@ -55,16 +55,24 @@ export const LOUDNESS_LUFS = -16;
 export const TRUE_PEAK_DB = -1.5;
 /** Most a render's sound is turned up or down to reach LOUDNESS_LUFS. */
 export const MAX_GAIN_DB = 20;
+/** Most a peak is turned down for a moment, so that one bang doesn't keep the whole video quiet. More would be heard as pumping. */
+export const MAX_LIMIT_DB = 12;
+/** How long a peak that was turned down takes to be back at full volume, at most. */
+export const LIMIT_RELEASE_SEC = 0.2;
 
 /**
- * The gain that brings a measured mix to LOUDNESS_LUFS without its true peak passing TRUE_PEAK_DB. A silent (or nearly
- * silent) mix is left as it is: there is nothing to level, and turning silence up only finds noise.
+ * The gain that brings a measured mix to LOUDNESS_LUFS. Peaks it takes past TRUE_PEAK_DB have to be limited to that (`peaksPass`),
+ * by MAX_LIMIT_DB at most, so a mix with even higher ones stays quieter. A silent (or nearly silent) mix is left as it is: there is
+ * nothing to level, and turning silence up only finds noise.
  */
 export function loudnessGainDb({ integrated, truePeak }: { integrated: number; truePeak: number }): number {
     if (!Number.isFinite(integrated) || integrated < -60) return 0;
-    const gain = Math.min(LOUDNESS_LUFS - integrated, Number.isFinite(truePeak) ? TRUE_PEAK_DB - truePeak : 0);
+    const gain = Math.min(LOUDNESS_LUFS - integrated, Number.isFinite(truePeak) ? TRUE_PEAK_DB + MAX_LIMIT_DB - truePeak : 0);
     return Math.round(Math.max(-MAX_GAIN_DB, Math.min(MAX_GAIN_DB, gain)) * 100) / 100;
 }
+
+/** Whether a mix has peaks past TRUE_PEAK_DB once it is turned up or down by `gainDb`. */
+export const peaksPass = (truePeak: number, gainDb: number): boolean => truePeak + gainDb > TRUE_PEAK_DB;
 
 /** How long a crossfade overlaps the two clips, at most (less when a clip is shorter than twice this). */
 export const CROSSFADE_SEC = 0.5;

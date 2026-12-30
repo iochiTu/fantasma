@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-    AI_GENERATED_TAG, CutFinder, brandMark, LOUDNESS_LUFS, MAX_PICTURE_MARKS, RENDER_FPS, SMALL_FRAME, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    AI_GENERATED_TAG, CutFinder, brandMark, LIMIT_RELEASE_SEC, LOUDNESS_LUFS, MAX_PICTURE_MARKS, RENDER_FPS, SMALL_FRAME, STILL_ZOOM, TRUE_PEAK_DB, peaksPass, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
     renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 import { drawPictureArgs, logoScale, type DrawnPicture } from "./cards";
@@ -113,6 +113,8 @@ export { AI_GENERATED_TAG, RENDER_FPS, loudnessGainDb };
 const SAMPLE_RATE = 48_000;
 /** Each step's audio, as one format, so the steps join without clicks. */
 const AUDIO_FORMAT = `aresample=${SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
+/** Works on four times the samples, since the peaks may be between them. `level=0`: FFmpeg would turn everything up afterwards. */
+const LIMITER = `aresample=${SAMPLE_RATE * 4},alimiter=limit=${(10 ** (TRUE_PEAK_DB / 20)).toFixed(4)}:attack=5:release=${LIMIT_RELEASE_SEC * 1000}:level=0:latency=1,aresample=${SAMPLE_RATE}`;
 const QUIET = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
 
 /** Seconds for FFmpeg's command line: plain decimals, never exponent notation. */
@@ -274,30 +276,33 @@ export type FinalSpec = {
     /** The user's logo, and its box in the frame (brandMark). */
     logo?: { input: string; x: number; y: number; width: number; height: number };
     output: string;
-    /**
-     * "measure": only measure the mix's loudness (no picture, nothing written; read it with parseLoudness). A number: the
-     * gain from loudnessGainDb applied to the mix. Default: the mix as it is.
-     */
-    level?: "measure" | number;
+    /** Only measure the loudness of the mix, with `level` and `limit` if given (no picture, nothing written; read it with parseLoudness). */
+    measure?: boolean;
+    /** The gain from loudnessGainDb applied to the mix. Default: the mix as it is. */
+    level?: number;
+    /** Turn down for a moment the peaks that `level` takes past TRUE_PEAK_DB (peaksPass). */
+    limit?: boolean;
 };
 
 /**
  * Step 2: join the segments, burn in the captions and lay the music under the clips' sound (looped if it is
  * shorter, faded in and out; with `duck`, pushed down by the clips' sound through a sidechain compressor), and turn the
  * mix to LOUDNESS_LUFS with the gain a measuring run of the same mix found (two passes: a one-pass loudnorm pumps, and
- * fails on silence). Encoded once more as H.264/AAC with the index up front, so it plays while it
+ * fails on silence), with short peaks limited, as `limiterCurve` in story-render does. Encoded once more as H.264/AAC with the index up front, so it plays while it
  * downloads.
  */
-export function finalArgs({ list, durationSec, captions, music, audioCues = [], logo, output, level }: FinalSpec): string[] {
+export function finalArgs({ list, durationSec, captions, music, audioCues = [], logo, output, measure, level, limit }: FinalSpec): string[] {
     const duration = ffSeconds(durationSec);
     const words = captions ? `subtitles=filename=${captions}` : "null";
     // The logo is one picture, which stays for as long as the video lasts.
     const video = logo
         ? `[${1 + (music ? 1 : 0) + audioCues.filter((cue) => cue.atSec < durationSec && cue.volume).length}:v]${logoScale(logo)}[logo];[0:v][logo]overlay=x=${logo.x}:y=${logo.y}:eof_action=repeat,${words}[v]`
         : `[0:v]${words}[v]`;
-    const LEVEL = level === "measure"
-        ? `loudnorm=I=${LOUDNESS_LUFS}:TP=${TRUE_PEAK_DB}:LRA=11:print_format=json`
-        : typeof level === "number" && level !== 0 ? `volume=${level.toFixed(2)}dB` : "anull";
+    const LEVEL = [
+        level ? `volume=${level.toFixed(2)}dB` : "",
+        limit ? LIMITER : "",
+        measure ? `loudnorm=I=${LOUDNESS_LUFS}:TP=${TRUE_PEAK_DB}:LRA=11:print_format=json` : "",
+    ].filter(Boolean).join(",") || "anull";
     const delay = (at: number) => at ? `,adelay=${Math.round(at * 1000)}:all=1` : "";
     const cues = audioCues.filter((cue) => cue.atSec < durationSec && cue.volume);
     const foreground = cues.length ? "[foreground]" : "[0:a]";
@@ -322,7 +327,7 @@ export function finalArgs({ list, durationSec, captions, music, audioCues = [], 
         ...(music ? ["-stream_loop", "-1", "-ss", ffSeconds(music.startSec), "-i", music.input] : []),
         ...cues.flatMap((cue) => ["-i", cue.input]),
     ];
-    if (level === "measure") {
+    if (measure) {
         // loudnorm prints its measurement at the info level; nothing else is needed from this run.
         return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", ...inputs, "-filter_complex", sound, "-map", "[a]", "-vn", "-t", duration, "-f", "null", "-"];
     }
@@ -818,8 +823,19 @@ export class FfmpegRenderer implements Renderer {
                 }),
                 output: "out.mp4",
             };
-            const measured = parseLoudness(await run(this.tools.ffmpeg, finalArgs({ ...final, level: "measure" }), { cwd: dir, signal, stderr: true }));
-            await run(this.tools.ffmpeg, finalArgs({ ...final, level: measured ? loudnessGainDb(measured) : 0 }), { cwd: dir, signal });
+            const measure = async (level?: number) =>
+                parseLoudness(await run(this.tools.ffmpeg, finalArgs({ ...final, measure: true, level, limit: level !== undefined }), { cwd: dir, signal, stderr: true }));
+            const measured = await measure();
+            let level = measured ? loudnessGainDb(measured) : 0;
+            const limit = () => Boolean(measured && peaksPass(measured.truePeak, level));
+            // A bang counts for much of the loudness: once it is turned down, the rest may go up a little more (`levelling` in story-render).
+            for (let round = 0; measured && limit() && round < 2; round++) {
+                const limited = await measure(level);
+                const next = limited ? loudnessGainDb({ integrated: limited.integrated - level, truePeak: measured.truePeak }) : level;
+                if (Math.abs(next - level) < 0.5) break;
+                level = next;
+            }
+            await run(this.tools.ffmpeg, finalArgs({ ...final, level, limit: limit() }), { cwd: dir, signal });
             // The Buffer as read (it is a Uint8Array): copying it would hold a long render in memory twice.
             const bytes = await readFile(path.join(dir, "out.mp4"));
             const result = await this.probe("out.mp4", dir, signal);
