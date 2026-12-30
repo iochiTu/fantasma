@@ -202,7 +202,7 @@ export function canNativeShareFiles(): boolean {
 }
 
 /** Phones and tablets share straight into the app to post with. A computer's share sheet only offers AirDrop, Mail and the like. */
-const sharesIntoApps = () => canNativeShareFiles() && matchMedia("(pointer: coarse)").matches;
+export const sharesIntoApps = () => canNativeShareFiles() && matchMedia("(pointer: coarse)").matches;
 
 const videoFileName = ({ name }: PublishItem, { aspectRatio }: PublishVideo) => `${safeSlug(name)}-${aspectRatio.replace(":", "x")}.mp4`;
 

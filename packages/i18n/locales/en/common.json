@@ -225,6 +225,7 @@
     "more_one": "{{count}} more",
     "more_other": "{{count}} more",
     "status": {
+      "writing": "Being written",
       "planned": "Plan",
       "running": "Being made",
       "waiting": "Waiting for you",
@@ -294,10 +295,30 @@
         "another": "I'd like another version. Ask me what should be different.",
         "animate": "Turn it into a short video clip. Tell me the price first."
       }
-    }
+    },
+    "writing": "The script is being written. The plan and its price appear here.",
+    "notWritten": "The script couldn't be written."
   },
   "chatgptDirectory": {
     "subtitle": "Videos from one sentence",
     "description": "Say what you want in your own words, and ChatGPT makes the video with Fantasmai: it writes the script, shows you the plan with its price, and then makes the pictures, AI clips, voices, captions and music. You follow it in the chat, watch the finished video there, and get a caption and hashtags to post.\n\nGood for shorts, explainers, product videos, small dramas and series, in English, Spanish, Japanese, Portuguese, Chinese and other languages. Change one shot, the look or the language afterwards, and only what changes is made again.\n\nYou need a Fantasmai account. Making media uses its credits, and nothing starts before you agree to the price."
+  },
+  "videoWarnings": {
+    "clip_failed": "a still picture: its clip couldn't be made and wasn't charged.",
+    "clip_refused": "a still picture: the safety check refused its clip.",
+    "clip_over_limit": "a still picture, to stay within the credits you agreed to.",
+    "line_too_long": "a still picture: its line is longer than the longest clip.",
+    "neighbour_picture": "shows the picture of the shot beside it: its own couldn't be made.",
+    "old_picture_kept": "keeps its old picture: the new one couldn't be made.",
+    "reworded": "the safety check refused it, so it now shows: “{{value}}”",
+    "voice_missing": "its words are only a caption: they couldn't be read aloud.",
+    "line_cut": "the end of its line is cut off.",
+    "card_missing": "The closing card is missing.",
+    "look_may_differ": "{{value}} may look a little different from shot to shot.",
+    "picture_missing": "has no picture.",
+    "long_caption": "its caption is long; check that it can be read in time.",
+    "length": "It is {{seconds}} long; you asked for {{asked}}.",
+    "shots_one": "Shot {{shots}}: {{text}}",
+    "shots_other": "Shots {{shots}}: {{text}}"
   }
 }

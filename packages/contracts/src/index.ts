@@ -37,6 +37,7 @@ export * from "./story-prompts";
 export * from "./this-computer";
 export * from "./undo";
 export * from "./user";
+export * from "./videos";
 export * from "./video-templates";
 
 export * from "./telemetry";

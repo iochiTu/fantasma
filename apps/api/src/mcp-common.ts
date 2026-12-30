@@ -150,6 +150,7 @@ const ISSUE_HINTS: Record<string, string> = {
     needs_at_least: "The limit is too low for even the cheapest version; the number is what it needs. Ask the user, or make it shorter with change_video.",
     price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can add credits, in Fantasmai itself (account menu).",
     already_done: "It is finished: get_video gives the file. To change it, change_video first, then start_video.",
+    not_written: "Its script isn't written yet, so there is nothing to change: start_video with this id has it written, or plan_video starts another.",
     still_running: "It is being made. Wait with get_video, then change it; or stop_video first (what is made is kept).",
     no_such_format: "This account has no such format: list_formats lists them. A new one comes from studying a video, then save_format.",
     no_such_study: "Nothing was measured under that id: study the video first (study_video in the Fantasmai app on the user's computer, or study_upload), then save_format with the studyId it gives.",

@@ -763,6 +763,36 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.body(null, 204);
     });
 
+    // ── Whole videos ─────────────────────────────────────────────────────────
+    // One sentence, one price, one video (videos.ts), for the user's own pages: session only, since assistants have plan_video.
+
+    const { videos } = services;
+    const videoAnswer = async (c: Context<Env>, row: Awaited<ReturnType<typeof videos.row>>) => ({ video: await videos.view(c.get("user"), row, signerFor(c)) });
+
+    app.get("/v1/videos", async (c) => c.json(await videos.list(c.get("user"), clampLimit(c.req.query("limit"), 12, 50), signerFor(c))));
+
+    /** Has the script written; the answer comes at once, and the plan is followed with GET. The same Idempotency-Key finds the same video. */
+    app.post("/v1/videos", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
+        const row = await videos.create(c.get("user"), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) });
+        return c.json(await videoAnswer(c, row), 202);
+    });
+
+    /** By the video's id or its story's. ?since=<updatedAt>&wait=N holds the answer until something changed. */
+    app.get("/v1/videos/:id", async (c) => c.json(await videoAnswer(c, await videos.changed(c.get("user").id, c.req.param("id"), c.req.query("since"), Number(c.req.query("wait")) || 0, c.req.raw.signal))));
+
+    app.patch("/v1/videos/:id", bodyLimit({ maxSize: 256 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.update(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale")))));
+
+    app.post("/v1/videos/:id/start", bodyLimit({ maxSize: 4 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.start(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"))), 202));
+
+    app.post("/v1/videos/:id/stop", async (c) => c.json(await videoAnswer(c, await videos.stop(c.get("user"), c.req.param("id")))));
+
+    app.delete("/v1/videos/:id", async (c) => {
+        await videos.delete(c.get("user"), c.req.param("id"));
+        return c.body(null, 204);
+    });
+
     // ── Stories ──────────────────────────────────────────────────────────────
     // Long-form stories kept on the server (PLAN.md §5). Changes name the story's version and get STORY_CHANGED
     // when another device changed it first; the drafts are charged by text-model tokens.

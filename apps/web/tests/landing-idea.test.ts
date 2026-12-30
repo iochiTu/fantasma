@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { SHORT_LIMITS, agentGuide } from "@fantasmai/contracts";
 import { DEMOS } from "../src/cloud/landing/demo";
-import { cleanIdea, ideaPath, ideaProject, openPendingIdea, pendingIdea, setPendingIdea } from "../src/cloud/landing/idea";
+import { cleanIdea, ideaProject, openPendingIdea, pendingIdea, setPendingIdea } from "../src/cloud/landing/idea";
 import { projectShots } from "../src/cloud/shorts/script";
 import { makeShortProject } from "../src/cloud/shorts/store";
 
@@ -30,9 +30,11 @@ test("signing in without an idea forgets an earlier one", () => {
     assert.equal(stored.size, 0);
 });
 
-test("only Cloud mode drafts the script by itself: with own keys there may be no model yet", () => {
-    assert.equal(ideaPath("short_1", "cloud"), "/shorts/short_1?autodraft=1");
-    assert.equal(ideaPath("short_1", "own-key"), "/shorts/short_1");
+test("in Cloud mode the idea waits for the box on Home: nothing is written, or paid for, by itself", async () => {
+    Object.defineProperty(globalThis, "location", { configurable: true, value: { pathname: "/" } });
+    setPendingIdea("An ad for my candle shop");
+    await openPendingIdea("cloud");
+    assert.equal(pendingIdea(), "An ad for my candle shop");
 });
 
 test("a Short from the landing page is made of moving still pictures, which free credits pay for; other new Shorts are AI video", () => {

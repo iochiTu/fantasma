@@ -11,7 +11,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AgentSpotlightCard } from "../agents";
+import { CreateBox, YourVideos } from "../create/box";
 import { importCloudStoryAsShort, pullStoryFromCloud, useCloudStories } from "../stories/cloud-sync";
+import { useVideos } from "../video/api";
 import { QuickTemplateChips } from "./components/commercial-templates";
 import { isShortsOwnKey } from "./pipeline";
 import { makeShortProject, saveShortProject, useShortProjects } from "./store";
@@ -26,6 +28,9 @@ export function HomeShortsTab() {
     const { projects } = useShortProjects();
     const ownKey = isShortsOwnKey();
     const cloud = useCloudStories(!ownKey);
+    const videos = useVideos(!ownKey);
+    // Whole videos have their own list, with their own page.
+    const stories = videos.data ? (cloud.stories ?? []).filter(({ id }) => !videos.data!.videos.some(({ storyId }) => storyId === id)) : [];
     const [topic, setTopic] = useState("");
     const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
     const [targetSec, setTargetSec] = useState<number>(30);
@@ -48,8 +53,11 @@ export function HomeShortsTab() {
     const secondsText = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "short" });
 
     return <div className="flex flex-col gap-5">
-        {!ownKey ? <AgentSpotlightCard /> : null}
-
+        {!ownKey ? <>
+            <CreateBox known={videos.data} problem={videos.problem} onRetry={videos.again} />
+            <YourVideos videos={videos.data?.videos ?? []} />
+            <AgentSpotlightCard />
+        </> : <>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
                 <h2 className="text-base font-semibold">{translate("cloud.shorts.home.title")}</h2>
@@ -108,13 +116,14 @@ export function HomeShortsTab() {
                 </Button>
             </div>
         </div>
+        </>}
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-4">
-            <span className="text-xs font-medium text-muted-foreground">{translate("cloud.shorts.home.templatesLabel")}</span>
+            <span className="text-xs font-medium text-muted-foreground">{translate(ownKey ? "cloud.shorts.home.templatesLabel" : "cloud.box.editors")}</span>
             <QuickTemplateChips variant="cards" disabled={creating} onCreated={(createdId) => navigate(`/shorts/${encodeURIComponent(createdId)}`)} />
         </div>
 
-        {!ownKey && cloud.stories?.length ? <div className="flex flex-col gap-2.5 border-t border-border pt-4">
+        {!ownKey && stories.length ? <div className="flex flex-col gap-2.5 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <Cloud className="size-3.5 text-primary" aria-hidden />
@@ -125,7 +134,7 @@ export function HomeShortsTab() {
                 </Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {cloud.stories.slice(0, 3).map((item) => {
+                {stories.slice(0, 3).map((item) => {
                     const busyShort = importingCloudId === `short:${item.id}`;
                     const busyStory = importingCloudId === `story:${item.id}`;
                     return <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-3.5">

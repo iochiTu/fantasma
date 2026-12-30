@@ -28,7 +28,7 @@ const DRAFT_MODEL = "text-quality";
 export { parseScript, parseShots, sceneCountFor, scriptPrompt, shotCountFor, shotsPrompt, type ScriptDraft, type ShotsDraft };
 
 type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; formats?: Pick<FormatService, "refuseOthersVideo">; log?: Pick<Console, "info" | "error"> };
-type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string; /** The production it is made for (productions.ts), whose limit it counts towards. */ productionId?: string };
+type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string; /** Told what a draft was charged, also when its answer couldn't be used. */ charged?: (credits: number) => void; /** The production it is made for (productions.ts), whose limit it counts towards. */ productionId?: string };
 
 const newId = newStoryId;
 const cut = cutText;
@@ -577,9 +577,9 @@ export class StoryService {
     }
 
     /** The outline for a story the client keeps (the web app's): nothing is saved here. */
-    async draftOutlineFor(user: UserRow, input: unknown, { apiKeyId }: Options): Promise<StoryOutlineDraft> {
+    async draftOutlineFor(user: UserRow, input: unknown, { apiKeyId, charged }: Options): Promise<StoryOutlineDraft> {
         const { story } = storyOutlineDraftRequestSchema.parse(input);
-        return this.outline(user, story, apiKeyId);
+        return this.outline(user, story, apiKeyId, charged);
     }
 
     /** Has the text model write (or rewrite) one scene's shots, optionally following the user's note. */
@@ -592,20 +592,20 @@ export class StoryService {
     }
 
     /** One scene's shots for a story the client keeps: nothing is saved here. */
-    async draftShotsFor(user: UserRow, input: unknown, { apiKeyId }: Options): Promise<StoryShotsDraft> {
+    async draftShotsFor(user: UserRow, input: unknown, { apiKeyId, charged }: Options): Promise<StoryShotsDraft> {
         const { story, sceneId, note, videoModelId } = storyShotsDraftRequestSchema.parse(input);
-        return this.sceneShots(user, story, sceneId, { note, videoModelId, apiKeyId });
+        return this.sceneShots(user, story, sceneId, { note, videoModelId, apiKeyId, charged });
     }
 
     /**
      * The drafted outline, with new ids: the title and logline, a cast (when the story has none), the places it adds
      * to the story's own (matched by name) and the scenes, which name their place by id.
      */
-    private async outline(user: UserRow, story: DraftSource, apiKeyId: string | undefined): Promise<StoryOutlineDraft> {
+    private async outline(user: UserRow, story: DraftSource, apiKeyId: string | undefined, charged?: Options["charged"]): Promise<StoryOutlineDraft> {
         await this.requireDraftCredits(user.id);
         await this.moderate(user.id, apiKeyId, [story.idea, story.logline]);
         const { value: draft, credits } = await this.ask(user, {
-            system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId,
+            system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId, charged,
             parse: (reply) => parseScript(reply, story.targetSec), mock: () => mockScript(story),
         });
         await this.moderate(user.id, apiKeyId, [
@@ -616,7 +616,7 @@ export class StoryService {
     }
 
     /** One scene's drafted shots, with new ids, their lengths snapped to the video model's (or common ones). */
-    private async sceneShots(user: UserRow, story: DraftSource, sceneId: string, { note, videoModelId, apiKeyId }: { note?: string; videoModelId?: string; apiKeyId?: string }): Promise<StoryShotsDraft> {
+    private async sceneShots(user: UserRow, story: DraftSource, sceneId: string, { note, videoModelId, apiKeyId, charged }: { note?: string; videoModelId?: string; apiKeyId?: string; charged?: Options["charged"] }): Promise<StoryShotsDraft> {
         const { catalog } = this.deps;
         const scene = story.scenes.find((item) => item.id === sceneId);
         if (!scene) throw new ApiError("NOT_FOUND");
@@ -626,7 +626,7 @@ export class StoryService {
         await this.requireDraftCredits(user.id);
         await this.moderate(user.id, apiKeyId, [scene.title, scene.summary, note ?? ""]);
         const { value: shots, credits } = await this.ask(user, {
-            system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId,
+            system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId, charged,
             parse: (reply) => parseShots(reply, durations, story.cast), mock: () => mockShots(story, scene, durations),
         });
         await this.moderate(user.id, apiKeyId, shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
@@ -701,8 +701,8 @@ export class StoryService {
     }
 
     /** One JSON request to the drafting model, charged by tokens; the mock provider answers for free. */
-    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, productionId, parse, mock }: {
-        system: string; userText: string; maxTokens: number; apiKeyId?: string; productionId?: string; parse: (reply: string) => T | null; mock: () => T;
+    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, productionId, charged, parse, mock }: {
+        system: string; userText: string; maxTokens: number; apiKeyId?: string; productionId?: string; charged?: Options["charged"]; parse: (reply: string) => T | null; mock: () => T;
     }): Promise<{ value: T; credits: number }> {
         const { catalog, text } = this.deps;
         const model = catalog.get(DRAFT_MODEL);
@@ -718,6 +718,7 @@ export class StoryService {
         const completion = await text.complete(chat);
         const usage = chatUsage(completion);
         const credits = usage ? textCredits(model, usage) ?? 0 : 0;
+        charged?.(credits);
         const choice = (completion.choices as { message?: { content?: unknown } }[] | undefined)?.[0];
         const value = parse(typeof choice?.message?.content === "string" ? choice.message.content : "");
         if (value === null) throw new ApiError("PROVIDER_FAILED");

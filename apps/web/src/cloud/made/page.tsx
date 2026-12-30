@@ -13,6 +13,7 @@ import { ReportContentButton } from "../report";
 import { pullStoryFromCloud } from "../stories/cloud-sync";
 import { copyFile, downloadAsset } from "../stories/import";
 import { readStories, whenFilesLoaded } from "../stories/local-store";
+import { VideoPage } from "../video/page";
 import { fileName, linksUntil, madeOfAsset, madeOfJob, madeOfStory, type Made } from "./made";
 
 /** Looks again this often while something is made, and for a story without a video, which may still get one. */
@@ -32,6 +33,12 @@ async function load(id: string, signal: AbortSignal): Promise<Made> {
  */
 export function MadeRoute() {
     const { id = "" } = useParams<{ id: string }>();
+    // A story that is a whole video has its own page. One made step by step, or somebody else's address, has none by that id.
+    const plain = <MadePage id={id} />;
+    return !isOwnKeyMode() && id.startsWith("st_") && madeIdSchema.safeParse(id).success ? <div className="h-full overflow-y-auto"><VideoPage key={id} id={id} fallback={plain} /></div> : plain;
+}
+
+function MadePage({ id }: { id: string }) {
     const { t } = useTranslation(["workbench", "common"]);
     return <div className="studio-surface h-full overflow-y-auto">
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">

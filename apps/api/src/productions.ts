@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
-    ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
+    MAX_PLANS_AT_ONCE, ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
     brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
-    accountRecipeId, recipeNeeds, recipeVersion, type AccountRecipe, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
+    accountRecipeId, recipeNeeds, recipeVersion, type AccountRecipe, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type ProductionWarning, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
@@ -14,7 +14,7 @@ import type { DeviceRenderJobs } from "./device-jobs";
 import { ApiError } from "./errors";
 import type { FormatService } from "./formats";
 import type { JobService } from "./jobs";
-import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState } from "./production-store";
+import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState, type ProductionWriting } from "./production-store";
 import type { PushService } from "./push";
 import type { RecipeService } from "./recipes";
 import type { AssetRow, JobRow, Store, UserRow } from "./store";
@@ -102,6 +102,7 @@ export const planVideoInput = {
     storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made. An episode of a recipe keeps its recipe, version and inputs."),
 };
 const planSchema = z.object(planVideoInput).strict();
+type PlanRequest = z.infer<typeof planSchema>;
 export type PlanVideoInput = z.input<typeof planSchema>;
 
 export const startVideoInput = {
@@ -139,7 +140,8 @@ const changeSchema = z.object(changeVideoInput).strict();
 
 const refuse = (field: string, issue: string) => new ApiError("VALIDATION_FAILED", { [field]: [issue] });
 
-type PlanScript = NonNullable<z.infer<typeof planSchema>["script"]>;
+type PlanScript = NonNullable<PlanRequest["script"]>;
+type ShotPlan = { shotId: string; animate?: boolean; videoOnComputer?: boolean };
 type Named = { id?: string; name?: string };
 const sameName = (a: string | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -196,6 +198,8 @@ const COMPUTER_GRACE_MS = 4 * 60_000;
 /** A production that breaks this often in a row is given up. */
 const MAX_BROKEN = 10;
 const AT_ONCE = 8;
+/** Scripts one server writes at the same time: each is a text model's answer to wait for. */
+const WRITING_AT_ONCE = 12;
 type PartKind = "sheet" | "picture" | "voice" | "clip" | "render";
 /** Worth one more try: the fault was the provider's or ours, not the request's. */
 const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTERNAL"]);
@@ -206,19 +210,44 @@ export type ProductionDeps = {
     devices: Pick<DeviceRenderJobs, "available">; push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
 };
 type Options = { locale: string; apiKeyId?: string };
+type PlanOptions = Options & {
+    /** The client's name for this request: asked again, it finds the same video. */
+    requestKey?: string;
+    /** How long to wait for a script our text model writes. The work goes on without anyone waiting. */
+    waitMs?: number;
+    signal?: AbortSignal;
+};
+/** What a plan is made of besides its story, found before a script is written and still so afterwards. */
+type PlanAbout = Pick<ProductionPlan, "kind" | "version" | "formatId" | "recipe" | "season" | "episode">;
 
 /** What one pass works with. */
 type Pass = { row: ProductionRow; user: UserRow; lease: string };
 
 const newState = (draftCredits = 0): ProductionState => ({ run: 0, draftCredits, parts: {}, reworded: [], warnings: [] });
+/** What is still true of a video once it is planned again: what was agreed, and the last one that was finished. */
+const lasting = ({ state }: ProductionRow): Pick<ProductionState, "agreed" | "finished"> => {
+    const finished = finishedVideo(state);
+    return { ...(state.agreed ? { agreed: state.agreed } : {}), ...(finished ? { finished } : {}) };
+};
+/** The last finished video. Those from before it was noted have it in their parts. */
+export function finishedVideo(state: ProductionState): ProductionState["finished"] {
+    const render = state.parts["render:video"];
+    return state.finished ?? (state.joinedSec ? { joinedSec: state.joinedSec } : render?.done ? { jobId: render.jobs.at(-1) } : undefined);
+}
+
+/** Waits for work that goes on anyway, at most this long. */
+async function atMost(work: Promise<unknown>, ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([work, new Promise((resolve) => { timer = setTimeout(resolve, ms); })]).finally(() => clearTimeout(timer));
+}
 /** The shots of the video in order: "shot 2" is the second one people see. */
 export const videoShots = (story: StoryRecord) => storyShots(story).filter((shot) => !shot.hidden);
 
 /** What this plan has been charged and may cost, counted from when it was first started, its script included. */
-export function productionMoney(row: ProductionRow, used: { spent: number }): { spent: number; most?: number } {
+export function productionMoney(row: ProductionRow, used: { spent: number }): { spent: number; script: number; most?: number } {
     // The script is a part of the first plan only.
     const base = row.state.base ?? used.spent, script = base === 0 || !row.state.draftCounted ? row.state.draftCredits : 0;
-    return { spent: used.spent - base + script, ...(row.creditLimit === undefined || row.state.base === undefined ? {} : { most: row.creditLimit - base + script }) };
+    return { spent: used.spent - base + script, script, ...(row.creditLimit === undefined || row.state.base === undefined ? {} : { most: row.creditLimit - base + script }) };
 }
 
 /** What shots show, then what is said in them, one line after the other: a sentence spread over several shots is still one. */
@@ -296,11 +325,16 @@ export class ProductionService {
 
     // ── Planning ──
 
-    /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
-    async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
+    /**
+     * Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything:
+     * the server then goes on with it by itself (`write`), and what is answered after `waitMs` may still be `writing`.
+     */
+    async plan(user: UserRow, input: unknown, { locale, apiKeyId, requestKey, waitMs = 0, signal }: PlanOptions): Promise<ProductionRow> {
+        const known = requestKey && await this.db.ofRequest(user.id, requestKey);
+        if (known) return known.status === "writing" ? this.written(known, waitMs, signal) : known;
         const asked = planSchema.parse(input);
         const { stories, edits, formats, brands } = this.deps;
-        const before = asked.storyId ? (await this.db.ofStory(user.id, asked.storyId))?.plan : undefined;
+        const last = asked.storyId ? await this.db.ofStory(user.id, asked.storyId) : undefined, before = last?.plan;
         const { recipe, used, goesOn } = await this.episodeRecipe(user, asked, before);
         // A story that follows this recipe already has its settings, with what the user changed for this episode.
         const given = goesOn && before ? { kind: before.kind, version: before.version, ...asked } : recipe ? planSchema.parse({
@@ -331,9 +365,17 @@ export class ProductionService {
             ...(isNew && brand?.colors?.accent && captions !== "off" ? { captions: "on" as const, captionStyle: brandCaptions(CAPTION_LOOKS, captions ?? defaults.captions, brand) } : { captions }),
             ...(brand ? { watermark: brand.handle, logoAssetId: brand.logoAssetId } : request.brand === false && !isNew ? { watermark: "", logoAssetId: null } : {}),
         };
+        const same = createHash("sha256").update(JSON.stringify([apiKeyId ?? "", asked])).digest("hex");
+        if (!request.script && !request.storyId) {
+            const writing = await this.db.writing(user.id);
+            // An assistant that got no answer in time asks again: it is given the one that is being written, not a second one to pay for.
+            const twin = requestKey ? undefined : writing.find(({ state }) => state.writing?.same === same);
+            if (twin) return this.written(twin, waitMs, signal);
+            if (writing.length >= MAX_PLANS_AT_ONCE) throw new ApiError("RATE_LIMITED");
+        }
         const options = { locale, apiKeyId };
-        let story: StoryRecord, draftCredits = 0;
-        let shotPlans: { shotId: string; animate?: boolean; videoOnComputer?: boolean }[] = [];
+        let story: StoryRecord;
+        let shotPlans: ShotPlan[] = [];
         const started = request.storyId ? undefined : await stories.create(user, {
             idea: request.brief, title: request.script?.title ?? season?.episodes[(episode ?? 1) - 1]?.title, targetSec: request.targetSec ?? defaults.targetSec, contentLocale: request.language,
             ...(request.aspectRatio || !previousStoryId ? { aspect: request.aspectRatio ?? template?.aspectRatio ?? (kind === "documentary" ? "16:9" : "9:16") } : {}),
@@ -343,45 +385,133 @@ export class ProductionService {
         try {
             const changes = { ...settings, ...(started ? {} : { targetSec: request.targetSec, contentLocale: request.language, aspectRatio: request.aspectRatio }) };
             story = Object.values(changes).some((value) => value !== undefined) ? await edits.updateSettings(user, storyId, changes) : started ?? await stories.get(user.id, storyId);
+            const about: PlanAbout = {
+                kind, version: request.version ?? defaults.version, ...(like ? { formatId: like.id } : {}), ...(used ? { recipe: used } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
+            };
+            const state = { ...newState(), ...(last ? lasting(last) : {}) };
+            const create = async (row: Pick<ProductionRow, "plan" | "state"> & { status?: "writing" }) => {
+                const created = await this.db.create({ userId: user.id, apiKeyId, storyId, requestKey, ...row });
+                if (created) return created;
+                // The same request came twice at once: the other one goes on, and this one leaves nothing behind.
+                if (started) await stories.delete(user.id, started.id).catch(() => undefined);
+                return this.db.ofRequest(user.id, requestKey!).then((first) => first!);
+            };
             if (request.script) ({ story, shotPlans } = await this.saveScript(user, story, request.script));
-            else if (!storyShots(story).length) ({ story, credits: draftCredits } = await this.draft(user, story,
-                like ? formatNote(like.format, story.targetSec, Math.min(...storyClipLengths(this.models))) : defaults.note,
-                episode ? episodeNote({ season, episode, ending: earlier && lastLines(earlier.story) }) : "", options));
-            if (!videoShots(story).length) throw refuse("script", "no_shots");
-            if (like && request.storyId) await formats.refuseCopies(user, like, storyTexts(story), apiKeyId);
-            const ownShotIds = shotPlans.filter((shot) => shot.videoOnComputer).map((shot) => shot.shotId);
-            const openings = request.openings ? this.openings(story, request.openings, ownShotIds) : undefined;
-            const state = newState(draftCredits);
-            // A story that is planned again may end on its card already.
-            let cardShotId = started ? undefined : await brands.cardShot(user.id, videoShots(story));
-            if (!cardShotId && brand?.closing) {
-                const card = await brands.card(user, brand, story.aspect, apiKeyId);
-                if (card) ({ story, shotId: cardShotId } = await edits.addPicture(user, storyId, { description: "Closing card", assetId: card.id, seconds: CLOSING_CARD_SEC }));
-                else state.warnings.push("The closing card is missing: this server can't draw words into pictures now.");
+            else if (!storyShots(story).length) {
+                state.writing = {
+                    request, same, locale, shots: {}, plot: episode ? episodeNote({ season, episode, ending: earlier && lastLines(earlier.story) }) : "",
+                    note: like ? formatNote(like.format, story.targetSec, Math.min(...storyClipLengths(this.models))) : defaults.note,
+                };
+                const plan: ProductionPlan = {
+                    ...about, writtenHere: true, ...(started ? { ownStory: true as const } : {}), clipShotIds: [], sheetIds: [], ownShotIds: [], redo: { pictures: [], clips: [] }, notes: {}, askBeforeClips: false, joinOn: "auto", resolution: "720p",
+                };
+                return await this.written(await create({ plan, state, status: "writing" }), waitMs, signal);
             }
-            const base = { kind, version: request.version ?? defaults.version, sheetIds: sheetsWorthMaking(story), ownShotIds, redo: { pictures: [], clips: [] }, ...(cardShotId ? { cardShotId } : {}) };
-            const most = Math.max(0, (request.maxCredits ?? ASK_AGAIN_ABOVE_CREDITS) - draftCredits);
-            // Sheets are the first thing to do without when the budget is small: people then look a little different from shot to shot.
-            const bare = productionPrice(story, { ...base, clipShotIds: [] }, this.models);
-            if (base.sheetIds.length && request.maxCredits && bare && bare.total > most) base.sheetIds = [];
-            if (plannedLength(story, { ...base, clipShotIds: [] }, this.models) > RENDER_LIMITS.maxDurationSec || storyShots(story).length > RENDER_LIMITS.clips) throw refuse("script", "too_long");
-            const clipShotIds = chooseClips(story, base, this.models, {
-                most, animate: shotPlans.filter((shot) => shot.animate).map((shot) => shot.shotId), still: shotPlans.filter((shot) => shot.animate === false).map((shot) => shot.shotId),
-            });
-            return await this.db.create({
-                userId: user.id, apiKeyId, storyId, state,
-                plan: {
-                    ...base, clipShotIds, ...(like ? { formatId: like.id } : {}),
-                    ...(used ? { recipe: used } : {}),
-                    ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
-                    notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p",
-                },
-            });
+            const plan = await this.planned(user, story, { request, about, shotPlans, state, isNew: Boolean(started), apiKeyId });
+            return await create({ plan: { ...plan, ...(started ? { ownStory: true as const } : {}), ...(!started && before?.ownStory ? { ownStory: true as const } : {}), ...(!request.script && before?.writtenHere ? { writtenHere: true as const } : {}) }, state });
         } catch (error) {
             // Nothing half-planned stays behind in the user's stories.
             if (started) await stories.delete(user.id, started.id).catch(() => undefined);
             throw error;
         }
+    }
+
+    /** What to make of a story whose script is there: its sheets, clips and closing card, within the budget. `state` hears what couldn't be done. */
+    private async planned(user: UserRow, story: StoryRecord, { request, about, shotPlans, state, isNew, apiKeyId }: {
+        request: PlanRequest; about: PlanAbout; shotPlans: ShotPlan[]; state: ProductionState; isNew: boolean; apiKeyId?: string;
+    }): Promise<ProductionPlan> {
+        const { edits, formats, brands } = this.deps;
+        const like = about.formatId ? await formats.find(user.id, about.formatId) : undefined;
+        const brand = (request.brand ?? !request.storyId) ? await brands.get(user.id) : undefined;
+        if (!videoShots(story).length) throw refuse("script", "no_shots");
+        if (like && request.storyId) await formats.refuseCopies(user, like, storyTexts(story), apiKeyId);
+        const ownShotIds = shotPlans.filter((shot) => shot.videoOnComputer).map((shot) => shot.shotId);
+        const openings = request.openings ? this.openings(story, request.openings, ownShotIds) : undefined;
+        // A story that is planned again may end on its card already.
+        let cardShotId = isNew ? undefined : await brands.cardShot(user.id, videoShots(story));
+        if (!cardShotId && brand?.closing) {
+            const card = await brands.card(user, brand, story.aspect, apiKeyId);
+            if (card) ({ story, shotId: cardShotId } = await edits.addPicture(user, story.id, { description: "Closing card", assetId: card.id, seconds: CLOSING_CARD_SEC }));
+            else state.warnings.push({ code: "card_missing" });
+        }
+        const base = { ...about, sheetIds: sheetsWorthMaking(story), ownShotIds, redo: { pictures: [], clips: [] }, ...(cardShotId ? { cardShotId } : {}) };
+        const most = Math.max(0, (request.maxCredits ?? ASK_AGAIN_ABOVE_CREDITS) - state.draftCredits);
+        // Sheets are the first thing to do without when the budget is small: people then look a little different from shot to shot.
+        const bare = productionPrice(story, { ...base, clipShotIds: [] }, this.models);
+        if (base.sheetIds.length && request.maxCredits && bare && bare.total > most) base.sheetIds = [];
+        if (plannedLength(story, { ...base, clipShotIds: [] }, this.models) > RENDER_LIMITS.maxDurationSec || storyShots(story).length > RENDER_LIMITS.clips) throw refuse("script", "too_long");
+        const clipShotIds = chooseClips(story, base, this.models, {
+            most, animate: shotPlans.filter((shot) => shot.animate).map((shot) => shot.shotId), still: shotPlans.filter((shot) => shot.animate === false).map((shot) => shot.shotId),
+        });
+        return { ...base, clipShotIds, ...(openings ? { openings } : {}), notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" };
+    }
+
+    // ── Having it written ──
+
+    /** Those this server is writing now. */
+    private readonly scripts = new Map<string, Promise<void>>();
+
+    /** Follows a script for at most `ms`, whichever server writes it. */
+    async written(row: ProductionRow, ms: number, signal?: AbortSignal): Promise<ProductionRow> {
+        const until = Date.now() + ms;
+        void this.write(row.id);
+        for (;;) {
+            const now = await this.get(row.userId, row.id), left = until - Date.now();
+            if (now.status !== "writing" || left <= 0 || signal?.aborted) return now;
+            await atMost(this.scripts.get(row.id) ?? new Promise(() => undefined), Math.min(left, this.scripts.has(row.id) ? 5000 : 1000));
+        }
+    }
+
+    /** Has a plan's script written, unless a server is at it. What there is of it is kept after each answer, so nothing is paid for twice. */
+    private write(productionId: string): Promise<void> {
+        const known = this.scripts.get(productionId);
+        // The rest wait for the next pass (advanceAll).
+        if (known || this.scripts.size >= WRITING_AT_ONCE) return known ?? Promise.resolve();
+        const work = this.writeOne(productionId).catch((error) => this.deps.log.error("[productions] a script broke", { productionId, error })).finally(() => this.scripts.delete(productionId));
+        this.scripts.set(productionId, work);
+        return work;
+    }
+
+    private async writeOne(productionId: string): Promise<void> {
+        const lease = randomUUID();
+        const row = await this.db.claim(productionId, lease, LEASE_MS);
+        if (!row) return;
+        // One answer of a text model may take longer than a lease lasts.
+        const beat = setInterval(() => void this.db.renew(productionId, lease, LEASE_MS).catch(() => undefined), LEASE_MS / 4);
+        beat.unref();
+        const pass: Pass = { row, user: (await this.deps.store.getUser(row.userId))!, lease };
+        try {
+            if (await this.isClosed(pass)) return await this.save(pass, { status: "stopped" });
+            const writing = row.state.writing!, request = writing.request as PlanRequest;
+            let story = await this.deps.stories.get(row.userId, row.storyId);
+            if (!storyShots(story).length) story = await this.draft(pass, writing, story);
+            const { kind, version, formatId, recipe, season, episode, ownStory, writtenHere } = row.plan;
+            const about: PlanAbout = { kind, version, ...(formatId ? { formatId } : {}), ...(recipe ? { recipe } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}) };
+            const plan = await this.planned(pass.user, story, { request, about, shotPlans: [], state: row.state, isNew: Boolean(ownStory), apiKeyId: row.apiKeyId });
+            row.plan = { ...plan, ...(ownStory ? { ownStory } : {}), ...(writtenHere ? { writtenHere } : {}) };
+            delete row.state.writing;
+            await this.save(pass, { status: "planned", step: "planned" });
+        } catch (error) {
+            // Stopped or deleted meanwhile: there is nothing left to say.
+            if (error instanceof Lost || (error instanceof ApiError && error.code === "NOT_FOUND" && !(await this.db.get(row.userId, row.id)))) return;
+            if (!(error instanceof ApiError)) this.deps.log.error("[productions] a script broke", { productionId, error });
+            if (row.state.writing && error instanceof ApiError && error.fields) row.state.writing.fields = error.fields;
+            await this.save(pass, { status: "failed", errorCode: error instanceof ApiError ? error.code : "INTERNAL" }).catch(() => undefined);
+        } finally {
+            clearInterval(beat);
+            await this.db.release(productionId, lease).catch(() => undefined);
+        }
+    }
+
+    /** Lets go of a plan whose script couldn't be written, for a caller that is told why at once. */
+    async dropUnwritten(row: ProductionRow): Promise<void> {
+        if (row.plan.ownStory) await this.deps.stories.delete(row.userId, row.storyId).catch(() => undefined);
+        else await this.db.delete(row.userId, row.id);
+    }
+
+    /** Nothing more starts for an account that is closed, or by a key or app the user has disconnected. */
+    private async isClosed({ row, user }: Pass): Promise<boolean> {
+        return !user || Boolean(user.deletedAt || user.suspendedAt || (row.apiKeyId && !(await this.deps.store.apiKeyUsage(row.apiKeyId, row.userId))));
     }
 
     /**
@@ -505,8 +635,11 @@ export class ProductionService {
     }
 
     /** Has our text model write the whole script from the brief: the outline, then every scene's shots at the same time. */
-    private async draft(user: UserRow, story: StoryRecord, note: string, plot: string, options: Options): Promise<{ story: StoryRecord; credits: number }> {
+    private async draft(pass: Pass, writing: ProductionWriting, story: StoryRecord): Promise<StoryRecord> {
+        const { row, user } = pass, { note, plot } = writing;
         const { stories, edits } = this.deps;
+        // Noted with what came of it; what was charged for an answer that couldn't be used is noted too.
+        const options = { locale: writing.locale, apiKeyId: row.apiKeyId, charged: (credits: number) => { row.state.draftCredits += credits; } };
         // The plot and the rules come whole; what doesn't fit beside them is cut from the user's text.
         const rules = [plot, note].filter(Boolean).join("\n"), idea = cutText(`${cutText(story.idea, Math.max(200, STORY_LIMITS.ideaChars - rules.length - 1))}\n${rules}`, STORY_LIMITS.ideaChars);
         const context = (from: Pick<StoryRecord, "cast" | "locations"> & { scenes: StoryDraftContext["scenes"]; title?: string; logline?: string }) => ({
@@ -514,30 +647,34 @@ export class ProductionService {
             contentLocale: story.contentLocale, style: story.style, scenes: from.scenes,
             cast: from.cast.map(({ id, name, description }) => ({ id, name, description })), locations: from.locations.map(({ id, name, description }) => ({ id, name, description })),
         });
-        const outline = await stories.draftOutlineFor(user, { story: context({ ...story, scenes: [] }) }, options);
+        if (!writing.outline) {
+            const { credits: _credits, ...outline } = await stories.draftOutlineFor(user, { story: context({ ...story, scenes: [] }) }, options);
+            writing.outline = outline;
+            await this.save(pass);
+        }
+        const { outline } = writing;
         const added = { refAssetIds: [], takes: [], locked: false };
         const cast = [...story.cast, ...outline.newCast.map((item) => ({ ...item, ...added }))];
         const locations = [...story.locations, ...outline.newLocations.map((item) => ({ ...item, ...added }))];
         const whole = context({ title: outline.title, logline: outline.logline, cast, locations, scenes: outline.scenes.map((scene, order) => ({ ...scene, order })) });
-        let credits = outline.credits;
         const written: { title: string; summary: string; location?: string; shots: Record<string, unknown>[] }[] = [];
         // Three at a time, within what an account may run at once.
-        for (let index = 0; index < outline.scenes.length; index += 3) {
-            const drafts = await Promise.all(outline.scenes.slice(index, index + 3).map(async (scene) => ({ scene, draft: await stories.draftShotsFor(user, { story: whole, sceneId: scene.id, note }, options) })));
-            for (const { scene, draft } of drafts) {
-                credits += draft.credits;
-                const names = new Map(cast.map((item) => [item.id, item.name]));
-                written.push({
-                    title: scene.title, summary: scene.summary, location: locations.find((place) => place.id === scene.locationId)?.name,
-                    shots: draft.shots.map(({ id: _id, characterIds, ...shot }) => ({ ...shot, characters: characterIds.flatMap((item) => names.get(item) ?? []) })),
-                });
-            }
+        const missing = outline.scenes.filter((scene) => !writing.shots[scene.id]);
+        for (let index = 0; index < missing.length; index += 3) {
+            const drafts = await Promise.allSettled(missing.slice(index, index + 3).map(async (scene) => { writing.shots[scene.id] = (await stories.draftShotsFor(user, { story: whole, sceneId: scene.id, note }, options)).shots; }));
+            // Those that came are kept when another one failed.
+            await this.save(pass);
+            for (const draft of drafts) if (draft.status === "rejected") throw draft.reason;
         }
-        const saved = await edits.saveScript(user, story.id, {
+        const names = new Map(cast.map((item) => [item.id, item.name]));
+        for (const scene of outline.scenes) written.push({
+            title: scene.title, summary: scene.summary, location: locations.find((place) => place.id === scene.locationId)?.name,
+            shots: writing.shots[scene.id]!.map(({ id: _id, characterIds, ...shot }) => ({ ...shot, characters: characterIds.flatMap((item) => names.get(item) ?? []) })),
+        });
+        return edits.saveScript(user, story.id, {
             title: story.title || outline.title, logline: outline.logline, mode: "replace_all", scenes: written,
             cast: outline.newCast.map(({ name, description }) => ({ name, description })), locations: outline.newLocations.map(({ name, description }) => ({ name, description })),
         });
-        return { story: saved, credits };
     }
 
     // ── Starting, changing, stopping ──
@@ -549,8 +686,10 @@ export class ProductionService {
         let row = await this.get(user.id, request.id);
         // Still at it there: the server leaves the video to it a little longer.
         if (request.joiningOnComputer) return await this.db.keepForComputer(user.id, row.id, this.deps.now() + COMPUTER_GRACE_MS) ?? row;
-        if (row.status === "running") return row;
+        if (row.status === "running" || row.status === "writing") return row;
         if (row.status === "done") throw refuse("id", "already_done");
+        // There is no plan to agree to yet: its script is written first, from where it was.
+        if (row.state.writing) return this.written(await this.db.writeAgain(user.id, row.id) ?? row, 0);
         if (!request.maxCredits && (row.creditLimit === undefined || row.state.base === undefined)) throw refuse("maxCredits", "limit_required");
         if (request.opening) row = await this.open(user, row, request.opening);
         const story = await stories.get(user.id, row.storyId);
@@ -586,7 +725,8 @@ export class ProductionService {
 
         const approved = row.state.approved || row.waitingFor === "pictures";
         plan.askBeforeClips = !approved && price.clips > 0 && (request.showPicturesFirst ?? (row.state.base === undefined ? price.total > ASK_AGAIN_ABOVE_CREDITS : row.plan.askBeforeClips));
-        const state: ProductionState = { ...newState(row.state.draftCredits), run: row.state.run + 1, draftCounted: true, base, ...(approved ? { approved } : {}) };
+        const state: ProductionState = { ...newState(row.state.draftCredits), run: row.state.run + 1, draftCounted: true, base, ...(approved ? { approved } : {}), ...lasting(row),
+            ...(request.maxCredits === undefined ? {} : { agreed: { credits: request.maxCredits, at: new Date(this.deps.now()).toISOString(), ...(apiKeyId ? { keyId: apiKeyId } : {}) } }) };
         const running = await this.db.start(user.id, row.id, { plan, state, creditLimit, apiKeyId });
         if (!running) return this.get(user.id, row.id);
         await this.advance(row.id);
@@ -608,7 +748,8 @@ export class ProductionService {
         const request = changeSchema.parse(input);
         const { stories, edits } = this.deps;
         const given = await this.get(user.id, request.id);
-        if (given.status === "running") throw refuse("id", "still_running");
+        if (given.status === "running" || given.status === "writing") throw refuse("id", "still_running");
+        if (given.state.writing) throw refuse("id", "not_written");
         const like = given.plan.formatId ? await this.deps.formats.find(user.id, given.plan.formatId) : undefined;
         const written = shotTexts(request.shots ?? [], "shots");
         if (like && (request.title || written.some(({ text }) => text))) await this.deps.formats.refuseCopies(user, like, [{ field: "title", text: request.title ?? "" }, ...written], options.apiKeyId);
@@ -682,7 +823,7 @@ export class ProductionService {
         const wanted = [...new Set([...moving, ...more, ...(request.version === "pictures" ? [] : plan.clipShotIds)])].filter((item) => known.has(item) && !still.has(item));
         plan.clipShotIds = wanted;
         if (request.maxCredits) plan.clipShotIds = this.fitting(story, plan, request.maxCredits);
-        const updated = await this.db.replan(user.id, row.id, plan, { ...newState(row.state.draftCredits), run: row.state.run, draftCounted: row.state.draftCounted });
+        const updated = await this.db.replan(user.id, row.id, plan, { ...newState(row.state.draftCredits), run: row.state.run, draftCounted: row.state.draftCounted, ...lasting(row) });
         if (!updated) throw refuse("id", "still_running");
         return updated;
     }
@@ -723,9 +864,9 @@ export class ProductionService {
             const { cardShotId, openings: _openings, ...plan } = from.plan, [card] = moved(cardShotId ? [cardShotId] : []);
             const row = await this.db.create({
                 userId: user.id, apiKeyId, storyId: story.id, state: newState(),
-                plan: { ...plan, ...(card ? { cardShotId: card } : {}), sheetIds: [], clipShotIds: [], ownShotIds: moved(plan.ownShotIds), redo: { pictures: [], clips: [] }, notes: {}, askBeforeClips: false },
+                plan: { ...plan, ownStory: true, ...(card ? { cardShotId: card } : {}), sheetIds: [], clipShotIds: [], ownShotIds: moved(plan.ownShotIds), redo: { pictures: [], clips: [] }, notes: {}, askBeforeClips: false },
             });
-            return { row, ids: new Map(shots.map((shot, index) => [shot.id, ids[index]!])) };
+            return { row: row!, ids: new Map(shots.map((shot, index) => [shot.id, ids[index]!])) };
         } catch (error) {
             await stories.delete(user.id, started.id).catch(() => undefined);
             throw error;
@@ -756,7 +897,7 @@ export class ProductionService {
         // Shots that played the user's own files have no picture in the account, and need none.
         const shown = (shot: Shot): Shot => row.plan.ownShotIds.includes(shot.id) ? { ...shot, keyframeAssetId: shot.keyframeAssetId ?? shot.id } : shot;
         const warnings = finishedWarnings({ ...story, scenes: story.scenes.map((scene) => ({ ...scene, shots: scene.shots.map(shown) })) }, durationSec);
-        const done = await this.db.joined(user.id, row.id, { ...row.state, joinedSec: durationSec, warnings: [...row.state.warnings, ...warnings] });
+        const done = await this.db.joined(user.id, row.id, { ...row.state, joinedSec: durationSec, finished: { joinedSec: durationSec }, warnings: [...row.state.warnings, ...warnings] });
         if (done) await this.cancelJobs(user, row.id);
         return this.get(user.id, row.id);
     }
@@ -775,7 +916,9 @@ export class ProductionService {
         this.advancing = (async () => {
             do {
                 this.again = false;
-                const ids = await this.db.runningIds();
+                const open = await this.db.open(), ids = open.flatMap(({ id, writing }) => writing ? [] : [id]);
+                // Text takes its time: nothing else waits for it.
+                for (const { id, writing } of open) if (writing) void this.write(id);
                 for (let index = 0; index < ids.length; index += AT_ONCE) await Promise.all(ids.slice(index, index + AT_ONCE).map((item) => this.advance(item)));
             } while (this.again);
         })().finally(() => { this.advancing = null; });
@@ -787,15 +930,13 @@ export class ProductionService {
         const lease = randomUUID();
         const row = await this.db.claim(productionId, lease, LEASE_MS);
         if (!row) return;
+        // Its script has to be written first: whoever does that takes the lease itself.
+        if (row.status === "writing") return this.db.release(productionId, lease);
         const { store, log } = this.deps;
         try {
             const user = await store.getUser(row.userId);
-            // Nothing more starts for an account that is closed, or by a key or app the user has disconnected.
-            if (!user || user.deletedAt || user.suspendedAt || (row.apiKeyId && !(await store.apiKeyUsage(row.apiKeyId, row.userId)))) {
-                await this.save({ row, user: user!, lease }, { status: "stopped" });
-                return;
-            }
-            const pass: Pass = { row, user, lease };
+            const pass: Pass = { row, user: user!, lease };
+            if (!user || await this.isClosed(pass)) return await this.save(pass, { status: "stopped" });
             try {
                 for (;;) {
                     const story = await store.getStory(user.id, row.storyId);
@@ -934,8 +1075,9 @@ export class ProductionService {
         return !open;
     }
 
-    private warn(row: ProductionRow, warning: string): void {
-        if (!row.state.warnings.includes(warning)) row.state.warnings.push(warning);
+    private warn(row: ProductionRow, warning: ProductionWarning): void {
+        const text = JSON.stringify(warning);
+        if (!row.state.warnings.some((known) => JSON.stringify(known) === text)) row.state.warnings.push(warning);
     }
 
     /** One drawing of each person or product that has none, which their shots then follow. */
@@ -951,7 +1093,7 @@ export class ProductionService {
             running: (target) => of(target).item.takes.some(takeIsRunning),
             made: async (target, asset) => asset && edits.updateCast(user, story.id, { kind: of(target).target, id: target, refAssetIds: [asset.id] }),
         });
-        for (const { item } of people) if (this.part(row, "sheet", item.id).gaveUp) this.warn(row, `${item.name} couldn't be drawn beforehand, so ${item.name} may look a little different from shot to shot.`);
+        for (const { item } of people) if (this.part(row, "sheet", item.id).gaveUp) this.warn(row, { code: "look_may_differ", value: item.name });
         return finished;
     }
 
@@ -988,9 +1130,9 @@ export class ProductionService {
             const code = this.part(row, "picture", shot.id).gaveUp;
             if (!near) throw new Halt(undefined, code ?? "PROVIDER_FAILED");
             await edits.updateShot(user, story.id, shot.id, { keyframeAssetId: near.picture });
-            this.warn(row, `Shot ${this.numberOf(now, shot.id)} shows its neighbour's picture, because ${code === "MODERATION_BLOCKED" ? "the safety check refused its own" : "its own couldn't be made"}.`);
+            this.warn(row, { code: "neighbour_picture", shot: this.numberOf(now, shot.id), ...(code === "MODERATION_BLOCKED" ? { refused: true } : {}) });
         }
-        for (const target of row.plan.redo.pictures) if (this.part(row, "picture", target).gaveUp) this.warn(row, `Shot ${this.numberOf(now, target)} keeps its old picture, because the new one couldn't be made.`);
+        for (const target of row.plan.redo.pictures) if (this.part(row, "picture", target).gaveUp) this.warn(row, { code: "old_picture_kept", shot: this.numberOf(now, target) });
         row.plan.redo.pictures = [];
         return true;
     }
@@ -1010,7 +1152,7 @@ export class ProductionService {
             if (description === shot.description) return false;
             await edits.updateShot(user, story.id, shot.id, { description });
             delete row.plan.notes[shot.id];
-            this.warn(row, `The safety check refused shot ${this.numberOf(story, shot.id)}, so it shows something else now: "${description}"`);
+            this.warn(row, { code: "reworded", shot: this.numberOf(story, shot.id), value: description });
             await this.save(pass);
             return true;
         } catch (error) {
@@ -1063,7 +1205,7 @@ export class ProductionService {
         if (!finished) return false;
         for (const target of order) {
             const code = this.part(row, "clip", target).gaveUp;
-            if (code) this.warn(row, `Shot ${this.numberOf(story, target)} is a slowly moving picture, because ${code === "MODERATION_BLOCKED" ? "the safety check refused its clip" : WAITS[code] ? "the credits ran out before its clip" : "its clip couldn't be made"}.`);
+            if (code) this.warn(row, { code: code === "MODERATION_BLOCKED" ? "clip_refused" : WAITS[code] ? "clip_over_limit" : "clip_failed", shot: this.numberOf(story, target) });
         }
         plan.redo.clips = [];
         return true;
@@ -1094,9 +1236,8 @@ export class ProductionService {
             if (length !== shot.durationSec) await edits.updateShot(user, story.id, shot.id, { durationSec: length });
         }
         plan.clipShotIds = plan.clipShotIds.filter((item) => kept.includes(item));
-        const list = (numbers: number[]) => numbers.sort((a, b) => a - b).join(", ");
-        if (short.length) this.warn(row, `Shot ${list(short)}: a slowly moving picture instead of a clip, to stay within the credits.`);
-        if (long.length) this.warn(row, `Shot ${list(long)}: a slowly moving picture, because its line is longer than the longest clip (${Math.max(...storyClipLengths(this.models))} s).`);
+        for (const shot of short.sort((a, b) => a - b)) this.warn(row, { code: "clip_over_limit", shot });
+        for (const shot of long.sort((a, b) => a - b)) this.warn(row, { code: "line_too_long", shot });
     }
 
     private async join(pass: Pass, story: StoryRecord): Promise<boolean> {
@@ -1132,7 +1273,9 @@ export class ProductionService {
 
     private async finish(pass: Pass, story: StoryRecord): Promise<void> {
         const { row } = pass;
-        const [asset] = await this.deps.store.assetsForJobs(this.part(row, "render", "video").jobs.slice(-1));
+        const jobId = this.part(row, "render", "video").jobs.at(-1);
+        const [asset] = jobId ? await this.deps.store.assetsForJobs([jobId]) : [];
+        row.state.finished = { jobId };
         for (const warning of finishedWarnings(story, asset?.durationSec)) this.warn(row, warning);
         row.step = "done";
         row.status = "done";

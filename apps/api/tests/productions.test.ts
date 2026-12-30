@@ -259,7 +259,7 @@ test("a refused picture is described again once, then a neighbour's is shown; a 
     assert.equal(done.script![1]!.shows, "two men argue", "the refused words are gone");
     assert.equal(done.script![2]!.pictureAssetId, done.script![1]!.pictureAssetId, "the shot that stays refused shows its neighbour's picture");
     assert.notEqual(done.script![3]!.pictureAssetId, done.script![2]!.pictureAssetId);
-    assert.ok(done.warnings!.some((warning) => /refused shot 2, so it shows something else/.test(warning)) && done.warnings!.some((warning) => /Shot 3 shows its neighbour's picture/.test(warning)), JSON.stringify(done.warnings));
+    assert.ok(done.warnings!.some((warning) => /Shot 2: the safety check refused it, so it shows something else/.test(warning)) && done.warnings!.some((warning) => /Shot 3: shows its neighbour's picture/.test(warning)), JSON.stringify(done.warnings));
     assert.ok(await spent() <= plan.price!.total);
     assert.ok(prompts(media.tasks).filter((prompt) => prompt.includes("a duel")).length <= 2, "nothing is tried without end");
 });
@@ -271,7 +271,7 @@ test("clips that fail become moving pictures, and a video no picture can be made
     await call("start_video", { id: plan.video.id, maxCredits: 200 });
     const done = await settle(plan.video.id);
     assert.equal(done.video.status, "done");
-    assert.match(done.warnings!.join(" "), /Shot 1 is a slowly moving picture, because its clip couldn't be made/);
+    assert.match(done.warnings!.join(" "), /Shot 1: a slowly moving picture, because its clip couldn't be made/);
     assert.ok(await spent() < plan.price!.total - 40, "the failed clip wasn't charged");
 
     const dark = provider((task) => { if ("prompt" in task) throw new GatewayError("PROVIDER_FAILED", "down"); });

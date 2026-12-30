@@ -218,6 +218,7 @@
     "shots_other": "{{count}} 个镜头",
     "more_other": "还有 {{count}} 个",
     "status": {
+      "writing": "编写中",
       "planned": "方案",
       "running": "制作中",
       "waiting": "等你确认",
@@ -287,10 +288,29 @@
         "another": "我想要另一个版本，请问我哪里要不一样。",
         "animate": "请把它做成一段短视频，先告诉我价格。"
       }
-    }
+    },
+    "writing": "正在编写脚本。方案和价格会显示在这里。",
+    "notWritten": "脚本没有写成。"
   },
   "chatgptDirectory": {
     "subtitle": "一句话生成视频",
     "description": "用自己的话说出想要的内容，ChatGPT 就会用 Fantasmai 制作视频：先写脚本，给你看带价格的方案，再生成图片、AI 片段、配音、字幕和音乐。你可以在对话中查看进度，直接观看成片，还会得到发布文案和话题标签。\n\n适合短视频、知识讲解、产品视频、小短剧和系列内容，支持中文、英语、西班牙语、日语、葡萄牙语等语言。之后可以只改一个镜头、风格或语言，只重新制作有变化的部分。\n\n需要 Fantasmai 账号。制作会使用账号中的积分，在你同意价格之前不会开始。"
+  },
+  "videoWarnings": {
+    "clip_failed": "改为静态图片：片段没能做出来，不收费。",
+    "clip_refused": "改为静态图片：片段未通过安全检查。",
+    "clip_over_limit": "改为静态图片，以免超出你同意的积分。",
+    "line_too_long": "改为静态图片：台词比最长的片段还长。",
+    "neighbour_picture": "使用了相邻镜头的图片：自己的图片没能做出来。",
+    "old_picture_kept": "保留了原来的图片：新图片没能做出来。",
+    "reworded": "未通过安全检查，现在的画面是：“{{value}}”",
+    "voice_missing": "台词只有字幕：没能朗读出来。",
+    "line_cut": "台词的结尾被截断了。",
+    "card_missing": "缺少结尾卡片。",
+    "look_may_differ": "{{value}} 在不同镜头中的样子可能略有不同。",
+    "picture_missing": "没有图片。",
+    "long_caption": "字幕较长，请确认来得及看完。",
+    "length": "时长 {{seconds}}，你要求的是 {{asked}}。",
+    "shots_other": "镜头 {{shots}}：{{text}}"
   }
 }

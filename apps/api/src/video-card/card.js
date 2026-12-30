@@ -62,6 +62,7 @@ export function progress(made, step) {
 export function lookAgainIn(answer, extra) {
     const { status, step } = answer.video ?? {};
     if (status === "running") return step === "render" ? 8 : 5;
+    if (status === "writing") return 5;
     // The assistant may start or change it, or the user's computer appear.
     return status === "planned" || status === "waiting" && extra.waitingFor !== undefined ? 20 : undefined;
 }
@@ -280,11 +281,14 @@ function card() {
         if (answer?.files) return filesBody();
         const { video, price, balance } = /** @type {Answer} */ (answer);
         if (!video) return [];
-        const facts = [t(`status.${video.status}`), clock(video.lengthSec), video.aspectRatio, ...(answer?.script?.length ? [t("shots", { count: answer.script.length })] : []), ...(video.status !== "planned" && video.spentCredits ? [t("spent", { credits: credits(video.spentCredits) })] : [])];
+        const facts = [t(`status.${video.status}`), ...(video.lengthSec ? [clock(video.lengthSec)] : []), video.aspectRatio, ...(answer?.script?.length ? [t("shots", { count: answer.script.length })] : []), ...(video.status !== "planned" && video.status !== "writing" && video.spentCredits ? [t("spent", { credits: credits(video.spentCredits) })] : [])];
         const head = h("div", {}, h("h1", {}, video.title || t("untitled")), text(facts.join(" · ")));
         const actions = (/** @type {(Node | false | null)[]} */ ...items) => h("div", { class: "actions" }, ...items);
         const waits = extra.waitingFor;
+        // Not one shot yet: there is nothing to go on with, only a script to wait for or to try again.
+        const unwritten = !video.lengthSec;
         switch (video.status) {
+            case "writing": return [head, text(t("writing")), actions(answer?.link ? button(t("openPage"), () => openLink(answer?.link)) : null, button(t("stop"), stop))];
             case "planned": {
                 const { picked } = offer(/** @type {Answer} */ (answer), version), tooLittle = balance !== undefined && picked.credits > balance;
                 return [head, ...script(), price ? choices() : null, extra.long && text(t("longVideo")),
@@ -302,8 +306,8 @@ function card() {
                 return [head, pictureGrid(), text(waits === "pictures" ? t("lookAtPictures") : waits === "computer" && extra.long ? t("longVideo") : t(`waits.${waits}`), ""),
                     waits === "pictures" ? actions(button(price?.total ? t("goOnFor", { credits: credits(price.total) }) : t("goOn"), goOn, true), button(t("stop"), stop))
                         : (waits === "renderer" || waits === "credits" || waits === "computer") && actions(button(t("tryAgain"), goOn, true))];
-            case "stopped": return [head, pictureGrid(), text(t("stopped")), actions(button(t("goOn"), goOn, true))];
-            case "failed": return [head, pictureGrid(), text(t("failed")), actions(button(t("tryAgain"), goOn, true))];
+            case "stopped": return [head, pictureGrid(), !unwritten && text(t("stopped")), actions(button(t("goOn"), goOn, true))];
+            case "failed": return [head, pictureGrid(), text(t(unwritten ? "notWritten" : "failed")), actions(button(t("tryAgain"), goOn, true))];
             default: {
                 const words = postText(post), url = video.file?.url;
                 return [head, url ? play(url) : text(t("onComputer")), words && h("textarea", { readonly: true, rows: Math.min(8, words.split("\n").length + Math.floor(words.length / 60)), "aria-label": t("copy") }, words),

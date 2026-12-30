@@ -106,6 +106,8 @@ export type AssetRow = {
     parentAssetIds: string[];
     /** The API key or connected app that made it, if one did. */
     apiKeyId?: string;
+    /** It is a part of a video that one asked for (assetsForJobs, listAssets). */
+    forAgent?: true;
     /**
      * Set for a file its client keeps itself (`keep: false`): it stays out of the Library and the cleanup sweep removes it
      * at this time, unless the client deleted it first.
@@ -586,8 +588,12 @@ function toTask(row: Row): TaskRow {
     };
 }
 
+/** Made for a video that a key or connected app asked for, also when the user agreed to it themself and so pays for it (productions.ts). */
+const FOR_AGENT = "EXISTS (SELECT 1 FROM jobs j JOIN productions p ON p.id = j.production_id WHERE j.id = assets.job_id AND p.made_by_key_id IS NOT NULL)";
+
 function toAsset(row: Row): AssetRow {
     return {
+        ...(row.for_agent === true ? { forAgent: true as const } : {}),
         id: String(row.id),
         userId: String(row.user_id),
         kind: row.kind as AssetKind,
@@ -1906,7 +1912,7 @@ export class Store {
     }
 
     /** The user's stories, the most recently changed first, with their size. */
-    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = ""): Promise<StorySummary[]> {
+    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = "", ids?: string[]): Promise<StorySummary[]> {
         const rows = await this.all(this.db, `SELECT s.id, s.title, s.idea, s.format, s.aspect, s.target_sec, s.step, s.updated_at,
                 (SELECT count(*) FROM story_scenes c WHERE c.story_id = s.id) AS scene_count,
                 (SELECT count(*) FROM story_shots h WHERE h.story_id = s.id) AS shot_count,
@@ -1922,7 +1928,8 @@ export class Store {
             FROM stories s WHERE s.user_id = $1
                 AND ($3::timestamptz IS NULL OR (s.updated_at, s.id) < ($3::timestamptz, $4))
                 AND ($5 = '' OR strpos(lower(s.title), lower($5)) > 0 OR strpos(lower(s.idea), lower($5)) > 0)
-            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search);
+                AND ($6::text[] IS NULL OR s.id = ANY($6::text[]))
+            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search, ids ?? null);
         return rows.map((row) => ({
             id: String(row.id), title: String(row.title), idea: String(row.idea), format: row.format as StorySummary["format"],
             aspect: row.aspect as StorySummary["aspect"], targetSec: Number(row.target_sec), step: row.step as StorySummary["step"],
@@ -2045,7 +2052,7 @@ export class Store {
 
     async assetsForJobs(jobIds: string[]): Promise<AssetRow[]> {
         if (!jobIds.length) return [];
-        return (await this.all(this.db, "SELECT * FROM assets WHERE job_id = ANY($1::text[]) ORDER BY created_at, id", jobIds)).map(toAsset);
+        return (await this.all(this.db, `SELECT *, ${FOR_AGENT} AS for_agent FROM assets WHERE job_id = ANY($1::text[]) ORDER BY created_at, id`, jobIds)).map(toAsset);
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
@@ -2062,7 +2069,7 @@ export class Store {
             where.push("model_id IS DISTINCT FROM 'last-frame'");
             where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
         }
-        if (agentMade) where.push("api_key_id IS NOT NULL AND (source = 'generated' OR kind = 'video')");
+        if (agentMade) where.push(`(api_key_id IS NOT NULL OR ${FOR_AGENT}) AND (source = 'generated' OR kind = 'video')`);
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);
@@ -2072,7 +2079,7 @@ export class Store {
             where.push(`(created_at, id) < ($${params.length - 1}::timestamptz, $${params.length})`);
         }
         params.push(limit);
-        return (await this.all(this.db, `SELECT * FROM assets WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toAsset);
+        return (await this.all(this.db, `SELECT *, ${FOR_AGENT} AS for_agent FROM assets WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toAsset);
     }
 
     // ── Web sync ─────────────────────────────────────────────────────────────

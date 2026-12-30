@@ -951,4 +951,16 @@ export const MIGRATIONS = [
     ALTER TABLE video_recipes ENABLE ROW LEVEL SECURITY;
     ALTER TABLE video_recipe_versions ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Videos asked for in the web app too (videos.ts). A script our text model writes is followed like the rest of the work: status 'writing'.
+    -- request_key: the client's name for one request, so that asking again after a lost answer finds the same video. made_by_key_id: the key
+    -- or app that asked for it, for good; api_key_id is who pays now. marks: what the user noted, such as where it was posted.
+    ALTER TABLE productions ADD COLUMN request_key TEXT;
+    ALTER TABLE productions ADD COLUMN made_by_key_id TEXT;
+    ALTER TABLE productions ADD COLUMN marks JSONB NOT NULL DEFAULT '{}';
+    UPDATE productions SET made_by_key_id = api_key_id;
+    CREATE UNIQUE INDEX productions_request ON productions(user_id, request_key) WHERE request_key IS NOT NULL;
+    DROP INDEX productions_running;
+    CREATE INDEX productions_running ON productions(updated_at) WHERE status IN ('running', 'writing');
+    `,
 ];

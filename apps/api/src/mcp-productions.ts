@@ -1,5 +1,5 @@
 import {
-    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, askWhatNext, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
+    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, askWhatNext, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake, warningLines,
     BUILTIN_BGM_IDS, CAPTION_LOOKS, type AccountRecipe, type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
@@ -7,7 +7,8 @@ import { ADDS, CHANGES, LONG_VIDEO_NOTE, READS, STARTS, agentFile, type Tools } 
 import { assetToContract } from "./serialize";
 import type { ProductionRow } from "./production-store";
 import { SHOWS_CARD } from "./video-card";
-import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
+import { changeVideoInput, finishedVideo, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
+import { ApiError } from "./errors";
 
 const videoId = z.string().min(1).max(100);
 
@@ -64,6 +65,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
             : long ? "The server makes the parts by itself, also when this chat is closed; the video is then joined on the user's computer, in their open web app or by the local app, so one of them has to be open at the end."
                 : "The server finishes it by itself: the user may close this chat, and their phone app gets a message."}`;
         switch (row.status) {
+            case "writing": return `Its script is still being written, also when this chat is closed; nothing else is made or charged yet. Call get_video with this id and waitSeconds ${MAX_WAIT_SEC} until status is "planned", then show the user the plan. Don't call plan_video again for it.`;
             case "planned": {
                 if (!price) return "A model it needs is switched off or has no price now: see list_models, or try again later.";
                 const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version or a shorter video. Only the user can add credits, in Fantasmai itself (account menu).` : "";
@@ -71,8 +73,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
             }
             case "running": return row.step === "render" && row.plan.joinOn === "computer" ? `Everything is made. The local Fantasmai app joins it now on the user's computer.${long ? "" : " If it doesn't within a few minutes, the server does."} Call get_video there.` : wait;
             case "waiting": return row.waitingFor === "computer" && !row.plan.ownShotIds.length ? WAITING_LONG : WAITING[row.waitingFor!];
-            case "stopped": return "Stopped. What was made is kept, and only that was charged. start_video with this id makes the rest; change_video changes it first.";
-            case "failed": return `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
+            case "stopped": return row.state.writing ? "Stopped before its script was written. start_video with this id has the rest written; plan_video starts another." : "Stopped. What was made is kept, and only that was charged. start_video with this id makes the rest; change_video changes it first.";
+            case "failed": return row.state.writing ? "Its script couldn't be written. start_video with this id tries again; or write the script yourself and give it to plan_video, which is free." : `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
             case "done": {
                 const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
                 const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}"${row.plan.recipe ? `, recipeId "${row.plan.recipe.id}" and the new inputs` : ""}, its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
@@ -88,37 +90,40 @@ export function registerProductionTools({ server, run, runForCard, services, use
         const shots = videoShots(story);
         const clips = new Set(clipsToMake(story, plan).map((shot) => shot.id));
         const [usage, balance] = await Promise.all([store.productionUsage(row.id), store.balance(user.id)]);
-        const { spent, most } = productionMoney(row, usage);
+        const { spent, most, script: draft } = productionMoney(row, usage);
         const planned = row.status === "planned";
         const left = productionPrice(story, plan, models);
-        const script = planned && !state.draftCounted ? state.draftCredits : 0;
+        const script = planned ? draft : 0;
         const price = left && { ...Object.fromEntries(Object.entries(left).filter(([key, value]) => value && key !== "total")), ...(script ? { script } : {}), total: left.total + script };
         const base = { ...plan, clipShotIds: undefined };
         const versions = planned && !plan.ownShotIds.length ? productionOffers(story, base, models).map((offer) => ({ ...offer, credits: offer.credits + script })) : [];
         const count = (missing: Shot[], total: number) => `${total - missing.length} of ${total}`;
         const making = row.status === "running" || row.status === "waiting";
         const lines = shots.filter((shot) => shotVoiceLine(shot));
-        const [rendered] = row.status === "done" ? await store.assetsForJobs(state.parts["render:video"]?.jobs.slice(-1) ?? []) : [];
+        const last = finishedVideo(state), done = row.status === "done";
+        const [rendered] = last?.jobId ? await store.assetsForJobs([last.jobId]) : [];
         const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
         const like = planned && plan.formatId ? await services.formats.find(user.id, plan.formatId) : undefined;
         const lengths = like || details ? plannedShotLengths(story, plan, models) : [];
-        const warnings = planned ? [...state.warnings, ...(serverCanJoin(story, plan, models) || plan.ownShotIds.length ? [] : [`${LONG_VIDEO_NOTE} Tell the user before they agree to the price.`]), ...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
+        const known = warningLines(state.warnings);
+        const warnings = planned ? [...known, ...(serverCanJoin(story, plan, models) || plan.ownShotIds.length ? [] : [`${LONG_VIDEO_NOTE} Tell the user before they agree to the price.`]), ...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
             lengthSec: plannedLength(story, plan, models), shots: shots.length, firstSec: lengths[0] ?? 0, words: spokenWords(lines.map((shot) => shotVoiceLine(shot)).join(" ")),
-        }, Math.min(...storyClipLengths(models))) : [])] : state.warnings;
+        }, Math.min(...storyClipLengths(models))) : [])] : known;
         const long = !serverCanJoin(story, plan, models);
-        const showPictures = details || planned || row.waitingFor === "pictures";
+        const showPictures = (details || planned || row.waitingFor === "pictures") && shots.length > 0;
         return {
             video: {
                 id: row.id, storyId: story.id, title: story.title, status: row.status, ...(making ? { step: row.step } : {}), kind: plan.kind, version: plan.version,
                 ...(plan.recipe ? { recipe: plan.recipe } : {}),
-                aspectRatio: story.aspect, language: story.contentLocale, lengthSec: round(state.joinedSec ?? rendered?.durationSec ?? plannedLength(story, plan, models)),
+                aspectRatio: story.aspect, language: story.contentLocale, lengthSec: round((done ? last?.joinedSec ?? rendered?.durationSec : undefined) ?? plannedLength(story, plan, models)),
                 ...(making ? { made: {
                     pictures: count(picturesToMake(story, plan), shots.length - plan.ownShotIds.length), voices: count(voicesToMake(story), lines.length),
                     ...(plan.clipShotIds.length ? { clips: count(clipsToMake(story, plan), plan.clipShotIds.length) } : {}),
                 } } : {}),
                 ...(plan.season ? { season: details ? plan.season : plan.season.title } : {}), ...(plan.episode ? { episode: plan.episode } : {}),
-                ...(file ? { file } : {}),
-                ...(row.status === "done" && !file ? { onUsersComputer: true } : {}),
+                // While another version is planned or made, the finished one stays.
+                ...(file ? done ? { file } : { earlierFile: file } : {}),
+                ...(done && !file ? { onUsersComputer: true } : {}),
                 ...(row.errorCode ? { errorCode: row.errorCode, message: i18n.t(`errors:${row.errorCode}`) } : {}),
                 spentCredits: spent, ...(most === undefined ? {} : { maxCredits: most }),
             },
@@ -137,8 +142,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
             ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id, ...(plan.recipe ? { recipeId: plan.recipe.id } : {}) } } : {}),
             // For the local app, which joins it with the user's own files.
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
-            // Its page in the web app: the pictures as they are made, then the video.
-            ...(planned ? {} : { link: services.appLink.made(story.id) }),
+            // Its page in the web app: the plan with its price, the pictures as they are made, then the video.
+            link: services.appLink.made(story.id),
             next: next({ row, most, price, balance: balance.available, long }),
         };
     };
@@ -156,7 +161,13 @@ export function registerProductionTools({ server, run, runForCard, services, use
             + "A good script: shot 1 stops the scroll in under 3 seconds of speech; 5-8 shots for 30 s; one clear action and one short sentence (at most 14 words) per shot; describe people, places and light so exactly that each picture stands alone; the last line pays off the first. Put people and products that return in cast, with the user's photos as refAssetIds if there are any.",
         inputSchema: planVideoInput,
         annotations: ADDS, _meta: SHOWS_CARD,
-    }, (input) => runForCard(async () => show(await productions.plan(user, input, options), true)));
+    }, (input, extra) => runForCard(async () => {
+        const row = await productions.plan(user, input, { ...options, waitMs: MAX_WAIT_SEC * 1000, signal: extra.signal });
+        if (row.status !== "failed" || !row.state.writing) return show(row, true);
+        // The assistant hears at once why, and nothing half-planned stays behind.
+        await productions.dropUnwritten(row);
+        throw new ApiError(row.errorCode ?? "INTERNAL", row.state.writing.fields);
+    }));
 
     server.registerTool("start_video", {
         title: "Make the video",
@@ -180,6 +191,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
         for (;;) {
             const row = await productions.get(user.id, id);
             const left = deadline - Date.now();
+            if (row.status === "writing" && left > 0) return show(await productions.written(row, left, extra.signal), true);
             if (row.status !== "running" || joining(row) || left <= 0 || extra.signal.aborted) return show(row, script);
             await new Promise((resolve) => setTimeout(resolve, Math.min(left, 2000)));
         }

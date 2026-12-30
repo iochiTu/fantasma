@@ -225,6 +225,7 @@
     "more_one": "mais {{count}}",
     "more_other": "mais {{count}}",
     "status": {
+      "writing": "Sendo escrito",
       "planned": "Plano",
       "running": "Em produção",
       "waiting": "Esperando você",
@@ -294,10 +295,30 @@
         "another": "Quero outra versão. Pergunte o que deve mudar.",
         "animate": "Transforme em um clipe de vídeo curto. Diga o preço antes."
       }
-    }
+    },
+    "writing": "O roteiro está sendo escrito. O plano e o preço aparecem aqui.",
+    "notWritten": "Não foi possível escrever o roteiro."
   },
   "chatgptDirectory": {
     "subtitle": "Vídeos com uma única frase",
     "description": "Diga com as suas palavras o que você quer, e o ChatGPT faz o vídeo com o Fantasmai: escreve o roteiro, mostra o plano com o preço e depois cria as imagens, os clipes de IA, as vozes, as legendas e a música. Você acompanha no chat, assiste ali ao vídeo pronto e recebe um texto e hashtags para publicar.\n\nServe para shorts, explicações, vídeos de produtos, pequenos dramas e séries, em português, inglês, espanhol, japonês, chinês e outros idiomas. Depois você pode mudar um plano, o visual ou o idioma, e só o que muda é feito de novo.\n\nVocê precisa de uma conta do Fantasmai. A criação usa os créditos dela, e nada começa antes de você aceitar o preço."
+  },
+  "videoWarnings": {
+    "clip_failed": "imagem parada: o clipe não pôde ser criado e não foi cobrado.",
+    "clip_refused": "imagem parada: a verificação de segurança recusou o clipe.",
+    "clip_over_limit": "imagem parada, para não passar dos créditos que você aceitou.",
+    "line_too_long": "imagem parada: a fala é mais longa que o maior clipe.",
+    "neighbour_picture": "mostra a imagem do plano ao lado: a dele não pôde ser criada.",
+    "old_picture_kept": "mantém a imagem antiga: a nova não pôde ser criada.",
+    "reworded": "a verificação de segurança recusou, então agora mostra: “{{value}}”",
+    "voice_missing": "o texto está só na legenda: não pôde ser lido em voz alta.",
+    "line_cut": "o final da fala ficou cortado.",
+    "card_missing": "Falta o cartão final.",
+    "look_may_differ": "{{value}} pode parecer um pouco diferente de um plano para outro.",
+    "picture_missing": "não tem imagem.",
+    "long_caption": "a legenda é longa; veja se dá tempo de ler.",
+    "length": "Tem {{seconds}}; você pediu {{asked}}.",
+    "shots_one": "Plano {{shots}}: {{text}}",
+    "shots_other": "Planos {{shots}}: {{text}}"
   }
 }
