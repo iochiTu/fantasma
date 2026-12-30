@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { RECIPE_SECRET as SECRETS, RECIPE_TEXT_LIMITS } from "@fantasmai/contracts";
+import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET as SECRETS, RECIPE_TEXT_LIMITS } from "@fantasmai/contracts";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { strToU8, unzipSync, zipSync } from "fflate";
@@ -125,9 +125,9 @@ export const isWritten = (host: string, hosts: ReadonlySet<string>): boolean => 
 export const commandsIn = (steps: string): string[] => [...new Set([...steps.matchAll(/(?:^|`)[ \t]*(?:(?:\d+\.|[-*])[ \t]+)?(?:[$>][ \t]+)?((?:sudo|npx|npm|pnpm|yarn|pip3?|python3?|node|curl|wget|brew|winget|choco|apt(?:-get)?|git|powershell|pwsh|cmd|bash|sh|iwr|irm|iex|ffmpeg|blender|manim)(?:\.exe)?[ \t]+[^\n`]+)/gm)].map((match) => match[1]!.trim().slice(0, 160)))].slice(0, 8);
 
 const PRIVATE: [RegExp, (found: string) => string][] = [
-    [/(?:[A-Za-z]:[\\/]+|\/)(?:Users|home)[\\/]+[^\\/\s"'`<>]+/, (found) => `a path with the user's name on it ("${found}"): write what goes there instead`],
-    [/[\w.+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i, (found) => `an email address (${found})`],
-    [/\b(?:m|l|v|st|f|pv|sb|job|a)_[0-9a-f]{8,}\b/, (found) => `an id that means nothing in another video (${found}): write what goes there, such as m_photo`],
+    [RECIPE_PATH, (found) => `a path with the user's name on it ("${found}"): write what goes there instead`],
+    [RECIPE_EMAIL, (found) => `an email address (${found})`],
+    [RECIPE_FILE_ID, (found) => `an id that means nothing in another video (${found}): write what goes there, such as m_photo`],
 ];
 
 /** What shouldn't be in a recipe, or is missing from it. `texts`: its steps and text files, by name. */

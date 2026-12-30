@@ -180,3 +180,24 @@ test("inputs count however their names are written, and a refusal names those th
     assert.match(wrong.hint!, /names the recipe asks for/);
     assert.deepEqual((await refused("save_account_recipe", { recipe: { ...city, title: "Twice", inputs: [{ name: "city" }, { name: "City" }] }, summary: "x" })).error.fields, { recipe: ["recipe_input_names"] });
 });
+
+test("what is private or belongs to one episode is refused by name, and contact details are asked about", async () => {
+    const { call, refused } = await agent();
+    let n = 0;
+    const save = (steps: string, more: Partial<Recipe> = {}) => ({ recipe: { ...city, title: `Recipe ${++n}`, steps, ...more }, summary: "First version" });
+    for (const [steps, what] of [
+        ["Open with C:\\Users\\anna\\logo.png on black", "a file path (C:\\Users\\anna)"], ["Files:\n/home/anna/intro.mp4", "a file path (/home/anna)"],
+        ["End with https://example.com/me?x=1 on screen", "a link (https://example.com/me?x=1)"], ["Begin with a_0123abcd-1111", "the id of one file or video (a_0123abcd)"],
+        ["Use sk-abcdefghijklmnopqrstuvwxyz", "an access key"],
+    ] as const) assert.deepEqual((await refused("save_account_recipe", save(steps))).error.fields, { steps: [`recipe_private: ${what}`] }, steps);
+    assert.deepEqual((await refused("save_account_recipe", save("Two clues", { inputs: [{ name: "https://example.com" }] }))).error.fields, { inputs: ["recipe_private: a link (https://example.com)"] });
+
+    for (const steps of ["Compare work/home/school life", "In 9:16, 1080x1920, from 2026-12-30, at 0:05 and 0:10, 3 clues in 20 s", "Say 100 000 000 people live there"]) {
+        assert.equal((await call<Saved & { warnings?: string[] }>("save_account_recipe", save(steps))).warnings, undefined, steps);
+    }
+    for (const [steps, what] of [["Close with anna@example.com", "an email address (anna@example.com)"], ["Call +49 30 1234567 to book", "a phone number (+49 30 1234567)"], ["Call (555) 123-4567 now", "a phone number ((555) 123-4567)"]] as const) {
+        const saved = await call<Saved & { warnings: string[] }>("save_account_recipe", save(steps));
+        assert.ok(saved.warnings[0]!.startsWith(`steps has ${what}.`), saved.warnings[0]);
+        assert.match(saved.next, /Go through warnings/);
+    }
+});

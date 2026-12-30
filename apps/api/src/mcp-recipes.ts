@@ -69,9 +69,10 @@ export function registerRecipeTools({ server, services, user, run }: Tools) {
             recipe.defaults = { ...recipeSettings(story, video, music?.modelId), ...recipe.defaults };
             if (video.plan.formatId) recipe.formatId = video.plan.formatId;
         }
+        const saved = await recipes.save(user.id, recipe, summary, edit);
         return {
-            ...await recipes.save(user.id, recipe, summary, edit), ...(recipe.defaults ? { defaults: recipe.defaults } : {}),
-            next: `Tell the user the name and what was saved privately. ${recipe.defaults ? `Every new episode begins with defaults${fromVideoId ? ", most of them taken from that video" : ""}: if one was meant for a single episode, save again without it. ` : ""}A new chat connected to this account can find it by name. Saving never starts a video.`,
+            ...saved, ...(recipe.defaults ? { defaults: recipe.defaults } : {}),
+            next: `Tell the user the name and what was saved privately. ${saved.warnings ? "Go through warnings with them. " : ""}${recipe.defaults ? `Every new episode begins with defaults${fromVideoId ? ", most of them taken from that video" : ""}: if one was meant for a single episode, save again without it. ` : ""}A new chat connected to this account can find it by name. Saving never starts a video.`,
         };
     }));
 

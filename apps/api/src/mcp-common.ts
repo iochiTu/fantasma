@@ -62,7 +62,7 @@ const ISSUE_HINTS: Record<string, string> = {
     recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
     recipe_inputs: "Give inputs under the names the recipe asks for, listed in the error. Take the values from the user's request, and ask only for what they left out.",
     recipe_input_names: "Two inputs of the recipe have the same name. Give each its own.",
-    recipe_private: "Leave credentials, file paths, private links and episode-specific file references out of the reusable directions.",
+    recipe_private: "A recipe is for any episode, so what the error names has to go: write what belongs there instead, such as \"the user's logo\".",
     // What zod calls a value of the wrong kind or size.
     too_small: "It is missing, empty or too small.",
     too_big: "It is too long or too large.",

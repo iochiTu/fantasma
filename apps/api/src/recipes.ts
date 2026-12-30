@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RECIPE_SECRET, accountRecipeSchema, type AccountRecipe } from "@fantasmai/contracts";
+import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, accountRecipeSchema, type AccountRecipe } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 
@@ -8,6 +8,16 @@ const timestamp = (value: unknown) => new Date(value as Date | string).toISOStri
 const revision = (row: Row) => ({
     version: Number(row.version), summary: String(row.summary), savedAt: timestamp(row.created_at),
 });
+/** What may never be in a recipe, and what is only worth a second look. A key isn't repeated in the answer. */
+const PRIVATE: [RegExp, string][] = [[RECIPE_SECRET, "an access key"], [/https?:\/\/[^\s"'<>]+|data:\w+\/[\w+.-]+/i, "a link"], [RECIPE_PATH, "a file path"], [RECIPE_FILE_ID, "the id of one file or video"]];
+const PHONE = /(?<![\w.:/-])(?:\+\d[\d\s().-]{7,17}\d|\(?\d{3}\)?[\s.-]\d{3,4}[\s.-]\d{4})(?![\w:])/;
+const CONTACTS: [RegExp, string][] = [[RECIPE_EMAIL, "an email address"], [PHONE, "a phone number"]];
+/** The texts in a value, however deep. */
+const textsIn = (value: unknown): string[] => typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(textsIn) : [];
+const found = (patterns: [RegExp, string][], fields: Record<string, unknown>) => Object.entries(fields).flatMap(([field, value]) => patterns.flatMap(([pattern, what]) => {
+    const text = textsIn(value).map(item => pattern.exec(item)?.[0]).find(Boolean);
+    return text ? [{ field, what: pattern === RECIPE_SECRET ? what : `${what} (${text.slice(0, 80)})` }] : [];
+}));
 export type RecipeEdit = { id: string; expectedVersion: number };
 /** Accents and case don't count, and Chinese or Japanese is taken apart too, though it has no spaces. */
 const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -66,8 +76,9 @@ export class RecipeService {
         const names = recipe.inputs?.map(input => input.name.toLowerCase()) ?? [];
         if (new Set(names).size !== names.length) throw refuse("recipe_input_names");
         const { formatId, exampleVideoId, ...directions } = recipe;
-        const text = JSON.stringify([directions, summary]);
-        if (RECIPE_SECRET.test(text) || /https?:\/\/|data:\w+\/|[\\/](?:users|home)[\\/]|\b(?:m|st|job|a|pv)_[0-9a-f]{8,}\b/i.test(text)) throw refuse("recipe_private");
+        const texts = { ...directions, summary }, hidden = found(PRIVATE, texts);
+        if (hidden.length) throw new ApiError("VALIDATION_FAILED", Object.fromEntries([...new Set(hidden.map(({ field }) => field))].map(field => [field, hidden.filter(item => item.field === field).map(({ what }) => `recipe_private: ${what}`)])));
+        const warnings = found(CONTACTS, texts).map(({ field, what }) => `${field} has ${what}. Every episode would repeat it: ask the user whether it belongs in the recipe, or make it an input.`);
         const id = edit?.id ?? `vr_${randomUUID()}`, version = (edit?.expectedVersion ?? 0) + 1;
         return this.db.transaction(async tx => {
             // Serialize with account removal as well as other saves using the same title.
@@ -94,7 +105,7 @@ export class RecipeService {
             }
             await tx.query("INSERT INTO video_recipe_versions (recipe_id, version, content, summary, created_at) VALUES ($1,$2,$3::jsonb,$4,$5)",
                 [id, version, JSON.stringify(recipe), summary, at]);
-            return { id, version, title: recipe.title, savedAt: at };
+            return { id, version, title: recipe.title, savedAt: at, ...(warnings.length ? { warnings } : {}) };
         });
     }
 

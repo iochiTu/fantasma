@@ -7,6 +7,11 @@ import { STORY_LIMITS } from "./story";
 // Same text fields in local RECIPE.md and account recipes.
 export const RECIPE_TEXT_LIMITS = { title: 80, description: 400, steps: 30_000 } as const;
 export const RECIPE_SECRET = /\b(?:fm_[\w-]{20,}|sk-[\w-]{20,}|AIza[\w-]{30,}|gh[pousr]_\w{30,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+/** A path with the user's name on it; "work/home/school" isn't one. */
+export const RECIPE_PATH = /(?<!\w)(?:[A-Za-z]:)?[\\/]+(?:[Uu]sers|home)[\\/]+[^\\/\s"'`<>]+/;
+export const RECIPE_EMAIL = /[\w.+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i;
+/** The id of one file, video, study, format or job. */
+export const RECIPE_FILE_ID = /\b(?:m|l|v|st|f|pv|sb|job|a)_[0-9a-f]{8,}\b/;
 
 const label = z.string().trim().min(1);
 export const accountRecipeId = label.describe("Private account recipe id from list_account_recipes.");
