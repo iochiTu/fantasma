@@ -3,7 +3,7 @@ import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
     brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, hasPicture, joiningCredits, lengthForVoice, naturalShotSeconds, pictureToWaitFor, picturesToMake, planFormatInput, plannedLength, productionPrice,
     seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
-    accountRecipeId, recipeNeeds, recipeVersion, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
+    accountRecipeId, recipeNeeds, recipeVersion, type AccountRecipe, type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
@@ -99,7 +99,7 @@ export const planVideoInput = {
     recipeVersion: recipeVersion.optional().describe("Pin the exact version you read with recipeId."),
     recipeAdaptation: z.string().trim().min(1).optional().describe("Only for an alternative the user agreed to for this episode. State what replaces a missing technique or source. Never change the stored recipe."),
     inputs: z.record(z.string(), z.string().trim().min(1)).optional().describe("Episode values by recipe input name. Use them in your script."),
-    storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
+    storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made. An episode of a recipe keeps its recipe, version and inputs."),
 };
 const planSchema = z.object(planVideoInput).strict();
 export type PlanVideoInput = z.input<typeof planSchema>;
@@ -250,6 +250,15 @@ const openingOf = (story: Pick<StoryRecord, "cast">, { description, camera, voic
 /** What is said last in a video, for the one that goes on from it. */
 const lastLines = (story: StoryRecord) => videoShots(story).map(shotVoiceLine).filter(Boolean).slice(-2).join(" ");
 
+/** An episode's values for its recipe's inputs. `kept` are those it had with another version. */
+function episodeInputs({ inputs: fields = [] }: AccountRecipe, given: Record<string, string> = {}, kept: Record<string, string> = {}): Record<string, string> {
+    const values = { ...Object.fromEntries(Object.entries(kept).filter(([name]) => fields.some((field) => field.name === name))), ...given };
+    const missing = fields.filter((field) => !field.optional && !Object.hasOwn(values, field.name));
+    const unknown = Object.keys(values).filter((name) => !fields.some((field) => field.name === name));
+    if (missing.length || unknown.length) throw refuse("inputs", "recipe_inputs: " + [...missing.map((field) => field.name), ...unknown].join(", "));
+    return values;
+}
+
 /** What a format says about a whole video. What the assistant gives counts more. */
 function likeFormat(format: VideoFormat) {
     const targetSec = formatLength(format);
@@ -280,37 +289,20 @@ export class ProductionService {
 
     /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
     async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
-        const episodeRequest = planSchema.parse(input);
-        const { recipeId, recipeVersion, inputs = {}, recipeAdaptation } = episodeRequest;
-        if (!recipeId && (recipeVersion || episodeRequest.inputs || recipeAdaptation)) throw refuse("recipeId", "no_such_recipe");
-        const saved = recipeId ? await this.deps.recipes.read(user.id, recipeId, recipeVersion) : undefined;
-        const recipe = saved?.recipe;
-        if (recipe) {
-            const fields = recipe.inputs ?? [];
-            const missing = fields.filter(field => !field.optional && !Object.hasOwn(inputs, field.name));
-            const unknown = Object.keys(inputs).filter(name => !fields.some(field => field.name === name));
-            if (missing.length || unknown.length) throw refuse("inputs", "recipe_inputs: " + [...missing.map(field => field.name), ...unknown].join(", "));
-            if (!episodeRequest.script) throw refuse("script", "recipe_script");
-            if (recipe.formatId && episodeRequest.formatId && recipe.formatId !== episodeRequest.formatId) throw refuse("formatId", "recipe_format");
-            if (!recipeAdaptation) {
-                const needs = recipeNeeds(recipe);
-                const shots = episodeRequest.script.scenes.flatMap(scene => scene.shots);
-                const local = shots.some(shot => shot.videoOnComputer);
-                const hasClip = local || shots.some(shot => shot.videoAssetId);
-                if (needs.localFiles && !local) throw refuse("recipeId", "recipe_local");
-                if (needs.preparedClip && !hasClip) throw refuse("recipeId", "recipe_graphics");
-                if (needs.footage && !hasClip) throw refuse("recipeId", "recipe_footage");
-            }
-        }
-        const given = recipe ? planSchema.parse({
-            ...recipe.defaults, ...episodeRequest,
-            ...(recipe.formatId ? { formatId: recipe.formatId } : {}),
-            ...(recipe.defaults?.look ? { look: { ...recipe.defaults.look, ...episodeRequest.look } } : {}),
-        }) : episodeRequest;
+        const asked = planSchema.parse(input);
         const { stories, edits, formats, brands } = this.deps;
-        const like = given.formatId ? await formats.get(user.id, given.formatId, "formatId") : undefined;
+        const before = asked.storyId ? (await this.db.ofStory(user.id, asked.storyId))?.plan : undefined;
+        const { recipe, used, goesOn } = await this.episodeRecipe(user, asked, before);
+        // A story that follows this recipe already has its settings, with what the user changed for this episode.
+        const given = goesOn && before ? { kind: before.kind, version: before.version, ...asked } : recipe ? planSchema.parse({
+            ...recipe.defaults, ...asked, ...(recipe.defaults?.look ? { look: { ...recipe.defaults.look, ...asked.look } } : {}),
+        }) : asked;
+        const formatId = given.formatId ?? recipe?.formatId;
+        const followed = formatId ? await formats.get(user.id, formatId, "formatId") : undefined;
+        // Its lines go on being kept from repeating the original's; the format's own settings aren't put on it again.
+        const like = followed ?? (goesOn && before?.formatId ? await formats.find(user.id, before.formatId) : undefined);
         if (like) await formats.refuseCopies(user, like, scriptTexts(given), apiKeyId);
-        const request = like ? { ...likeFormat(like.format), ...given } : given;
+        const request = followed && !goesOn ? { ...likeFormat(followed.format), ...given } : given;
         const earlier = request.previousVideoId ? await this.before(user.id, request.previousVideoId) : undefined;
         const template = request.template ? { ...VIDEO_TEMPLATES[request.template], ...VIDEO_TEMPLATE_PLANS[request.template] } : undefined;
         const kind = request.kind ?? template?.kind ?? earlier?.plan.kind ?? "short", usual = PRODUCTION_DEFAULTS[kind];
@@ -370,7 +362,7 @@ export class ProductionService {
                 userId: user.id, apiKeyId, storyId, state,
                 plan: {
                     ...base, clipShotIds, ...(like ? { formatId: like.id } : {}),
-                    ...(saved ? { recipe: { id: saved.id, version: saved.version, title: saved.recipe.title, inputs, adaptation: recipeAdaptation } } : {}),
+                    ...(used ? { recipe: used } : {}),
                     ...(openings ? { openings } : {}), ...(season ? { season } : {}), ...(episode ? { episode } : {}),
                     notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p",
                 },
@@ -380,6 +372,36 @@ export class ProductionService {
             if (started) await stories.delete(user.id, started.id).catch(() => undefined);
             throw error;
         }
+    }
+
+    /**
+     * The recipe an episode follows. Planned again, it keeps the one it has, with its version and values (`goesOn`), even once that recipe was
+     * changed or deleted. Refused when something the recipe can't do without is missing, unless the user agreed to do without it this once.
+     */
+    private async episodeRecipe(user: UserRow, { recipeId, recipeVersion, inputs, recipeAdaptation, script, storyId, formatId }: z.infer<typeof planSchema>, before?: ProductionPlan): Promise<{ recipe?: AccountRecipe; used?: ProductionPlan["recipe"]; goesOn?: boolean }> {
+        const id = recipeId ?? before?.recipe?.id;
+        if (!id) {
+            if (recipeVersion || inputs || recipeAdaptation) throw refuse("recipeId", "no_such_recipe");
+            return {};
+        }
+        const kept = before?.recipe?.id === id ? before.recipe : undefined;
+        const same = kept && (!recipeVersion || recipeVersion === kept.version);
+        const saved = same ? undefined : await this.deps.recipes.read(user.id, id, recipeVersion);
+        const recipe = saved?.recipe, adaptation = recipeAdaptation ?? kept?.adaptation;
+        const used = same ? { ...kept, inputs: { ...kept.inputs, ...inputs }, adaptation }
+            : { id, version: saved!.version, title: recipe!.title, requires: recipe!.requires, inputs: episodeInputs(recipe!, inputs, kept?.inputs), adaptation };
+        const itsFormat = recipe ? recipe.formatId : before?.formatId;
+        if (itsFormat && formatId && itsFormat !== formatId) throw refuse("formatId", "recipe_format");
+        const shots = script?.scenes.flatMap((scene) => scene.shots), written = shots || !storyId ? [] : storyShots(await this.deps.stories.get(user.id, storyId));
+        if (!shots && !written.length) throw refuse("script", "recipe_script");
+        if (!adaptation) {
+            const needs = recipeNeeds(used), local = shots?.some((shot) => shot.videoOnComputer) ?? false;
+            const hasClip = local || (shots?.some((shot) => shot.videoAssetId) ?? written.some((shot) => shot.clipAssetId));
+            if (needs.localFiles && !local) throw refuse("recipeId", "recipe_local");
+            if (needs.preparedClip && !hasClip) throw refuse("recipeId", "recipe_graphics");
+            if (needs.footage && !hasClip) throw refuse("recipeId", "recipe_footage");
+        }
+        return { recipe, used, goesOn: Boolean(kept) };
     }
 
     /** The video another one goes on from, with its story. */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createdApiKeySchema } from "@fantasmai/contracts";
-import { agent, connect, type Refusal } from "./production-helpers.ts";
+import { agent, connect, shot, type Refusal, type Video } from "./production-helpers.ts";
 
 /** Recipes in the account (recipes.ts): a format saved in one chat, found and used from another. */
 
@@ -91,4 +91,66 @@ test("a recipe is found whatever the user calls it, and only in its own account"
     for (const [name, args] of [["read_account_recipe", { id }], ["delete_account_recipe", { id, expectedVersion: 1 }], ["save_account_recipe", { recipe: city, summary: "Mine", edit: { id, expectedVersion: 1 } }]] as const) {
         assert.deepEqual((await stranger.refused(name, args)).error.fields, { recipe: ["no_such_recipe"] }, name);
     }
+});
+
+const lisbon = {
+    brief: "Guess the city: Lisbon", inputs: { city: "Lisbon" },
+    script: { title: "Which city?", scenes: [{ shots: [
+        shot("A yellow tram climbs a narrow street", "Three clues. One city."), shot("Blue tiles on an old wall", "Its walls are blue."),
+        shot("A red bridge in the fog", "Its bridge has a twin."), shot("Rooftops above a wide river", "Lisbon."),
+    ] }] },
+};
+type Episode = Video & { video: { language: string; recipe?: { id: string; version: number; inputs: Record<string, string>; adaptation?: string } } };
+
+test("an episode keeps its recipe when its story is planned again", async () => {
+    const { s, me, call, refused, settle, spent } = await agent();
+    const { id } = await call<Saved>("save_account_recipe", { recipe: city, summary: "First version" });
+    const plan = await call<Episode>("plan_video", { ...lisbon, recipeId: id, recipeVersion: 1, language: "es" });
+    assert.deepEqual([plan.video.recipe, plan.video.version, plan.video.language], [{ id, version: 1, title: city.title, inputs: { city: "Lisbon" } }, "pictures", "es"]);
+    assert.equal(await spent(), 0);
+
+    // The recipe moves on; the episode stays with the version it was planned with.
+    await call("save_account_recipe", { recipe: { ...city, defaults: { ...city.defaults, language: "en", version: "all_clips" } }, summary: "More motion", edit: { id, expectedVersion: 1 } });
+    for (const more of [{}, { recipeId: id }]) {
+        const again = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: plan.video.storyId, ...more });
+        assert.deepEqual([again.video.recipe, again.video.version, again.video.language, again.price!.total], [plan.video.recipe, "pictures", "es", plan.price!.total]);
+    }
+    // Asked for, it takes the new version, with its values and without undoing what was wanted only here.
+    const newer = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: plan.video.storyId, recipeVersion: 2 });
+    assert.deepEqual([newer.video.recipe!.version, newer.video.recipe!.inputs, newer.video.language, newer.video.version], [2, { city: "Lisbon" }, "es", "pictures"]);
+
+    const last = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: plan.video.storyId, recipeId: id, recipeVersion: 1 });
+    await call("start_video", { id: last.video.id, maxCredits: last.price!.total });
+    const done = await settle(last.video.id);
+    assert.equal(done.video.status, "done", JSON.stringify(done));
+    assert.ok(done.video.spentCredits <= last.price!.total);
+    assert.doesNotMatch(done.next, /offer to save it as a recipe/);
+    const first = await call<Read>("read_account_recipe", { id, version: 1 });
+    assert.deepEqual([first.produced, first.latestVideoId], [true, last.video.id]);
+
+    // It outlives its recipe.
+    await call("delete_account_recipe", { id, expectedVersion: 2 });
+    const kept = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: plan.video.storyId });
+    assert.equal(kept.video.recipe!.version, 1);
+    assert.equal((await s.services.stories.get(me.user.id, plan.video.storyId)).contentLocale, "es");
+    assert.deepEqual((await refused("plan_video", { ...lisbon, recipeId: id })).error.fields, { recipe: ["no_such_recipe"] });
+});
+
+test("what a recipe can't do without is asked for, also when an episode is planned again", async () => {
+    const { call, refused, spent } = await agent();
+    const { id } = await call<Saved>("save_account_recipe", { recipe: { ...city, requires: ["custom_graphics"] }, summary: "With an animated map" });
+    assert.deepEqual((await refused("plan_video", { ...lisbon, recipeId: id })).error.fields, { recipeId: ["recipe_graphics"] });
+    assert.deepEqual((await refused("plan_video", { brief: lisbon.brief, recipeId: id, inputs: lisbon.inputs })).error.fields, { script: ["recipe_script"] });
+    const plan = await call<Episode>("plan_video", { ...lisbon, recipeId: id, recipeAdaptation: "Pictures instead of the map" });
+    const again = await call<Episode>("plan_video", { ...lisbon, storyId: plan.video.storyId });
+    assert.equal(again.video.recipe!.adaptation, "Pictures instead of the map", "agreed for this episode");
+
+    // A story made another way can follow a recipe without a new script.
+    const other = await call<Episode>("plan_video", { ...lisbon, inputs: undefined });
+    assert.equal(other.video.recipe, undefined);
+    assert.deepEqual((await refused("plan_video", { brief: lisbon.brief, storyId: other.video.storyId, recipeId: id, inputs: lisbon.inputs })).error.fields, { recipeId: ["recipe_graphics"] });
+    const simple = await call<Saved>("save_account_recipe", { recipe: { ...city, title: "City quiz" }, summary: "Without the map" });
+    const linked = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: other.video.storyId, recipeId: simple.id, inputs: lisbon.inputs });
+    assert.deepEqual([linked.video.recipe!.id, linked.video.version], [simple.id, "pictures"]);
+    assert.equal(await spent(), 0);
 });

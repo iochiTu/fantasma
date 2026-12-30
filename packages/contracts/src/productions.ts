@@ -3,6 +3,7 @@ import { CLOSING_CARD_SEC } from "./brand";
 import { speechCredits, type ModelCatalogEntry } from "./catalog";
 import { RENDER_LIMITS, fitsServer, renderCredits, serverRenderCredits, type CAPTION_LOOKS } from "./render";
 import type { BuiltinBgmId } from "./builtin-audio";
+import type { AccountRecipe } from "./recipes";
 import type { Season } from "./seasons";
 import { snapDuration } from "./shorts";
 import {
@@ -113,7 +114,7 @@ export type ProductionPlan = {
     /** The saved format it follows ("make one like this"): its lines are kept from repeating the original's. */
     formatId?: string;
     /** A snapshot of the version used by this episode. Its script and settings survive recipe deletion. */
-    recipe?: { id: string; version: number; title: string; inputs: Record<string, string>; adaptation?: string };
+    recipe?: { id: string; version: number; title: string; requires?: AccountRecipe["requires"]; inputs: Record<string, string>; adaptation?: string };
     /** The card it ends on (brand.ts): a drawn picture that never becomes a clip. */
     cardShotId?: string;
     /** Several ways to open it, of which one is in the script now; chosen before it is made. */

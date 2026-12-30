@@ -44,7 +44,7 @@ export const accountRecipeSchema = z.object({
 export type AccountRecipe = z.infer<typeof accountRecipeSchema>;
 
 /** The assistant can supply a rendered clip or a local shot, but the hosted renderer cannot run recipe code. */
-export function recipeNeeds({ requires = [] }: AccountRecipe) {
+export function recipeNeeds({ requires = [] }: Pick<AccountRecipe, "requires">) {
     return {
         preparedClip: requires.includes("custom_graphics"),
         localFiles: requires.includes("local_files"),

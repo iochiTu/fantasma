@@ -75,7 +75,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
             case "failed": return `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
             case "done": {
                 const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
-                const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}", its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
+                const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}"${row.plan.recipe ? `, recipeId "${row.plan.recipe.id}" and the new inputs` : ""}, its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
                 const reuse = row.plan.recipe ? " Change this episode only unless the user asks you to update the recipe." : " If they like this new format, offer to save it as a recipe. Only on request, read get_video with script true and follow get_guide topic recipes.";
                 return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}${reuse}`;
             }
@@ -134,7 +134,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
                 opening: index + 1, ...(voiceover ? { voiceover } : {}), ...(dialogue ? { dialogue } : {}), shows: description, ...(index + 1 === plan.openings!.chosen ? { inTheScript: true } : {}),
             })) } : {}),
             ...(warnings.length ? { warnings } : {}),
-            ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id } } : {}),
+            ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id, ...(plan.recipe ? { recipeId: plan.recipe.id } : {}) } } : {}),
             // For the local app, which joins it with the user's own files.
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
             // Its page in the web app: the pictures as they are made, then the video.
