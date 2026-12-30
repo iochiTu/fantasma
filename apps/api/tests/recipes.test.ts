@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountRecipeSchema, createdApiKeySchema, readSavedRecipe } from "@fantasmai/contracts";
+import { GUIDE_RECIPES, LIBRARY_RECIPE_IDS, RECIPE_LIBRARY, accountRecipeSchema, createdApiKeySchema, libraryRecipe, readSavedRecipe, savedLibraryRecipeSchema } from "@fantasmai/contracts";
+import { resources } from "@fantasmai/i18n/api";
 import { agent, connect, shot, type Refusal, type Video } from "./production-helpers.ts";
 
 /** Recipes in the account (recipes.ts): a format saved in one chat, found and used from another. */
@@ -251,4 +252,54 @@ test("a version with settings that no longer exist still opens, without them", a
 
     assert.equal(accountRecipeSchema.safeParse(old).success, false, "saving stays strict");
     assert.throws(() => readSavedRecipe({ title: "No steps" }), "what isn't a recipe isn't read as one");
+});
+
+test("a recipe from the Recipes page is saved once, in the user's language, and any assistant then plans with it for free", async () => {
+    const first = await agent(), { s, call, spent } = first;
+    const use = (id: string, headers: Record<string, string> = {}) => s.call(`/v1/recipes/library/${id}`, { method: "PUT", headers });
+    const saved = savedLibraryRecipeSchema.parse(await (await use("guess-the-city", { "Accept-Language": "es" })).json());
+    const entry = libraryRecipe("guess-the-city");
+    assert.ok(entry?.use === "save");
+    assert.equal(saved.title, resources.es.common.recipeLibrary["guess-the-city"].title);
+    assert.equal(saved.already, false);
+
+    // It is an ordinary recipe of the account: found by name in a chat, read, and planned with.
+    const listed = await call<{ recipes: { id: string; title: string }[] }>("list_account_recipes", { query: saved.title });
+    assert.deepEqual(listed.recipes.map(({ id, title }) => [id, title]), [[saved.id, saved.title]]);
+    const { recipe } = await call<Read>("read_account_recipe", { id: saved.id });
+    assert.equal(recipe.steps, entry.recipe.steps);
+    const plan = await call("plan_video", {
+        brief: "Guess Porto", recipeId: saved.id, recipeVersion: 1, inputs: { city: "Porto" },
+        script: { scenes: [{ shots: ["Know this city?", "Its river turns gold.", "Wine sleeps in its cellars.", "Its bridge is made of iron.", "It is Porto."].map((line) => shot(line, line)) }] },
+    });
+    assert.equal(plan.video.status, "planned");
+    assert.equal(await spent(), 0);
+
+    // Again, also in another language and after it was renamed: the same one, untouched.
+    await call("save_account_recipe", { recipe: { ...recipe, title: "City game" }, summary: "Renamed", edit: { id: saved.id, expectedVersion: 1 } });
+    assert.deepEqual(await (await use("guess-the-city")).json(), { id: saved.id, title: "City game", already: true });
+
+    // Another recipe of the user's has the name already: theirs keeps it.
+    await call("save_account_recipe", { recipe: { ...city, title: "what IF…" }, summary: "Mine" });
+    assert.equal(savedLibraryRecipeSchema.parse(await (await use("what-if")).json()).title, "What if… (Fantasmai)");
+
+    // Only recipes with something to save, and only from the user's own session.
+    assert.equal((await use("map-explainer")).status, 404);
+    assert.equal((await use("no-such-recipe")).status, 404);
+    assert.equal((await s.app.request("/v1/recipes/library/what-if", { method: "PUT" })).status, 401);
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Key" })).json());
+    assert.equal((await use("what-if", { Authorization: `Bearer ${secret}` })).status, 403);
+});
+
+test("every recipe of the Recipes page can be saved and is one the guide knows", async () => {
+    const { s, call } = await agent();
+    assert.deepEqual(RECIPE_LIBRARY.map(({ id }) => id), [...LIBRARY_RECIPE_IDS]);
+    assert.deepEqual(RECIPE_LIBRARY.flatMap((entry) => entry.use === "save" ? [] : [entry.guide]).sort(), GUIDE_RECIPES.map(({ title }) => title).sort());
+    for (const entry of RECIPE_LIBRARY) {
+        if (entry.use !== "save") continue;
+        const { title } = savedLibraryRecipeSchema.parse(await (await s.call(`/v1/recipes/library/${entry.id}`, { method: "PUT" })).json());
+        // What assistants save themselves passes the same checks: no links, keys, paths or contacts.
+        const { warnings } = await call<{ warnings?: string[] }>("save_account_recipe", { recipe: { ...entry.recipe, title: `${title} 2`, description: resources.en.common.recipeLibrary[entry.id].description }, summary: "Copy" });
+        assert.equal(warnings, undefined);
+    }
 });

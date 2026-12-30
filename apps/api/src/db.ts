@@ -951,4 +951,10 @@ export const MIGRATIONS = [
     ALTER TABLE video_recipes ENABLE ROW LEVEL SECURITY;
     ALTER TABLE video_recipe_versions ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- The recipe of Fantasmai's own (contracts recipe-library.ts) that this one was saved from, on the web app's Recipes page.
+    -- NULL: the user's own. Once per account, also after the user renamed or changed it.
+    ALTER TABLE video_recipes ADD COLUMN library_id TEXT;
+    CREATE UNIQUE INDEX video_recipes_library ON video_recipes(user_id, library_id);
+    `,
 ];

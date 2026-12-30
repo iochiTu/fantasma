@@ -27,14 +27,14 @@ export const ASK_AGAIN_ABOVE_CREDITS = 500;
 const RUNS_LOCAL_AGENT = "Claude Code, Claude Desktop, Codex, Cursor, Antigravity, Grok Build or Muse Code";
 
 /** Kinds of video the guide has a whole recipe for. What isn't here, assistants work out themselves and keep as a recipe of the user's (apps/local-agent/src/recipes.ts). */
-export const GUIDE_RECIPES: readonly { title: string; description: string; topic: AgentGuideTopic }[] = [
+export const GUIDE_RECIPES = [
     { title: "A cut-out meme", description: "green-screen cats in one room, with names and \"POV: …\"", topic: "code" },
     { title: "A ranking", description: "\"Ranking the funniest cat moments\", 7 to 1, with real clips", topic: "code" },
     { title: "A map explainer", description: "how a metro, a border or a trade route changed; lines that grow, trains and ships that move", topic: "code" },
     { title: "A 3D explainer", description: "how a body, a plant or a machine works inside, cut open, with big words on top", topic: "code" },
     { title: "One like another video", description: "its structure with a new subject", topic: "remake" },
     { title: "Clips of a long video", description: "the best moments of a talk, stream or game, with captions", topic: "clipping" },
-];
+] as const satisfies readonly { title: string; description: string; topic: AgentGuideTopic }[];
 const RECIPE_LINES = GUIDE_RECIPES.filter(({ topic }) => topic === "code").map(({ title, description, topic }) => `- ${title} (${description}): topic "${topic}".`).join("\n");
 
 /** What to do about a kind of video nobody wrote a recipe for: make one, and keep it. */
@@ -92,7 +92,7 @@ const MONEY = `- One question about money at most. If the user named a budget an
 const HOSTED_TOOLS = (mode: AgentGuideMode) => `## Cloud tools (need a Fantasmai account; they spend its credits)
 - A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy, and show_files shows single pictures, clips and voices there (Claude, ChatGPT, Gemini)." : ""}
 ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload (measures a video in the account), save_format, list_formats, delete_format; then plan_video with formatId.\n" : ""}\
-- Their own formats, from any chat on this account (topic "recipes"): list_account_recipes, read_account_recipe, save_account_recipe (save, revise, go back to an earlier version), delete_account_recipe; then plan_video with recipeId.
+- Their own formats, from any chat on this account (topic "recipes"): list_account_recipes, read_account_recipe, save_account_recipe (save, revise, go back to an earlier version), delete_account_recipe; then plan_video with recipeId. People can also browse ready-made ones, each with an example to watch, on the web app's Recipes page (/recipes); those they save there are in the same list.
 - Better and more theirs (topic "templates"): save_brand (handle, logo, colors, voice and closing words, once for every video), make_cover (a thumbnail with large words), check_video (what makes people leave, shot by shot).
 - Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
 - Make media: generate_image (also edits images), generate_video (one clip of a few seconds), generate_speech (a voiceover).

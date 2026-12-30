@@ -299,5 +299,44 @@
   "chatgptDirectory": {
     "subtitle": "Videos from one sentence",
     "description": "Say what you want in your own words, and ChatGPT makes the video with Fantasmai: it writes the script, shows you the plan with its price, and then makes the pictures, AI clips, voices, captions and music. You follow it in the chat, watch the finished video there, and get a caption and hashtags to post.\n\nGood for shorts, explainers, product videos, small dramas and series, in English, Spanish, Japanese, Portuguese, Chinese and other languages. Change one shot, the look or the language afterwards, and only what changes is made again.\n\nYou need a Fantasmai account. Making media uses its credits, and nothing starts before you agree to the price."
+  },
+  "recipeLibrary": {
+    "saved": "Saved from the Recipes page",
+    "guess-the-city": {
+      "title": "Guess the city",
+      "description": "A city hides behind three clues, from hard to easy. The last picture gives the answer."
+    },
+    "what-if": {
+      "title": "What if…",
+      "description": "One thing in the world changes, and we watch the same place after a minute, a day and a year."
+    },
+    "a-day-back-then": {
+      "title": "A day back then",
+      "description": "An ordinary day long ago, from waking up to nightfall, told as if it were yours."
+    },
+    "one-like-another": {
+      "title": "One like another video",
+      "description": "The structure and pace of a video you like, with your own subject, words and pictures."
+    },
+    "clips-of-a-long-video": {
+      "title": "Clips of a long video",
+      "description": "The best moments of a talk, a stream or a game as short vertical clips with captions."
+    },
+    "map-explainer": {
+      "title": "Map explainer",
+      "description": "How a metro, a border or a trade route changed, with lines that grow across a real map."
+    },
+    "3d-explainer": {
+      "title": "3D explainer",
+      "description": "How a body, a plant or a machine works inside, cut open and turning, with big words on top."
+    },
+    "ranking": {
+      "title": "Ranking",
+      "description": "A countdown to number one with real video clips and a list that fills up."
+    },
+    "cut-out-meme": {
+      "title": "Cut-out meme",
+      "description": "Characters cut out and put together in one room, with name tags and a “POV” line."
+    }
   }
 }
