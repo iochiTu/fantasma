@@ -60,7 +60,8 @@ const ISSUE_HINTS: Record<string, string> = {
     recipe_footage: "This recipe needs footage. Find the user's clip with list_files or send the uploadVideo link from get_account. Use the chosen clip in the script.",
     recipe_format: "Keep the recipe's reference format. To use a different reference, first make a separate recipe.",
     recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
-    recipe_inputs: "Give each recipe input a distinct name. Supply the required values from the episode request.",
+    recipe_inputs: "Give inputs under the names the recipe asks for, listed in the error. Take the values from the user's request, and ask only for what they left out.",
+    recipe_input_names: "Two inputs of the recipe have the same name. Give each its own.",
     recipe_private: "Leave credentials, file paths, private links and episode-specific file references out of the reusable directions.",
     // What zod calls a value of the wrong kind or size.
     too_small: "It is missing, empty or too small.",

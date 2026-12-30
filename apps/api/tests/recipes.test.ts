@@ -167,3 +167,16 @@ test("a recipe saved from a finished video takes its settings, but not the langu
     assert.deepEqual((await call<Read>("read_account_recipe", { id: saved.id })).recipe.defaults, saved.defaults);
     assert.equal((await call<Episode>("plan_video", { ...lisbon, recipeId: saved.id })).video.language, "en");
 });
+
+test("inputs count however their names are written, and a refusal names those the recipe asks for", async () => {
+    const { call, refused } = await agent();
+    const { id } = await call<Saved>("save_account_recipe", { recipe: { ...city, inputs: [{ name: "City" }, { name: "era", optional: true }] }, summary: "First version" });
+    const plan = await call<Episode>("plan_video", { ...lisbon, recipeId: id, inputs: { city: "Lisbon", " ERA": "today" } });
+    assert.deepEqual(plan.video.recipe!.inputs, { City: "Lisbon", era: "today" });
+    const again = await call<Episode>("plan_video", { brief: lisbon.brief, storyId: plan.video.storyId, inputs: { ERA: "1960" } });
+    assert.deepEqual(again.video.recipe!.inputs, { City: "Lisbon", era: "1960" });
+    const wrong = await refused("plan_video", { ...lisbon, recipeId: id, inputs: { town: "Lisbon" } });
+    assert.deepEqual(wrong.error.fields, { inputs: ["recipe_inputs: missing City; no such input: town; this recipe asks for City, era (optional)"] });
+    assert.match(wrong.hint!, /names the recipe asks for/);
+    assert.deepEqual((await refused("save_account_recipe", { recipe: { ...city, title: "Twice", inputs: [{ name: "city" }, { name: "City" }] }, summary: "x" })).error.fields, { recipe: ["recipe_input_names"] });
+});

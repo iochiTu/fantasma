@@ -250,14 +250,23 @@ const openingOf = (story: Pick<StoryRecord, "cast">, { description, camera, voic
 /** What is said last in a video, for the one that goes on from it. */
 const lastLines = (story: StoryRecord) => videoShots(story).map(shotVoiceLine).filter(Boolean).slice(-2).join(" ");
 
-/** An episode's values for its recipe's inputs. `kept` are those it had with another version. */
+/** An episode's values under the names its recipe gives them, however they are written. `kept` are those it had with another version. */
 function episodeInputs({ inputs: fields = [] }: AccountRecipe, given: Record<string, string> = {}, kept: Record<string, string> = {}): Record<string, string> {
-    const values = { ...Object.fromEntries(Object.entries(kept).filter(([name]) => fields.some((field) => field.name === name))), ...given };
-    const missing = fields.filter((field) => !field.optional && !Object.hasOwn(values, field.name));
-    const unknown = Object.keys(values).filter((name) => !fields.some((field) => field.name === name));
-    if (missing.length || unknown.length) throw refuse("inputs", "recipe_inputs: " + [...missing.map((field) => field.name), ...unknown].join(", "));
+    const value = (from: Record<string, string>, name: string) => Object.entries(from).find(([key]) => sameName(key, name))?.[1];
+    const values = Object.fromEntries(fields.flatMap(({ name }) => { const found = value(given, name) ?? value(kept, name); return found === undefined ? [] : [[name, found]]; }));
+    const missing = fields.filter(({ name, optional }) => !optional && !(name in values)).map(({ name }) => name);
+    const unknown = Object.keys(given).filter((key) => !fields.some(({ name }) => sameName(key, name)));
+    if (missing.length || unknown.length) throw refuse("inputs", `recipe_inputs: ${[
+        ...(missing.length ? [`missing ${missing.join(", ")}`] : []), ...(unknown.length ? [`no such input: ${unknown.join(", ")}`] : []),
+        fields.length ? `this recipe asks for ${fields.map(({ name, optional }) => optional ? `${name} (optional)` : name).join(", ")}` : "this recipe asks for nothing: leave inputs out",
+    ].join("; ")}`);
     return values;
 }
+
+/** The same episode's values with some of them changed. Its recipe may be gone, so a name it doesn't know is only added. */
+const inputsAgain = (kept: Record<string, string>, given: Record<string, string> = {}) => ({
+    ...kept, ...Object.fromEntries(Object.entries(given).map(([key, value]) => [Object.keys(kept).find((name) => sameName(key, name)) ?? key, value])),
+});
 
 /** What a format says about a whole video. What the assistant gives counts more. */
 function likeFormat(format: VideoFormat) {
@@ -388,7 +397,7 @@ export class ProductionService {
         const same = kept && (!recipeVersion || recipeVersion === kept.version);
         const saved = same ? undefined : await this.deps.recipes.read(user.id, id, recipeVersion);
         const recipe = saved?.recipe, adaptation = recipeAdaptation ?? kept?.adaptation;
-        const used = same ? { ...kept, inputs: { ...kept.inputs, ...inputs }, adaptation }
+        const used = same ? { ...kept, inputs: inputsAgain(kept.inputs, inputs), adaptation }
             : { id, version: saved!.version, title: recipe!.title, requires: recipe!.requires, inputs: episodeInputs(recipe!, inputs, kept?.inputs), adaptation };
         const itsFormat = recipe ? recipe.formatId : before?.formatId;
         if (itsFormat && formatId && itsFormat !== formatId) throw refuse("formatId", "recipe_format");

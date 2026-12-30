@@ -64,7 +64,7 @@ export class RecipeService {
     async save(userId: string, content: AccountRecipe, summary: string, edit?: RecipeEdit) {
         const recipe = accountRecipeSchema.parse(content);
         const names = recipe.inputs?.map(input => input.name.toLowerCase()) ?? [];
-        if (new Set(names).size !== names.length) throw refuse("recipe_inputs");
+        if (new Set(names).size !== names.length) throw refuse("recipe_input_names");
         const { formatId, exampleVideoId, ...directions } = recipe;
         const text = JSON.stringify([directions, summary]);
         if (RECIPE_SECRET.test(text) || /https?:\/\/|data:\w+\/|[\\/](?:users|home)[\\/]|\b(?:m|st|job|a|pv)_[0-9a-f]{8,}\b/i.test(text)) throw refuse("recipe_private");
