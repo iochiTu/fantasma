@@ -312,5 +312,44 @@
     "long_caption": "字幕が長めです。読み切れるか確認してください。",
     "length": "長さは {{seconds}} です（ご希望は {{asked}}）。",
     "shots_other": "ショット {{shots}}：{{text}}"
+  },
+  "recipeLibrary": {
+    "saved": "レシピのページから保存",
+    "guess-the-city": {
+      "title": "この街はどこ？",
+      "description": "街が 3 つのヒントの後ろに隠れています。難しい順に出て、最後の映像が答えです。"
+    },
+    "what-if": {
+      "title": "もしも…",
+      "description": "世界のひとつが変わったら。同じ場所を、1 分後、1 日後、1 年後と見ていきます。"
+    },
+    "a-day-back-then": {
+      "title": "あの時代の一日",
+      "description": "遠い昔のふつうの一日を、目覚めから夜まで、自分のことのように語ります。"
+    },
+    "one-like-another": {
+      "title": "好きな動画のような一本",
+      "description": "気に入った動画の構成とテンポで、題材も言葉も映像も自分だけのものに。"
+    },
+    "clips-of-a-long-video": {
+      "title": "長い動画の切り抜き",
+      "description": "講演、配信、試合の名場面を、字幕付きの短い縦型動画にします。"
+    },
+    "map-explainer": {
+      "title": "地図で解説",
+      "description": "地下鉄、国境、交易路の移り変わりを、本物の地図の上に伸びる線で見せます。"
+    },
+    "3d-explainer": {
+      "title": "3D で解説",
+      "description": "体、植物、機械の中のしくみを、断面を見せて回しながら、大きな文字とともに解説します。"
+    },
+    "ranking": {
+      "title": "ランキング",
+      "description": "本物の動画クリップで 1 位までカウントダウン。順位表がひとつずつ埋まっていきます。"
+    },
+    "cut-out-meme": {
+      "title": "切り抜きミーム",
+      "description": "切り抜いたキャラクターをひとつの部屋に集め、名札と「POV」の一言を付けます。"
+    }
   }
 }

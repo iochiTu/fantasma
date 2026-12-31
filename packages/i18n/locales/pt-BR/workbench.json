@@ -1159,7 +1159,8 @@
         "features": "Recursos",
         "earn": "Para que serve",
         "price": "Preços",
-        "faq": "Perguntas"
+        "faq": "Perguntas",
+        "recipes": "Receitas"
       },
       "hero": {
         "titleAgents": "Agentes de IA fazem os vídeos.",
@@ -1400,6 +1401,11 @@
         "terms": "Termos de Uso",
         "privacy": "Política de Privacidade",
         "trademarks": "ChatGPT e Codex são marcas da OpenAI, Claude é uma marca da Anthropic, e Gemini e Antigravity são marcas do Google. Grok, Cursor, TikTok, YouTube, Instagram e X são marcas de seus donos. O Fantasmai não é afiliado a nenhum deles nem endossado por eles. Os vídeos desta página são ilustrações."
+      },
+      "recipes": {
+        "title": "Comece por uma receita",
+        "body": "Cada uma é um tipo de vídeo com a ordem das cenas já pensada. Veja um exemplo, troque o tema pelo seu e deixe seu assistente fazer.",
+        "all": "Ver todas as receitas"
       }
     },
     "account": {
@@ -3664,6 +3670,80 @@
         "pictures": "Ver"
       },
       "editors": "Ou crie você mesmo, passo a passo"
+    },
+    "recipes": {
+      "title": "Receitas",
+      "intro": "Tipos de vídeo que seu assistente pode fazer para você. Cada exemplo foi feito com a receita dele. Escolha uma, troque o tema e peça.",
+      "search": "Buscar receitas",
+      "filter": "Onde funciona",
+      "all": "Todas",
+      "on": {
+        "phone": "Funciona no celular",
+        "computer": "Precisa de um computador"
+      },
+      "nothing": "Nenhuma receita combina com isso. Você também pode descrever o vídeo para o assistente com suas próprias palavras.",
+      "showAll": "Mostrar todas as receitas",
+      "yourOwn": "Não achou o que queria? Conte ao seu assistente qual vídeo você tem em mente. Ele pode montar uma receita com você e salvá-la na sua conta.",
+      "back": "Todas as receitas",
+      "exampleOf": "Exemplo: {{title}}",
+      "example": "Um exemplo feito com esta receita.",
+      "exampleEnglish": "Ele está em inglês; o seu pode ser no seu idioma.",
+      "exampleAi": {
+        "all": "As imagens e a voz foram feitas com IA.",
+        "voice": "A voz foi feita com IA.",
+        "pictures": "As imagens foram feitas com IA."
+      },
+      "shortened": "encurtado e recortado",
+      "use": "Usar esta receita",
+      "signInToUse": "Entre para usar esta receita",
+      "saving": "Salvando…",
+      "saveNote": "Grátis. Você recebe uma cópia na sua conta, que pode mudar, e seu assistente a encontra em qualquer conversa.",
+      "saved": "Salva na sua conta como “{{title}}”.",
+      "already": "Você já tem esta receita na conta, como “{{title}}”.",
+      "chosen": "A receita que você escolheu. Vamos salvá-la para você assim que você entrar:",
+      "say": "Agora diga isto ao seu assistente",
+      "orSay": "Ou diga isto ao seu assistente neste computador",
+      "changeIt": "Troque o tema pelo seu.",
+      "notConnected": "Seu assistente ainda não está conectado ao Fantasmai?",
+      "connect": "Conecte-o",
+      "openClipping": "Abrir Cortes",
+      "clippingNote": "Funciona aqui no navegador, sem assistente.",
+      "needsCloud": "Esta receita precisa de uma conta do Fantasmai e de créditos. Ela não funciona com suas próprias chaves de API.",
+      "needs": {
+        "title": "Do que você precisa",
+        "assistant": "Um assistente de IA conectado ao Fantasmai",
+        "assistantBody": "Claude, ChatGPT, Codex, Gemini ou outro. Você faz o vídeo pedindo a ele.",
+        "assistantOnComputer": "Claude Desktop, Claude Code, Codex, Cursor ou outro que rode no seu computador. Conversas no navegador ou no celular não conseguem fazer este.",
+        "account": "Uma conta do Fantasmai",
+        "accountBody": "Ela guarda a receita, as imagens e o vídeo pronto.",
+        "computer": "Um computador",
+        "computerBody": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Agentes e API mostra como configurar.",
+        "computerOwnKey": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Agentes e API, no Fantasmai Cloud, mostra como configurar.",
+        "computerClipping": "Com Chrome, Edge ou Safari. Seu vídeo não sai dele.",
+        "reference": "O vídeo de que você gosta, em um arquivo MP4",
+        "referenceBody": "Só a forma como ele é construído é usada, nunca as palavras, as imagens ou as pessoas.",
+        "referenceUpload": "Envie para a sua conta",
+        "longVideo": "Um vídeo longo",
+        "longVideoBody": "Uma palestra, uma entrevista, uma live ou um jogo, em arquivo."
+      },
+      "cost": {
+        "title": "Quanto custa",
+        "credits": "Créditos pelas imagens e pela voz. Seu assistente mostra o roteiro e o preço antes de começar.",
+        "free": "Sem créditos: ele é feito no seu computador. Só custam créditos as vozes, imagens ou clipes com IA que você pedir.",
+        "clipping": "Alguns créditos para achar os momentos e fazer os cortes. Você vê o preço antes.",
+        "clippingOwnKey": "Sem créditos. Para achar os momentos, é usado o modelo de texto que você configurou."
+      },
+      "sentences": {
+        "guess-the-city": "Com o Fantasmai, faça um vídeo com a minha receita “{{title}}”. A cidade é Lisboa. Mostre primeiro o roteiro e o preço.",
+        "what-if": "Com o Fantasmai, faça um vídeo com a minha receita “{{title}}”. A pergunta é: E se a Lua sumisse hoje à noite? Mostre primeiro o roteiro e o preço.",
+        "a-day-back-then": "Com o Fantasmai, faça um vídeo com a minha receita “{{title}}”. Acompanhamos um pintor de tumbas no Egito, 3.200 anos atrás. Mostre primeiro o roteiro e o preço.",
+        "one-like-another": "Com o Fantasmai, veja o vídeo exemplo.mp4 da minha conta. Faça um novo sobre a minha floricultura com a mesma estrutura e o mesmo ritmo, mas com palavras e imagens suas. Mostre primeiro o roteiro e o preço.",
+        "clips-of-a-long-video": "Com o Fantasmai, faça três cortes curtos com legendas dos melhores momentos de palestra.mp4, que está na minha pasta Downloads.",
+        "map-explainer": "Com o Fantasmai, faça um mapa explicativo curto: como o Canal de Suez encurtou a viagem de navio de Londres a Mumbai. Siga a receita de mapas do guia dele.",
+        "3d-explainer": "Com o Fantasmai, faça uma explicação curta em 3D: como uma chave abre uma fechadura, cortada ao meio para vermos os pinos. Siga a receita 3D do guia dele.",
+        "ranking": "Com o Fantasmai, faça um ranking das cinco cabras mais engraçadas, com vídeos reais de uso livre. Siga a receita de rankings do guia dele.",
+        "cut-out-meme": "Com o Fantasmai, faça um meme de recortes: “POV: abrindo um pacote de salgadinho”, com quatro animais em uma cozinha. Siga a receita de recortes do guia dele."
+      }
     }
   },
   "agent": {

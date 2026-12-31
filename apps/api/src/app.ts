@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     APP_ANSWER_MAX_BYTES, APP_COMMAND_HEADER, BROWSER_RENDER_HOLD_TTL_MS, CLIPPING_LIMITS, IDEMPOTENCY_HEADER, appLinkQuerySchema, appLinkStateSchema, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
-    deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
+    deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, libraryRecipe, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
     type StoryRecord,
     type ClippingProject,
@@ -749,6 +749,14 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     });
 
     // ── Clipping ─────────────────────────────────────────────────────────────
+    /** "Use this recipe" on the web app's Recipes page: a copy in the account, named in the reader's language. Session only: apiKeyMayUse doesn't list it. */
+    app.put("/v1/recipes/library/:id", async (c) => {
+        const entry = libraryRecipe(c.req.param("id")), { t } = c.get("i18n");
+        if (entry?.use !== "save") throw new ApiError("NOT_FOUND");
+        const texts = { title: t(`common:recipeLibrary.${entry.id}.title`), description: t(`common:recipeLibrary.${entry.id}.description`) };
+        return c.json(await services.recipes.saveFromLibrary(c.get("user").id, entry.id, { ...entry.recipe, ...texts }, t("common:recipeLibrary.saved")));
+    });
+
     // Long videos and their clips, as text (clipping.ts). Session only: assistants reach them with the tools for the web app's projects.
     const { clipping } = services;
     /** `?words=false`: without the times of single words and of silence, which the phone doesn't need. */

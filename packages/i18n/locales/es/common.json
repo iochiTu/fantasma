@@ -320,5 +320,44 @@
     "length": "Dura {{seconds}}; pediste {{asked}}.",
     "shots_one": "Plano {{shots}}: {{text}}",
     "shots_other": "Planos {{shots}}: {{text}}"
+  },
+  "recipeLibrary": {
+    "saved": "Guardada desde la página Recetas",
+    "guess-the-city": {
+      "title": "Adivina la ciudad",
+      "description": "Una ciudad se esconde tras tres pistas, de difícil a fácil. La última imagen da la respuesta."
+    },
+    "what-if": {
+      "title": "¿Y si…?",
+      "description": "Algo cambia en el mundo y vemos el mismo lugar después de un minuto, un día y un año."
+    },
+    "a-day-back-then": {
+      "title": "Un día de aquella época",
+      "description": "Un día cualquiera de hace mucho tiempo, desde que despiertas hasta la noche, contado como si fuera tuyo."
+    },
+    "one-like-another": {
+      "title": "Uno como otro video",
+      "description": "La estructura y el ritmo de un video que te gusta, con tu propio tema, tus palabras y tus imágenes."
+    },
+    "clips-of-a-long-video": {
+      "title": "Clips de un video largo",
+      "description": "Los mejores momentos de una charla, un directo o un partido, en clips verticales cortos con subtítulos."
+    },
+    "map-explainer": {
+      "title": "Mapa explicativo",
+      "description": "Cómo cambió un metro, una frontera o una ruta comercial, con líneas que crecen sobre un mapa real."
+    },
+    "3d-explainer": {
+      "title": "Explicación en 3D",
+      "description": "Cómo funciona por dentro un cuerpo, una planta o una máquina, abierta y girando, con palabras grandes encima."
+    },
+    "ranking": {
+      "title": "Ranking",
+      "description": "Una cuenta atrás hasta el número uno con clips de video reales y una lista que se va llenando."
+    },
+    "cut-out-meme": {
+      "title": "Meme de recortes",
+      "description": "Personajes recortados y reunidos en una misma habitación, con sus nombres y una frase «POV»."
+    }
   }
 }

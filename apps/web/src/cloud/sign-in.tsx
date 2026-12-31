@@ -1,4 +1,5 @@
 import "@infinite-canvas/workbench/styles/app.css";
+import type { LibraryRecipe } from "@fantasmai/contracts";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +14,8 @@ import { legalUrl } from "./config";
 import { PageControls } from "./landing/controls";
 import { pendingIdea, setPendingIdea } from "./landing/idea";
 import { LandingPage } from "./landing/landing";
+import { pendingRecipe, recipesPage, setPendingRecipe } from "./recipes/address";
+import { PublicRecipes } from "./recipes/public";
 
 const OAUTH_LABELS: Record<OAuthProvider, string> = { google: "Google", apple: "Apple" };
 
@@ -21,8 +24,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const iconButton = "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
 const RESEND_AFTER_SEC = 60;
 
-/** Email sign-in with a one-time code, shown before the workbench starts. `idea` is what they typed on the landing page. */
-function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited: boolean; idea?: string; onSignedIn: (session: Session) => void; onOwnKey?: () => void; onBack?: () => void }) {
+/** Email sign-in with a one-time code, shown before the workbench starts. `idea` is what they typed on the landing page, `recipe` what they chose on the Recipes page. */
+function SignInScreen({ invited, idea, recipe, onSignedIn, onOwnKey, onBack }: { invited: boolean; idea?: string; recipe?: LibraryRecipe; onSignedIn: (session: Session) => void; onOwnKey?: () => void; onBack?: () => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
@@ -94,6 +97,10 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
                 <p className="text-muted-foreground">{t("cloud.landing.savedIdea")}</p>
                 <p className="mt-1 line-clamp-3 text-base">{idea}</p>
             </div> : null}
+            {recipe ? <div className="mb-6 border-l-2 border-primary pl-4 text-sm">
+                <p className="text-muted-foreground">{t("cloud.recipes.chosen")}</p>
+                <p className="mt-1 text-base">{t(`common:recipeLibrary.${recipe.id}.title`)}</p>
+            </div> : null}
             {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
             <h1 className="text-3xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t(withPassword ? "cloud.signIn.passwordIntro" : "cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
@@ -154,30 +161,39 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
 
 export type SignInChoice = { kind: "cloud"; session: Session } | { kind: "own-key" };
 
-/** Marks the sign-in screen's entry in the browser history, so Back returns to the landing page and a reload stays on sign-in. */
+/** Marks the sign-in screen's entry in the browser history, so Back returns to the page before it and a reload stays on sign-in. */
 const SIGN_IN_ENTRY = "fantasmaiSignIn";
 const onSignInEntry = () => Boolean((history.state as Record<string, unknown> | null)?.[SIGN_IN_ENTRY]);
 
-/** The landing page (./landing/landing), with sign-in one step behind it. */
-function LandingThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; onSignedIn: (session: Session) => void; onOwnKey?: () => void }) {
-    const [signingIn, setSigningIn] = useState(onSignInEntry);
+/** Whether to start with the pages for visitors: at an address that has one, or on sign-in reached from one (reloaded, say), so that Back still leads there. All others go straight to sign-in. */
+export const startsOnPublicPage = () => location.pathname === "/" || Boolean(recipesPage(location.pathname)) || onSignInEntry();
+
+/** The pages for visitors, the landing page (./landing/landing) and the Recipes page (./recipes/public), with sign-in one step behind them. */
+function PagesThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; onSignedIn: (session: Session) => void; onOwnKey?: () => void }) {
+    const [at, setAt] = useState(() => ({ path: location.pathname, signingIn: onSignInEntry() }));
     useEffect(() => {
-        const follow = () => setSigningIn(onSignInEntry());
+        const follow = () => setAt({ path: location.pathname, signingIn: onSignInEntry() });
         window.addEventListener("popstate", follow);
         return () => window.removeEventListener("popstate", follow);
     }, []);
-    const signIn = (idea: string) => {
-        setPendingIdea(idea);
-        history.pushState({ [SIGN_IN_ENTRY]: true }, "", location.href);
-        setSigningIn(true);
+    const go = (path: string, signingIn = false) => {
+        history.pushState(signingIn ? { [SIGN_IN_ENTRY]: true } : null, "", path);
+        setAt({ path: location.pathname, signingIn });
     };
-    if (signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
-    return <LandingPage invited={invited} onStart={signIn} onSignIn={() => signIn("")}
+    const signIn = ({ idea = "", recipe, path = location.href }: { idea?: string; recipe?: LibraryRecipe; path?: string } = {}) => {
+        setPendingIdea(idea);
+        setPendingRecipe(recipe?.id);
+        go(path, true);
+    };
+    if (at.signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
+    const recipes = recipesPage(at.path);
+    if (recipes) return <PublicRecipes recipe={recipes.recipe} go={go} onSignIn={signIn} />;
+    return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} onSignIn={() => signIn()} go={go}
         onOwnKey={onOwnKey ? (idea) => { setPendingIdea(idea); onOwnKey(); } : undefined} />;
 }
 
-/** Shows the sign-in screen (behind the landing page with `landing`) in place of the app and resolves once the user signs in or chooses Own-key mode. */
-export function showSignIn({ invited = false, allowOwnKey = true, landing = false }: { invited?: boolean; allowOwnKey?: boolean; landing?: boolean } = {}): Promise<SignInChoice> {
+/** Shows the sign-in screen (behind the pages for visitors with `pages`) in place of the app and resolves once the user signs in or chooses Own-key mode. */
+export function showSignIn({ invited = false, allowOwnKey = true, pages = false }: { invited?: boolean; allowOwnKey?: boolean; pages?: boolean } = {}): Promise<SignInChoice> {
     const initialTheme = useThemeStore.getState().baseTheme;
     document.documentElement.classList.toggle("dark", initialTheme === "dark");
     document.documentElement.style.colorScheme = initialTheme;
@@ -188,7 +204,7 @@ export function showSignIn({ invited = false, allowOwnKey = true, landing = fals
             if (onSignInEntry()) history.replaceState(null, "", location.href);
             resolve(choice);
         };
-        const Screen = landing ? LandingThenSignIn : SignInScreen;
+        const Screen = pages ? PagesThenSignIn : SignInScreen;
         root.render(<Screen
             invited={invited}
             onSignedIn={(session) => done({ kind: "cloud", session })}

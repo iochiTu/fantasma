@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, accountRecipeSchema, readSavedRecipe, type AccountRecipe } from "@fantasmai/contracts";
+import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, RECIPE_TEXT_LIMITS, accountRecipeSchema, readSavedRecipe, type AccountRecipe, type LibraryRecipeId, type SavedLibraryRecipe } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 
@@ -108,6 +108,31 @@ export class RecipeService {
             await tx.query("INSERT INTO video_recipe_versions (recipe_id, version, content, summary, created_at) VALUES ($1,$2,$3::jsonb,$4,$5)",
                 [id, version, JSON.stringify(recipe), summary, at]);
             return { id, version, title: recipe.title, savedAt: at, ...(warnings.length ? { warnings } : {}) };
+        });
+    }
+
+    /**
+     * Puts a copy of one of Fantasmai's own recipes in the account, once: the copy is the user's, who may rename and change it, so later
+     * calls answer with it as it is. When another of their recipes has the name already, the copy says whose it is.
+     */
+    async saveFromLibrary(userId: string, libraryId: LibraryRecipeId, content: AccountRecipe, summary: string): Promise<SavedLibraryRecipe> {
+        const recipe = accountRecipeSchema.parse(content), id = `vr_${randomUUID()}`;
+        return this.db.transaction(async tx => {
+            const owner = await tx.query("SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [userId]);
+            if (!owner.rows.length) throw new ApiError("NOT_FOUND");
+            const { rows: [has] } = await tx.query("SELECT id, title FROM video_recipes WHERE user_id = $1 AND library_id = $2", [userId, libraryId]);
+            if (has) return { id: String(has.id), title: String(has.title), already: true };
+            const { rows } = await tx.query("SELECT lower(title) AS title FROM video_recipes WHERE user_id = $1", [userId]);
+            const taken = new Set(rows.map(row => row.title)), named = (count: number) => {
+                const end = count ? ` (Fantasmai${count > 1 ? ` ${count}` : ""})` : "";
+                return recipe.title.slice(0, RECIPE_TEXT_LIMITS.title - end.length) + end;
+            };
+            let count = 0;
+            while (taken.has(named(count).toLowerCase())) count++;
+            const title = named(count), at = new Date(this.now()).toISOString();
+            await tx.query("INSERT INTO video_recipes (user_id, id, title, version, updated_at, library_id) VALUES ($1,$2,$3,1,$4,$5)", [userId, id, title, at, libraryId]);
+            await tx.query("INSERT INTO video_recipe_versions (recipe_id, version, content, summary, created_at) VALUES ($1,1,$2::jsonb,$3,$4)", [id, JSON.stringify({ ...recipe, title }), summary, at]);
+            return { id, title, already: false };
         });
     }
 

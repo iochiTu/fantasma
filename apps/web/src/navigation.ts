@@ -1,4 +1,4 @@
-import { Captions, Clapperboard, FileText, Film, Images, Maximize2, MessageSquare, Scissors } from "lucide-react";
+import { Captions, ChefHat, Clapperboard, FileText, Film, Images, Maximize2, MessageSquare, Scissors } from "lucide-react";
 import { cloudEnabled } from "./cloud/config";
 
 export const navigationTools = [
@@ -26,6 +26,12 @@ export const navigationTools = [
         labelKey: "cloud.transcripts.title",
         icon: Captions,
     },
+    ...(cloudEnabled ? [{
+        slug: "recipes",
+        label: "Recipes",
+        labelKey: "cloud.recipes.title",
+        icon: ChefHat,
+    }] as const : []),
     {
         slug: "create",
         label: "Create",

@@ -1130,7 +1130,8 @@
         "features": "功能",
         "earn": "能用来做什么",
         "price": "价格",
-        "faq": "常见问题"
+        "faq": "常见问题",
+        "recipes": "配方"
       },
       "hero": {
         "titleAgents": "AI 智能体做视频，",
@@ -1371,6 +1372,11 @@
         "terms": "使用条款",
         "privacy": "隐私政策",
         "trademarks": "ChatGPT 和 Codex 是 OpenAI 的商标，Claude 是 Anthropic 的商标，Gemini 和 Antigravity 是 Google 的商标。Grok、Cursor、TikTok、YouTube、Instagram 和 X 是其各自所有者的商标。Fantasmai 与它们没有关联，也未获得其认可。本页的视频为示意图。"
+      },
+      "recipes": {
+        "title": "从配方开始",
+        "body": "每个配方都是一类视频，镜头顺序已经排好。看看示例，换成你的题材，剩下的交给助手。",
+        "all": "查看全部配方"
       }
     },
     "account": {
@@ -3592,6 +3598,80 @@
         "pictures": "查看"
       },
       "editors": "或者自己一步步制作"
+    },
+    "recipes": {
+      "title": "配方",
+      "intro": "这些是你的助手能替你做的视频类型。每个示例都是用对应的配方做的。选一个，换成你的题材，然后开口就行。",
+      "search": "搜索配方",
+      "filter": "在哪里能用",
+      "all": "全部",
+      "on": {
+        "phone": "手机可用",
+        "computer": "需要电脑"
+      },
+      "nothing": "没有符合的配方。你也可以用自己的话向助手描述想要的视频。",
+      "showAll": "显示全部配方",
+      "yourOwn": "没有合适的？把你想做的视频告诉助手，它可以和你一起整理成配方，并保存到你的账户。",
+      "back": "全部配方",
+      "exampleOf": "示例：{{title}}",
+      "example": "用这个配方做的示例。",
+      "exampleEnglish": "示例是英文的；你的视频可以用你的语言。",
+      "exampleAi": {
+        "all": "画面和配音由 AI 生成。",
+        "voice": "配音由 AI 生成。",
+        "pictures": "画面由 AI 生成。"
+      },
+      "shortened": "有剪短和裁切",
+      "use": "使用这个配方",
+      "signInToUse": "登录后使用这个配方",
+      "saving": "正在保存…",
+      "saveNote": "免费。你的账户里会有一份可以修改的副本，助手在任何对话里都能找到它。",
+      "saved": "已保存到你的账户，名称为“{{title}}”。",
+      "already": "你的账户里已经有了，名称为“{{title}}”。",
+      "chosen": "你选的配方。登录后我们会替你保存：",
+      "say": "现在对你的助手说",
+      "orSay": "或者对这台电脑上的助手说",
+      "changeIt": "把题材换成你自己的。",
+      "notConnected": "你的助手还没有连接 Fantasmai？",
+      "connect": "去连接",
+      "openClipping": "打开剪辑",
+      "clippingNote": "直接在浏览器里用，不需要助手。",
+      "needsCloud": "这个配方需要 Fantasmai 账户和积分，不能用你自己的 API 密钥。",
+      "needs": {
+        "title": "你需要",
+        "assistant": "已连接 Fantasmai 的 AI 助手",
+        "assistantBody": "Claude、ChatGPT、Codex、Gemini 或其他助手。你只要开口让它做视频。",
+        "assistantOnComputer": "Claude Desktop、Claude Code、Codex、Cursor，或其他在电脑上运行的助手。浏览器或手机里的对话做不了这一种。",
+        "account": "Fantasmai 账户",
+        "accountBody": "用来保存配方、图片和做好的视频。",
+        "computer": "一台电脑",
+        "computerBody": "视频由免费的本地程序在电脑上制作，助手会启动它。设置方法见“智能体与 API”。",
+        "computerOwnKey": "视频由免费的本地程序在电脑上制作，助手会启动它。设置方法见 Fantasmai 云端模式的“智能体与 API”。",
+        "computerClipping": "使用 Chrome、Edge 或 Safari。你的视频不会离开这台电脑。",
+        "reference": "你喜欢的那条视频，MP4 文件",
+        "referenceBody": "只借鉴它的结构，绝不使用其中的文字、画面或人物。",
+        "referenceUpload": "上传到你的账户",
+        "longVideo": "一条长视频",
+        "longVideoBody": "演讲、访谈、直播或比赛的视频文件。"
+      },
+      "cost": {
+        "title": "费用",
+        "credits": "图片和配音需要积分。开始之前，助手会先给你看脚本和价格。",
+        "free": "不用积分：视频在你的电脑上制作。只有你要求的 AI 配音、图片或片段才需要积分。",
+        "clipping": "寻找精彩片段和制作短片需要少量积分，会先显示价格。",
+        "clippingOwnKey": "不用积分。寻找精彩片段会使用你设置的文本模型。"
+      },
+      "sentences": {
+        "guess-the-city": "用 Fantasmai，按我的配方“{{title}}”做一条视频。城市是里斯本。先给我看脚本和价格。",
+        "what-if": "用 Fantasmai，按我的配方“{{title}}”做一条视频。问题是：如果今晚月亮消失了会怎样？先给我看脚本和价格。",
+        "a-day-back-then": "用 Fantasmai，按我的配方“{{title}}”做一条视频。主角是 3200 年前埃及的一位墓室画师。先给我看脚本和价格。",
+        "one-like-another": "用 Fantasmai，看看我账户里的视频 example.mp4。照它的结构和节奏，为我的花店做一条新视频，文字和画面都要全新的。先给我看脚本和价格。",
+        "clips-of-a-long-video": "用 Fantasmai，把我“下载”文件夹里 talk.mp4 的精彩片段做成三条带字幕的短视频。",
+        "map-explainer": "用 Fantasmai 做一条简短的地图讲解视频：苏伊士运河怎样缩短了从伦敦到孟买的航程。按它指南里的地图配方来做。",
+        "3d-explainer": "用 Fantasmai 做一条简短的 3D 讲解视频：钥匙是怎样打开锁的，把锁剖开，让我们看到里面的弹子。按它指南里的 3D 配方来做。",
+        "ranking": "用 Fantasmai 做一个最搞笑的五只山羊排行榜，用可以自由使用的真实视频。按它指南里的排行榜配方来做。",
+        "cut-out-meme": "用 Fantasmai 做一条抠图表情包视频：“POV：打开一包薯片”，一个厨房里有四只动物。按它指南里的抠图配方来做。"
+      }
     }
   },
   "agent": {

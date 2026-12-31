@@ -952,15 +952,24 @@ export const MIGRATIONS = [
     ALTER TABLE video_recipe_versions ENABLE ROW LEVEL SECURITY;
     `,
     `
+    -- The recipe of Fantasmai's own (contracts recipe-library.ts) that this one was saved from, on the web app's Recipes page.
+    -- NULL: the user's own. Once per account, also after the user renamed or changed it.
+    ALTER TABLE video_recipes ADD COLUMN library_id TEXT;
+    CREATE UNIQUE INDEX video_recipes_library ON video_recipes(user_id, library_id);
+    `,
+    `
     -- Videos asked for in the web app too (videos.ts). A script our text model writes is followed like the rest of the work: status 'writing'.
+    -- IF NOT EXISTS, and the two lines on recipes: a development database may have had this one before the one above.
+    ALTER TABLE video_recipes ADD COLUMN IF NOT EXISTS library_id TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS video_recipes_library ON video_recipes(user_id, library_id);
     -- request_key: the client's name for one request, so that asking again after a lost answer finds the same video. made_by_key_id: the key
     -- or app that asked for it, for good; api_key_id is who pays now. marks: what the user noted, such as where it was posted.
-    ALTER TABLE productions ADD COLUMN request_key TEXT;
-    ALTER TABLE productions ADD COLUMN made_by_key_id TEXT;
-    ALTER TABLE productions ADD COLUMN marks JSONB NOT NULL DEFAULT '{}';
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS request_key TEXT;
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS made_by_key_id TEXT;
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS marks JSONB NOT NULL DEFAULT '{}';
     UPDATE productions SET made_by_key_id = api_key_id;
-    CREATE UNIQUE INDEX productions_request ON productions(user_id, request_key) WHERE request_key IS NOT NULL;
-    DROP INDEX productions_running;
+    CREATE UNIQUE INDEX IF NOT EXISTS productions_request ON productions(user_id, request_key) WHERE request_key IS NOT NULL;
+    DROP INDEX IF EXISTS productions_running;
     CREATE INDEX productions_running ON productions(updated_at) WHERE status IN ('running', 'writing');
     `,
 ];
