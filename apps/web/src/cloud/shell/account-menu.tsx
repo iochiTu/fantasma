@@ -85,10 +85,7 @@ export function BrowserPreferences() {
         </fieldset>
         <section className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 p-4">
             <p className="min-w-0 flex-1 basis-64 text-sm leading-6">{t("cloud.shell.backupHint")}</p>
-            <Button variant="outline" type="button" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => {
-                useConfigStore.getState().setConfigDialogOpen(false);
-                openAccountDialog("backup");
-            }}><Archive aria-hidden />{t("cloud.account.backup")}</Button>
+            <Button variant="outline" type="button" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => openAccountDialog("backup")}><Archive aria-hidden />{t("cloud.account.backup")}</Button>
         </section>
     </>;
 }
