@@ -43,6 +43,19 @@
       "port": 8787
     },
     {
+      "name": "api-8789",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@fantasmai/api",
+        "dev"
+      ],
+      "env": {
+        "PORT": "8789"
+      },
+      "port": 8789
+    },
+    {
       "name": "mobile-web",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
