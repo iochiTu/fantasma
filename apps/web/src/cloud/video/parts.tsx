@@ -13,10 +13,10 @@ export type Part = { video: Video; busy: boolean; act: Act };
 
 /** Two presses for what can't be taken back: the first one says what happens. */
 export function Ask({ label, question, yes, no, disabled, onYes }: { label: string; question: string; yes: string; no: string; disabled?: boolean; onYes: () => void }) {
-    const [asking, setAsking] = useState(false), first = useRef<HTMLButtonElement>(null);
-    useEffect(() => { if (asking) first.current?.focus(); }, [asking]);
-    if (!asking) return <button type="button" className="fm-b" data-plain disabled={disabled} onClick={() => setAsking(true)}>{label}</button>;
-    return <div className="fm-stack" role="group" aria-label={label}>
+    const [asking, setAsking] = useState<boolean>(), first = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (asking !== undefined) first.current?.focus(); }, [asking]);
+    if (!asking) return <button ref={first} type="button" className="fm-b" data-plain disabled={disabled} onClick={() => setAsking(true)}>{label}</button>;
+    return <div className="fm-stack" role="group" aria-label={label} onKeyDown={(event) => { if (event.key === "Escape") setAsking(false); }}>
         <p>{question}</p>
         <div className="fm-row">
             <button ref={first} type="button" className="fm-b" onClick={() => setAsking(false)}>{no}</button>
@@ -26,7 +26,7 @@ export function Ask({ label, question, yes, no, disabled, onYes }: { label: stri
 }
 
 /** Offers credits with what the smallest pack costs in money. */
-export function AddCredits({ missing, credits }: { missing: number; credits: Credits }) {
+export function AddCredits({ missing, credits }: { missing?: number; credits: Credits }) {
     const { t } = useTranslation(["workbench"]);
     useEffect(() => {
         // The user comes back from paying, in this tab or another.
@@ -35,7 +35,8 @@ export function AddCredits({ missing, credits }: { missing: number; credits: Cre
         return () => document.removeEventListener("visibilitychange", back);
     }, []);
     return <>
-        <button type="button" className="fm-b" data-main onClick={() => openBuyCredits()}>{t("cloud.video.addCredits", { credits: credits(missing) })}</button>
+        {missing ? <span>{t("cloud.video.tooDear", { credits: credits(missing) })}</span> : null}
+        <button type="button" className="fm-b" data-main onClick={() => openBuyCredits()}>{t("cloud.video.addCredits")}</button>
         <PackPrice />
     </>;
 }

@@ -1,6 +1,8 @@
 import { languageName, type Video, type VideoShot } from "@fantasmai/contracts";
 import { formatDate, formatList, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { ArrowDown, Pencil } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -107,7 +109,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
         {video.onDevice ? <div className="fm-row"><p>{t("cloud.video.onDevice")}</p><CopyLink /></div> : null}
         {look === "finished" && !posting ? <Again video={video} busy={busy} act={act} credits={credits} /> : null}
         {look === "waiting" ? <Waiting video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
-        {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} onBroken={renew} />
+        {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} problem={problem} onBroken={renew} />
             : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
                 : <Strip video={video} onBroken={renew} />}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
@@ -158,30 +160,52 @@ function State({ video, credits }: { video: Video; credits: Credits }) {
     }
 }
 
-function EditableStrip({ video, act, busy, onBroken }: Part & { onBroken: () => void }) {
+function EditableStrip({ video, act, busy, problem, onBroken }: Part & { problem?: string; onBroken: () => void }) {
     const { t } = useTranslation(["workbench", "common"]);
-    const [editing, setEditing] = useState<{ shot: VideoShot; part: ShotPart; text: string }>();
-    const field = useRef<HTMLTextAreaElement>(null), at = editing ? `${editing.shot.id}:${editing.part}` : "";
-    useEffect(() => { if (at) field.current?.focus(); }, [at]);
+    const [editing, setEditing] = useState<{ shot: VideoShot; part: ShotPart; text: string; failed?: boolean }>();
+    const trigger = useRef<HTMLButtonElement>(null);
     const number = editing ? video.shots.findIndex(({ id }) => id === editing.shot.id) + 1 : 0;
+    const title = t(editing?.part === "shows" ? "cloud.video.editShows" : "cloud.video.editLine", { number });
+    const seePrice = () => {
+        const price = document.getElementById("video-price");
+        price?.focus({ preventScroll: true });
+        price?.scrollIntoView({ block: "start" });
+    };
     const save = async () => {
         if (!editing) return;
         const text = editing.text.trim();
         // A picture idea can't be nothing; a line may.
-        if (editing.part === "shows" && !text || text === (editing.shot[editing.part] ?? "")) return setEditing(undefined);
-        if (await act(() => videosApi.update(video.id, { shots: [{ id: editing.shot.id, [editing.part]: text }] }))) setEditing(undefined);
+        if (editing.part === "shows" && !text) return;
+        if (text === (editing.shot[editing.part] ?? "")) return setEditing(undefined);
+        const saved = await act(() => videosApi.update(video.id, { shots: [{ id: editing.shot.id, [editing.part]: text }] }));
+        setEditing(saved ? undefined : { ...editing, failed: true });
     };
     return <div className="fm-stack">
-        <Strip video={video} onBroken={onBroken} onEdit={(shot, part) => setEditing({ shot, part, text: shot[part] ?? "" })} />
-        {editing ? <form className="fm-panel" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <label className="fm-label">{t(editing.part === "shows" ? "cloud.video.editShows" : "cloud.video.editLine", { number })}
-                <textarea ref={field} className="fm-field" rows={3} maxLength={1000} value={editing.text} onChange={({ target }) => setEditing({ ...editing, text: target.value })} onKeyDown={(event) => { if (event.key === "Escape") setEditing(undefined); }} />
-            </label>
-            <div className="fm-row">
-                <button type="submit" className="fm-b" data-main disabled={busy}>{t("common:actions.save")}</button>
-                <button type="button" className="fm-b" data-plain onClick={() => setEditing(undefined)}>{t("common:actions.cancel")}</button>
-            </div>
-        </form> : <p className="fm-quiet fm-small">{t("cloud.video.editFree")}</p>}
+        <div className="fm-small flex flex-wrap items-center justify-between gap-x-5">
+            <p className="fm-quiet flex items-start gap-2"><Pencil className="mt-1 size-4 shrink-0" aria-hidden />{t("cloud.video.editFree")}</p>
+            <button type="button" className="fm-link gap-1" onClick={seePrice}>{t("cloud.video.seePrice")}<ArrowDown className="size-4" aria-hidden /></button>
+        </div>
+        <Strip video={video} onBroken={onBroken} onEdit={(shot, part, button) => {
+            trigger.current = button;
+            setEditing({ shot, part, text: shot[part] ?? "" });
+        }} />
+        <Dialog.Root open={Boolean(editing)} onOpenChange={(open) => { if (!open && !busy) setEditing(undefined); }}>
+            {editing ? <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/45" />
+                <Dialog.Content className="fm fm-lesson" aria-describedby={undefined}
+                    onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
+                    <Dialog.Title asChild><h2>{title}</h2></Dialog.Title>
+                    <form className="fm-stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+                        <textarea aria-label={title} className="fm-field" rows={5} maxLength={1000} readOnly={busy} value={editing.text} onChange={({ target }) => setEditing({ ...editing, text: target.value })} />
+                        {editing.failed && problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
+                        <div className="fm-row">
+                            <button type="submit" className="fm-b" data-main disabled={busy || (editing.part === "shows" && !editing.text.trim())}>{t("common:actions.save")}</button>
+                            <Dialog.Close className="fm-b" disabled={busy}>{t("common:actions.cancel")}</Dialog.Close>
+                        </div>
+                    </form>
+                </Dialog.Content>
+            </Dialog.Portal> : null}
+        </Dialog.Root>
     </div>;
 }
 
@@ -199,11 +223,13 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
     return <section className="fm-stack" style={{ gap: 20 }}>
         <Alike video={video} busy={busy} act={act} credits={credits} />
         <Openings video={video} busy={busy} act={act} credits={credits} />
-        {video.versions.length > 1 ? <fieldset className="fm-stack">
+        {video.versions.length > 1 ? <fieldset id="video-price" tabIndex={-1} className="fm-stack scroll-mt-4">
             <legend className="mb-3 text-xl font-bold">{t("cloud.video.moves")}</legend>
-            <div className="fm-options">{video.versions.map((version) => <label key={nameOf(version)}>
+            <div className="fm-options fm-prices">{video.versions.map((version) => <label key={nameOf(version)}>
                 <input type="radio" name="version" checked={chosen === version} onChange={() => setName(nameOf(version))} />
-                <span>{versionName(version) === "some" ? t("cloud.video.version.some", { count: version.clips }) : t(`cloud.video.version.${versionName(version) as "pictures" | "all"}`)}{balance && version.credits > balance.available ? <span className="fm-quiet fm-small"> {t("cloud.video.tooDear", { credits: credits(balance.available) })}</span> : null}</span>
+                <span>{versionName(version) === "some" ? t("cloud.video.version.some", { count: version.clips }) : t(`cloud.video.version.${versionName(version) as "pictures" | "all"}`)}
+                    {balance && version.credits > balance.available ? <span className="fm-bad fm-small block">{t("cloud.video.tooDear", { credits: credits(version.credits - balance.available) })}</span> : null}
+                </span>
                 <b>{credits(version.credits)}</b>
             </label>)}</div>
         </fieldset> : null}
@@ -213,16 +239,19 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
         {video.fromPhotos ? <p>{t("cloud.video.fromPhotos")}</p> : null}
         {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
         {video.kind === "ad" ? <p><strong>{t("cloud.video.adTrue")}</strong></p> : null}
-        {!chosen ? <p>{t("cloud.video.noPrice")}</p> : balance ? <p className="fm-quiet">{t("cloud.video.money", { have: credits(balance.available), cost: credits(chosen.credits) })}</p> : null}
+        <div id={video.versions.length <= 1 ? "video-price" : undefined} tabIndex={-1} className="fm-quiet scroll-mt-4" aria-live="polite">
+            {!chosen ? t("cloud.video.noPrice") : balance ? t("cloud.video.money", { have: credits(balance.available), cost: credits(chosen.credits) }) : credits(chosen.credits)}
+        </div>
         <div className="fm-row">
-            {!chosen ? null : missing > 0 ? <AddCredits missing={missing} credits={credits} /> : <button type="button" className="fm-b" data-main disabled={busy}
+            {!chosen ? null : missing > 0 ? <AddCredits missing={video.versions.length === 1 ? missing : undefined} credits={credits} /> : <button type="button" className="fm-b" data-main disabled={busy}
                 onClick={() => void act(() => videosApi.start(video.id, { maxCredits: chosen.maxCredits, version: chosen.version, showPicturesFirst: chosen.clips > 0 && picturesFirst }))}>
                 {t("cloud.video.make", { credits: credits(chosen.credits) })}
             </button>}
-            {/* A plan for changes to a finished video isn't thrown away with the video. */}
-            {video.file || video.onDevice ? null : <Ask label={t("cloud.video.drop")} question={t("cloud.video.dropAsk")} yes={t("cloud.video.dropYes")} no={t("cloud.video.keep")} disabled={busy}
-                onYes={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate("/"); })} />}
+            <button type="button" className="fm-b" disabled={busy} onClick={() => navigate("/projects")}>{t("cloud.video.later")}</button>
         </div>
+        {/* A plan for changes to a finished video isn't thrown away with the video. */}
+        {video.file || video.onDevice ? null : <div className="fm-small"><Ask label={t("cloud.video.dropYes")} question={t("cloud.video.dropAsk")} yes={t("cloud.video.dropYes")} no={t("cloud.video.keep")} disabled={busy}
+            onYes={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate("/"); })} /></div>}
     </section>;
 }
 
@@ -284,7 +313,7 @@ function Waiting({ video, busy, act, credits, where }: Part & { credits: Credits
                 : waitingFor === "computer" ? main(t("cloud.video.joinHere"), () => { setAgentRenders(true); start({})(); })
                     : waitingFor === "renderer" ? main(t("cloud.video.tryAgain"), start({}))
                         : !goOn ? <span>{t("cloud.video.noPrice")}</span>
-                            : missing > 0 ? main(t("cloud.video.addCredits", { credits: credits(missing) }), () => openBuyCredits())
+                            : missing > 0 ? <>{t("cloud.video.tooDear", { credits: credits(missing) })}{main(t("cloud.video.addCredits"), () => openBuyCredits())}</>
                                 : main(waitingFor === "limit" && more > 0 ? t("cloud.video.allowMore", { credits: credits(more) }) : goOn.credits ? t("cloud.video.goOn", { credits: credits(goOn.credits) }) : t("cloud.video.goOnFree"), start({ maxCredits: goOn.maxCredits }))}
             {goOnWithPictures && waitingFor !== "computer" && waitingFor !== "renderer" ? <button type="button" className="fm-b" data-plain disabled={busy || Boolean(balance && goOnWithPictures.credits > balance.available)} onClick={start({ maxCredits: goOnWithPictures.maxCredits, version: "pictures" })}>{t("cloud.video.keepPictures", { credits: credits(goOnWithPictures.credits) })}</button> : null}
         </div>
