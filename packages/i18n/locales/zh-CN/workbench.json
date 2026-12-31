@@ -3837,8 +3837,8 @@
       "backUp_other": "备份它们",
       "accountUnread": "无法读取你的账户，因此只显示此浏览器中的项目。",
       "loading": "正在查找你的项目",
-      "empty": "这里还什么都没有。你的第一个视频从一句话开始。",
-      "write": "写下来",
+      "empty": "还没有项目",
+      "write": "创作视频",
       "noneFound": "没有符合的项目。",
       "untitled": "未命名",
       "more": "{{title}} 的更多操作",
@@ -3853,7 +3853,9 @@
         "versions_other": "全部 {{count}} 个版本都会被删除。",
         "browser": "仅从此浏览器删除",
         "both": "全部删除"
-      }
+      },
+      "emptyHint": "先用一句话描述你想做的视频。之后可以回到这里查看方案、跟进制作进度，或保存成片。",
+      "reset": "显示所有项目"
     },
     "connect": {
       "title": "在你自己的助手里使用 Fantasmai",

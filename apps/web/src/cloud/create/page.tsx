@@ -72,6 +72,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** A video's first pictures as a small piece of film; the last ones are still empty while they are being made. */
 function Strip({ video: { frames, made: done, coverUrl } }: { video: VideoSummary }) {
     const pictures = frames?.length ? frames.slice(0, 4) : coverUrl ? [coverUrl] : [];
+    if (!pictures.some(Boolean)) return null;
     const places = Math.max(pictures.length, Math.min(4, done?.pictures[1] || 4));
     return <span className="fm-strip" aria-hidden>{Array.from({ length: places }, (_, index) => (pictures[index] ? <img key={index} src={pictures[index]} alt="" draggable={false} /> : <i key={index} />))}</span>;
 }

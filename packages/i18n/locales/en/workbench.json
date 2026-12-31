@@ -3918,8 +3918,8 @@
       "backUp_other": "Back them up",
       "accountUnread": "Your account couldn't be read, so only this browser's projects are shown.",
       "loading": "Looking for your projects",
-      "empty": "Nothing here yet. Your first video starts with one sentence.",
-      "write": "Write it",
+      "empty": "No projects yet",
+      "write": "Create a video",
       "noneFound": "No project matches.",
       "untitled": "Untitled",
       "more": "More for {{title}}",
@@ -3935,7 +3935,9 @@
         "versions_other": "All {{count}} versions are deleted.",
         "browser": "Only in this browser",
         "both": "Delete everywhere"
-      }
+      },
+      "emptyHint": "Start with one sentence. Come back here to review your plan, follow progress, or save your finished video.",
+      "reset": "Show all projects"
     },
     "connect": {
       "title": "Use Fantasmai from your own assistant",

@@ -1,9 +1,9 @@
 import { formatRelativeTime } from "@fantasmai/i18n";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { Captions, Clapperboard, Film, Maximize2, MessageSquare, MoreHorizontal, Scissors, Video } from "lucide-react";
+import { Captions, Clapperboard, Film, Maximize2, MessageSquare, MoreHorizontal, Plus, Scissors, Search, Video } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BackupDialog } from "../backup";
@@ -19,13 +19,21 @@ const itemClass = "flex min-h-11 cursor-pointer items-center rounded px-3 text-s
 
 export function ProjectsRoute() {
     const { t } = useTranslation(["workbench", "common", "errors"]);
-    const navigate = useNavigate(), { projects, signedIn, accountRead, problem, again } = useProjects();
-    const [params] = useSearchParams(), asked = PROJECT_FILTERS.find((one) => one === params.get("show"));
+    const { projects, signedIn, accountRead, problem, again } = useProjects();
+    const [params, setParams] = useSearchParams(), asked = PROJECT_FILTERS.find((one) => one === params.get("show"));
+    const search = useRef<HTMLInputElement>(null);
     const [filter, setFilter] = useState<ProjectFilter>(asked ?? "all"), [kind, setKind] = useState<ProjectKind>(), [words, setWords] = useState("");
     const [backingUp, setBackingUp] = useState(false), [question, setQuestion] = useState<Question | null>(null), [busy, setBusy] = useState<string>();
     const shown = useMemo(() => projects && chosenProjects(projects, { filter, kind, words }), [projects, filter, kind, words]);
     const kinds = PROJECT_KINDS.filter((one) => projects?.some((project) => project.kind === one));
     const here = projects ? onlyHere(projects) : 0;
+    const showAll = () => {
+        setWords("");
+        setKind(undefined);
+        setFilter("all");
+        if (asked) setParams({}, { replace: true });
+        search.current?.focus();
+    };
 
     const act = async (project: Project, work: () => Promise<unknown>, done?: string) => {
         setBusy(project.key);
@@ -52,8 +60,8 @@ export function ProjectsRoute() {
     return <div className="h-full overflow-y-auto"><div className="fm fm-page"><div>
         <div className="fm-title"><h1>{t("cloud.projects.title")}</h1><LessonSlot screen="projects" /></div>
         {projects?.length ? <div className="fm-stack">
-            <input type="search" className="fm-field" value={words} placeholder={t("cloud.projects.search")} aria-label={t("cloud.projects.search")} onChange={({ target }) => setWords(target.value)} />
-            <div className="fm-row" role="group" aria-label={t("cloud.projects.show")}>
+            <input ref={search} type="search" className="fm-field" value={words} placeholder={t("cloud.projects.search")} aria-label={t("cloud.projects.search")} onChange={({ target }) => setWords(target.value)} />
+            <div className="fm-row fm-filters" role="group" aria-label={t("cloud.projects.show")}>
                 {PROJECT_FILTERS.map((one) => <button key={one} type="button" className="fm-chip" aria-pressed={filter === one} onClick={() => setFilter(one)}>{t(`cloud.projects.filter.${one}`)}</button>)}
                 {kinds.length > 1 ? <select className="fm-pick" aria-label={t("cloud.projects.kindLabel")} value={kind ?? ""} onChange={({ target }) => setKind(target.value ? target.value as ProjectKind : undefined)}>
                     <option value="">{t("cloud.projects.everything")}</option>
@@ -64,8 +72,21 @@ export function ProjectsRoute() {
         {here ? <div className="fm-row fm-note"><p>{t("cloud.projects.onlyHere", { count: here })}</p><button type="button" className="fm-link" onClick={() => setBackingUp(true)}>{t("cloud.projects.backUp", { count: here })}</button></div> : null}
         {problem && !accountRead ? <div role="alert" className="fm-row"><p className="fm-bad">{t("cloud.projects.accountUnread")}</p><button type="button" className="fm-b" onClick={again}>{t("cloud.video.tryAgain")}</button></div> : null}
         {!shown || (!projects?.length && !accountRead && !problem) ? <p role="status" className="fm-quiet">{t("cloud.projects.loading")}</p>
-            : !projects?.length ? <div className="fm-stack"><p>{t("cloud.projects.empty")}</p><div><button type="button" className="fm-b" data-main onClick={() => navigate("/")}>{t("cloud.projects.write")}</button></div></div>
-                : !shown.length ? <p role="status">{t("cloud.projects.noneFound")}</p>
+            : !projects?.length && !accountRead ? null
+            : !projects?.length ? <div className="flex flex-col items-center py-6 text-center sm:py-14">
+                <img src="/studio/first-project.webp" alt="" width={216} height={162} className="mb-5 w-44 sm:w-54" />
+                <h2>{t("cloud.projects.empty")}</h2>
+                <p className="fm-quiet mt-2 max-w-md text-balance">{t(signedIn ? "cloud.projects.emptyHint" : "cloud.tools.intro")}</p>
+                <div className="fm-row mt-6 justify-center">
+                    <Link to={signedIn ? "/" : "/tools"} className="fm-b" data-main><Plus className="size-5" aria-hidden />{t(signedIn ? "cloud.projects.write" : "cloud.tools.title")}</Link>
+                    {signedIn ? <Link to="/recipes" className="fm-b">{t("cloud.box.examples")}</Link> : null}
+                </div>
+            </div>
+                : !shown.length ? <div className="fm-stack justify-items-center py-8 text-center">
+                    <Search className="fm-quiet size-7" aria-hidden />
+                    <p role="status">{t("cloud.projects.noneFound")}</p>
+                    <button type="button" className="fm-link" onClick={showAll}>{t("cloud.projects.reset")}</button>
+                </div>
                     : <ul className="fm-list">{shown.map((project) => <Row key={`${project.parts[0]?.in}:${project.key}`} project={project} signedIn={signedIn} busy={busy === project.key}
                         onRename={(title) => void act(project, () => rename(project, title))} onDelete={() => askDelete(project)}
                         onCopy={() => void act(project, () => copyToAccount(project), t("cloud.projects.copied"))} />)}</ul>}

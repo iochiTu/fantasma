@@ -3920,8 +3920,8 @@
       "backUp_other": "Fazer backup deles",
       "accountUnread": "Não foi possível ler a sua conta, então só aparecem os projetos deste navegador.",
       "loading": "Procurando os seus projetos",
-      "empty": "Ainda não há nada aqui. O seu primeiro vídeo começa com uma frase.",
-      "write": "Escrever",
+      "empty": "Você ainda não tem projetos",
+      "write": "Criar um vídeo",
       "noneFound": "Nenhum projeto corresponde.",
       "untitled": "Sem título",
       "more": "Mais opções de {{title}}",
@@ -3937,7 +3937,9 @@
         "versions_other": "As {{count}} versões são excluídas.",
         "browser": "Só neste navegador",
         "both": "Excluir em todos os lugares"
-      }
+      },
+      "emptyHint": "Comece com uma frase. Volte aqui para revisar o plano, acompanhar o progresso ou salvar o vídeo pronto.",
+      "reset": "Ver todos os projetos"
     },
     "connect": {
       "title": "Use o Fantasmai pelo seu próprio assistente",
