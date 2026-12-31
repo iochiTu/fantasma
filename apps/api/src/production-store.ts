@@ -25,6 +25,8 @@ export type ProductionWriting = {
     /** The rules for the shots, and what happens in this episode. */
     note: string;
     plot: string;
+    /** The plan had a script already, which this one takes the place of. */
+    again?: true;
     outline?: Omit<StoryOutlineDraft, "credits">;
     /** By scene. */
     shots: Record<string, StoryShotsDraft["shots"]>;
@@ -125,6 +127,21 @@ export class ProductionStore {
             WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'stopped') AND state ? 'writing' RETURNING *`, id, userId, this.at());
     }
 
+    /** Has the script of a plan written anew: `state` says how. Undefined once it is no longer a plan. */
+    async rewrite(userId: string, id: string, plan: ProductionPlan, state: ProductionState): Promise<ProductionRow | undefined> {
+        return this.one(this.db, `UPDATE productions SET plan = $3::jsonb, state = $4::jsonb, status = 'writing', error_code = NULL, lease = NULL, lease_until = 0, updated_at = $5
+            WHERE id = $1 AND user_id = $2 AND status = 'planned' RETURNING *`, id, userId, JSON.stringify(plan), JSON.stringify(state), this.at());
+    }
+
+    /** What is said in the user's last finished videos, except this one and its other versions. */
+    async said(userId: string, { storyId, first }: { storyId: string; first: string }, limit = 30): Promise<{ id: string; storyId: string; title: string; words: string }[]> {
+        const { rows } = await this.db.query(`SELECT p.id, p.story_id, s.title, (SELECT string_agg(concat_ws(' ', sh.voiceover, sh.dialogue), ' ' ORDER BY sc.position, sh.position)
+                FROM story_shots sh JOIN story_scenes sc ON sc.id = sh.scene_id WHERE sh.story_id = p.story_id) AS words
+            FROM productions p JOIN stories s ON s.id = p.story_id
+            WHERE p.user_id = $1 AND p.status = 'done' AND p.story_id <> $2 AND p.id <> $3 AND COALESCE(p.plan->>'versionOf', '') <> $3 ORDER BY p.finished_at DESC, p.id LIMIT $4`, [userId, storyId, first, limit]);
+        return rows.map((row) => ({ id: String(row.id), storyId: String(row.story_id), title: String(row.title), words: String(row.words ?? "") }));
+    }
+
     /** The videos being made or written that a key or app pays for. */
     async openOfKey(userId: string, apiKeyId: string): Promise<ProductionRow[]> {
         return (await this.db.query("SELECT * FROM productions WHERE user_id = $1 AND api_key_id = $2 AND status IN ('running', 'writing')", [userId, apiKeyId])).rows.map(toProduction);
@@ -141,6 +158,11 @@ export class ProductionStore {
         return this.one(this.db, "UPDATE productions SET marks = marks || $3::jsonb, updated_at = $4 WHERE id = $1 AND user_id = $2 RETURNING *", id, userId, JSON.stringify(marks), this.at());
     }
 
+    /** The recipe that was kept from it. Noted beside whatever else is happening to it. */
+    async keptAs(userId: string, id: string, recipeId: string): Promise<void> {
+        await this.db.query("UPDATE productions SET plan = jsonb_set(plan, '{keptAs}', to_jsonb($3::text)), updated_at = $4 WHERE id = $1 AND user_id = $2", [id, userId, recipeId, this.at()]);
+    }
+
     async delete(userId: string, id: string): Promise<boolean> {
         return (await this.db.query("DELETE FROM productions WHERE id = $1 AND user_id = $2", [id, userId])).rowCount > 0;
     }
@@ -148,7 +170,7 @@ export class ProductionStore {
     /** What our text model's scripts usually cost: the middle one of the last 50 that cost something. */
     async usualDraftCredits(): Promise<number | undefined> {
         const { rows: [row] } = await this.db.query(`SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY credits) AS middle, count(*) AS n FROM (
-            SELECT (state->>'draftCredits')::float8 AS credits FROM productions WHERE status <> 'writing' AND NOT (state ? 'writing') AND (state->>'draftCredits')::float8 > 0 ORDER BY created_at DESC LIMIT 50) last`, []);
+            SELECT (state->>'draftCredits')::float8 AS credits FROM productions WHERE status <> 'writing' AND NOT (state ? 'writing') AND NOT (plan ? 'versionOf') AND (state->>'draftCredits')::float8 > 0 ORDER BY created_at DESC LIMIT 50) last`, []);
         return row && Number(row.n) >= 5 ? Math.ceil(Number(row.middle)) : undefined;
     }
 

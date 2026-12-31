@@ -1,5 +1,5 @@
 import type { AspectRatio, ModelCatalogEntry } from "./catalog";
-import { languageName, snapDuration } from "./shorts";
+import { FACTS_RULE, languageName, snapDuration } from "./shorts";
 export { languageName };
 import {
     SHOT_TRANSITIONS, STORY_LIMITS, hasPicture, pictureToFollow,
@@ -310,6 +310,7 @@ export function scriptPrompt(story: StoryDraftContext): string {
             `Locations:\n${story.locations.map((location) => `- ${placeLine(location)}`).join("\n")}`,
         ] : []),
         ...(story.logline ? ["Keep to the logline given below."] : []),
+        `- ${FACTS_RULE}`,
         "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
         ...storyContext(story),
     ].join("\n");
@@ -390,6 +391,7 @@ export function shotsPrompt(story: StoryDraftContext, scene: StoryDraftContext["
         "- dialogue: a line spoken on screen as \"Name: line\", or empty. voiceover: narration over the shot, or empty. Keep either short enough to say in the shot's time.",
         "- transition: \"continue\" when the shot picks up exactly where the previous one ended (same moment and place), \"crossfade\" for time passing, otherwise \"cut\".",
         `- Write descriptions, camera, dialogue and voiceover in ${language}.`,
+        `- ${FACTS_RULE}`,
         "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
         ...storyContext(story),
         `Scenes:\n${outline}`,

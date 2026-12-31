@@ -3385,7 +3385,9 @@
       "openAssets": "Open the Library",
       "actionFailed": "That didn't work. Try again.",
       "image": "Picture {{number}}",
-      "askAssistant": "To change something, tell your assistant in the chat."
+      "askAssistant": "To change something, tell your assistant in the chat.",
+      "finishText": "This story has no video yet. Fantasmai can make what is missing and put it together. You see the price first.",
+      "finish": "See what it would cost"
     },
     "thisComputer": {
       "title": "This computer",
@@ -3663,6 +3665,14 @@
           "picture": "New picture",
           "voice": "New voice line",
           "clip": "New AI clip"
+        },
+        "own": {
+          "label": "Or say it in your own words",
+          "example": "e.g. Shot 3 warmer, and a calmer voice",
+          "ask": "Find out what that changes · about {{credits}}",
+          "found": "It is filled in above. Look it over, then see the price.",
+          "nothing": "No change to a shot was found in that.",
+          "left": "Not possible here: {{what}}"
         }
       },
       "fromPhotos": "We draw new pictures from your photos. Details can differ, so check them before you post.",
@@ -3678,6 +3688,11 @@
         "say": "With Fantasmai, do my notes on “{{title}}”.",
         "edit": "Change the notes",
         "remove": "Remove the notes"
+      },
+      "episode": "Episode {{number}}",
+      "push": {
+        "on": "We'll tell you on this device when it's ready, even when this page is closed.",
+        "off": "Don't tell me"
       }
     },
     "box": {
@@ -4002,7 +4017,8 @@
       "slip": "Asked in {{name}}, {{time}}. Waiting for its plan.",
       "again": "Copy again",
       "here": "Let Fantasmai do it",
-      "remove": "Remove"
+      "remove": "Remove",
+      "format": "Follow my saved format “{{title}}”, spoken in {{language}}."
     },
     "lessons": {
       "first-video": {
@@ -4182,6 +4198,88 @@
       "hereNote_one": "{{count}} file. Only here, unless you back it up.",
       "hereNote_other": "{{count}} files. Only here, unless you back them up.",
       "accountNote": "Files your assistants and your phone made."
+    },
+    "again": {
+      "title": "What next?",
+      "next": "Next episode",
+      "language": "Another language",
+      "keep": "Keep this format · about {{credits}}",
+      "kept": "Kept as “{{title}}”. Your assistants find it too.",
+      "keptBefore": "This format is kept.",
+      "use": "Use it for a new video",
+      "new": "What's new this time?",
+      "newExample": "e.g. This time about the night shift",
+      "nextNote": "People, places, look and voice stay the same. The words and the subject are new.",
+      "write": "Write the next plan · about {{credits}}",
+      "which": "Which language?",
+      "languageNote": "The pictures and clips stay. The voice and captions are made again. You see the price before that.",
+      "translate": "Translate the words · about {{credits}}"
+    },
+    "alike": {
+      "title": "Very similar to another video",
+      "text": "This is close to “{{title}}”. YouTube may refuse to pay channels for near-identical videos.",
+      "look": "Look at that one",
+      "different": "Make it different",
+      "write": "Write it again · about {{credits}}"
+    },
+    "openings": {
+      "which": "Which beginning?",
+      "write": "Write two other beginnings · about {{credits}}"
+    },
+    "ideas": {
+      "ask": "Give me three ideas · about {{credits}}",
+      "agree": "Agree and give me three ideas · about {{credits}}",
+      "thinking": "Thinking of three ideas…"
+    },
+    "formats": {
+      "label": "Format",
+      "none": "No format",
+      "like": "Like “{{title}}”",
+      "sets": "The format sets the length, the shape and how it is told.",
+      "optional": "{{name}} (if you like)",
+      "missing": "This format needs to know that first.",
+      "link": "Make one like a video I have",
+      "title": "Make one like this",
+      "intro": "Choose a video whose way of telling you like. We look at how it is built, and your video follows that with its own words and pictures.",
+      "choose": "Choose a video",
+      "limits": "MP4, up to {{minutes}} minutes and {{mb}} MB",
+      "whose": "Whose video is it?",
+      "mine": "It is my own video",
+      "someone_else": "It is someone else's",
+      "onlyHow": "We take only how it is built: its length, its cuts and its order. None of its words, pictures, people or music end up in your video.",
+      "silent": "We look at it but don't listen to it. It is deleted from your account as soon as we are done.",
+      "look": "Look at how it is built · about {{credits}}",
+      "agreeLook": "Agree and look at it · about {{credits}}",
+      "uploading": "Uploading…",
+      "looking": "Looking at it…",
+      "tooSlow": "This takes longer than usual. Try again later."
+    },
+    "looks": {
+      "title": "Your looks",
+      "intro": "Your name, logo, colors and voice, put on every new video by themselves. Save one for each channel or shop.",
+      "unnamed": "My look",
+      "usual": "On every new video",
+      "add": "Add a look",
+      "change": "Change",
+      "name": "Name of the look",
+      "nameExample": "e.g. The bakery",
+      "handle": "Your name on the video",
+      "logo": "Add a logo",
+      "otherLogo": "Another logo",
+      "noLogo": "Without a logo",
+      "accentColor": "Color of the spoken word",
+      "backgroundColor": "Color of the closing card",
+      "any": "As each video needs",
+      "closingText": "Words on the closing card",
+      "closingExample": "Leave it empty for no card",
+      "closingLine": "A small line below",
+      "makeUsual": "Put it on every new video",
+      "taken": "You have a look with this name.",
+      "deleteAsk": "Delete “{{name}}”? Finished videos keep it. This can't be undone.",
+      "on": "Your look on this video",
+      "none": "None",
+      "without": "Without it",
+      "put": "Put your look on it"
     }
   },
   "agent": {

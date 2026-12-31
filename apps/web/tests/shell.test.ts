@@ -9,7 +9,7 @@ import { PLACES, lately, placeOf, tabOf, today, withOpened } from "../src/cloud/
 /** Every address from REDESIGN_PLAN.md, "Where everything goes": what opens there, and which entry of the menu it lights up. */
 const ADDRESSES = [
     ["/", "/", "create", "create"], ["/projects", "/projects", "projects", "projects"], ["/assets", "/assets", "library", "library"], ["/assistants", "/assistants", "assistants", "profile"],
-    ["/learn", "/learn", "learn", "profile"], ["/tools", "/tools", "tools", "profile"], ["/profile", "/profile", "profile", "profile"], ["/made/st_1", "/made/:id", "projects", "projects"],
+    ["/learn", "/learn", "learn", "profile"], ["/tools", "/tools", "tools", "profile"], ["/profile", "/profile", "profile", "profile"], ["/looks", "/looks", "profile", "profile"], ["/made/st_1", "/made/:id", "projects", "projects"],
     ["/recipes", "/recipes/:id?", "create", "create"], ["/recipes/ranking", "/recipes/:id?", "create", "create"], ["/shorts", "/shorts/:id?", "tools", "profile"], ["/shorts/1", "/shorts/:id?", "tools", "profile"],
     ["/stories", "/stories/:id?", "tools", "profile"], ["/stories/1", "/stories/:id?", "tools", "profile"], ["/clipping", "/clipping/:id?", "tools", "profile"], ["/clipping/1", "/clipping/:id?", "tools", "profile"],
     ["/transcripts", "/transcripts/:id?", "tools", "profile"], ["/transcripts/1", "/transcripts/:id?", "tools", "profile"], ["/create", "/create", "tools", "profile"], ["/create/history", "/create/history", "tools", "profile"],

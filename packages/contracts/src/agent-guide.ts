@@ -229,7 +229,7 @@ Show the user all of them in one line each, with your favourite. start_video wit
 plan_video with season plans all episodes before the first: { "title": "…", "episodes": [ { "title": "…", "hook": "…", "premise": "…", "cliffhanger": "…" } ] }, 2 to 10 of them. Every hook is a conflict or a line that shocks, every cliffhanger an open question, and the last episode answers them. A finished episode answers with nextEpisode: plan_video with previousVideoId and a script for it. People, places, look, voice and length come along. Ask about the price of one episode, not of the whole series.
 
 ## The user's own look
-save_brand once: handle, logoAssetId, accentColor, voice, captions, closingText. From then on every plan_video puts the handle and logo at the top left and ends on a card with those words; brand: false leaves it out. get_account shows what is saved. Offer it once, after a video for a shop, a brand or a channel, and not before.
+save_brand once: handle, logoAssetId, accentColor, voice, captions, closingText. From then on every plan_video puts the handle and logo at the top left and ends on a card with those words; brand: false leaves it out. Someone with several channels or shops gives each look a name (name, usual), and plan_video's brandName picks one. get_account shows what is saved. Offer it once, after a video for a shop, a brand or a channel, and not before.
 make_cover sets a short title in large letters over one of the video's pictures: hand it over with the video when the user posts on a channel.
 
 ## Is it good?

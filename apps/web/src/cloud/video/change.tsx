@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { refreshCredits, useCredits } from "../credits";
 import { bgmLabelKey } from "../shorts/components/builtin-audio-picker";
+import { useVideos, videosApi } from "./api";
 import { VOICE_KEYS } from "../shorts/components/voice-profiles";
 import { useNameOf } from "../assistants/ask";
-import { videosApi } from "./api";
 import { NotesForm, useNoteTaker } from "./notes";
-import { AddCredits, type Credits, type Part } from "./parts";
-import { changeRequest, lookOf, waysToChange, type ShotChange, type WholeChange } from "./state";
+import { AddCredits, type Act, type Credits, type Part } from "./parts";
+import { changeRequest, lookOf, understoodAs, waysToChange, type ShotChange, type WholeChange } from "./state";
 import { Strip } from "./strip";
 
 /**
@@ -52,6 +52,7 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
         {open ? <>
             {video.shots.map((shot, index) => { const change = picks.get(shot.id); return change ? <ShotPanel key={shot.id} number={index + 1} line={shot.line} ways={waysToChange(shot, video.shots.length)} change={change} onChange={(next) => put(shot.id, next)} /> : null; })}
             <Whole value={whole} onChange={setWhole} />
+            <OwnWords video={video} busy={busy} act={act} onUnderstood={(now) => { setPicks(now.picks); setWhole(now.whole); }} />
             {choosing || !finished ? <div className="fm-row">
                 {/* On the plan of a version its own button is the filled one until something is chosen. */}
                 <button type="button" className="fm-b" data-main={request ? true : undefined} disabled={busy || !request || none} onClick={() => void ask()}>{t("cloud.video.change.price")}</button>
@@ -64,6 +65,24 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
             {t(look === "waiting" ? "cloud.video.change.aPicture" : look === "failed" && failed.length ? "cloud.video.change.failed" : look === "plan" ? "cloud.video.change.more" : "cloud.video.change.title")}
         </button></div>}
     </div>;
+}
+
+/** The change in the user's own words. What it was understood as is put where they would have pointed, for them to correct. */
+function OwnWords({ video, busy, act, onUnderstood }: { video: Part["video"]; busy: boolean; act: Act; onUnderstood: (now: ReturnType<typeof understoodAs>) => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
+    const known = useVideos(true).data, [text, setText] = useState(""), [answer, setAnswer] = useState<{ found: boolean; left?: string }>();
+    const ask = () => act(async () => {
+        const { change, left } = await videosApi.understand(video.id, text.trim());
+        if (change) onUnderstood(understoodAs(change, video.shots));
+        setAnswer({ found: Boolean(change), left });
+    });
+    return <form className="fm-stack" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
+        <label className="fm-label">{t("cloud.video.change.own.label")}
+            <textarea className="fm-field" rows={2} maxLength={1000} value={text} disabled={busy} placeholder={t("cloud.video.change.own.example")} onChange={({ target }) => { setText(target.value); setAnswer(undefined); }} />
+        </label>
+        {answer ? <p role="status">{t(answer.found ? "cloud.video.change.own.found" : "cloud.video.change.own.nothing")}{answer.left ? ` ${t("cloud.video.change.own.left", { what: answer.left })}` : ""}</p>
+            : text.trim().length > 2 ? <div><button type="submit" className="fm-b" disabled={busy || !known}>{t("cloud.video.change.own.ask", { credits: known ? t("common:credits.amount", { count: known.usual.words }) : "" })}</button></div> : null}
+    </form>;
 }
 
 function ShotPanel({ number, line, ways, change, onChange }: { number: number; line?: string; ways: ReturnType<typeof waysToChange>; change: ShotChange; onChange: (change: ShotChange) => void }) {
@@ -101,7 +120,8 @@ function Whole({ value, onChange }: { value: WholeChange; onChange: (value: Whol
             {options.map((option) => <option key={option} value={option}>{nameOf(option)}</option>)}
         </select>
     </label>;
-    return <details>
+    // What the user's own words were understood as is seen at once.
+    return <details open={Object.values(value).some(Boolean) || undefined}>
         <summary>{t("cloud.video.change.whole")}</summary>
         <div className="fm-stack pb-4">
             <div className="fm-picking">

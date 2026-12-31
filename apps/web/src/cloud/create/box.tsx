@@ -12,13 +12,13 @@ import { legalUrl } from "../config";
 import { refreshCredits, useCredits } from "../credits";
 import { pendingIdea, setPendingIdea } from "../landing/idea";
 import { LessonSlot } from "../learn/lesson";
-import { REFUSED } from "../shorts/paid-jobs";
 import { videosApi } from "../video/api";
 import "../video/fm.css";
 import { enoughFor } from "../video/state";
+import { FormatInputs, FormatPick, LikeThis, useFormats } from "./formats";
 import { PasteScript } from "./paste";
 import { PhotoRow, usePhotos } from "./photos";
-import { STARTERS, STARTER_KINDS, WISH_LENGTHS, WISH_SHAPES, agreeTo, answered, keyFor, needsConsent, saysTooLittle, type Starter, type WishShape } from "./wish";
+import { STARTERS, STARTER_KINDS, WISH_LENGTHS, WISH_SHAPES, agreeTo, needsConsent, saysTooLittle, sendOnce, type Starter, type WishShape } from "./wish";
 
 /** The box on Create: one sentence becomes a plan with its price. Nothing but writing that plan costs credits here. `known`: what the server says, once it is there. */
 export function CreateBox({ known, problem, onRetry, small, idea }: { known?: VideosResponse; problem?: Error; onRetry: () => void; /** For someone who has been here before. */ small?: boolean; /** Put into the box when it is picked. */ idea?: { text: string } }) {
@@ -32,7 +32,8 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
     const [kind, setKind] = useState<ProductionKind>("short"), [shape, setShape] = useState<WishShape>("upright"), [targetSec, setTargetSec] = useState<number>(30);
     const [language, setLanguage] = useState(() => i18n.language);
     const [busy, setBusy] = useState(false), [tooShort, setTooShort] = useState(false), [failure, setFailure] = useState<{ text: string; credits?: boolean }>();
-    const [params, setParams] = useSearchParams(), pasting = params.get("write") === "paste", setPasting = (on: boolean) => setParams(on ? { write: "paste" } : {}, { replace: true });
+    const [params, setParams] = useSearchParams(), writing = params.get("write"), pasting = writing === "paste", setWriting = (how?: "paste" | "like") => setParams(how ? { write: how } : {}, { replace: true });
+    const formats = useFormats(known, params.get("format") ?? ""), [ideas, setIdeas] = useState<string[]>(), [thinking, setThinking] = useState(false);
     const photos = usePhotos(), assistants = useUsableAssistants(), [asking, setAsking] = useState<ApiKey>(), [slip, setSlip] = useSlip(known?.videos);
     // Agreed to for words, photos are asked about once more.
     const sentTo = known ? [...known.companies, ...(photos.list.length ? ["photos"] : [])] : [], consent = Boolean(known && needsConsent(sentTo));
@@ -54,10 +55,24 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
     };
     const write = () => {
         if (saysTooLittle(brief, STARTERS.map(fills))) { setTooShort(true); box.current?.focus(); return; }
+        if (formats.missing.length) return setTooShort(true);
         void send({ brief: brief.trim() });
     };
+    const think = async () => {
+        if (thinking || !known) return;
+        setThinking(true);
+        setFailure(undefined);
+        agreeTo(known.companies);
+        try {
+            const own = !saysTooLittle(brief, STARTERS.map(fills));
+            setIdeas((await videosApi.ideas({ ...(own ? { about: brief.trim() } : {}), kind, language })).ideas);
+        } catch (error) { fail(error); } finally { setThinking(false); void refreshCredits(); }
+    };
+    const fail = (error: unknown) => setFailure({ text: error instanceof Error && error.message ? error.message : t("errors:INTERNAL"), credits: error instanceof CloudApiError && error.code === "INSUFFICIENT_CREDITS" });
     const send = async (said: Pick<CreateVideo, "brief" | "script">) => {
-        await make({ ...said, kind, targetSec, language, aspectRatio: WISH_SHAPES[shape], ...(photos.ids.length ? { photos: photos.ids } : {}) });
+        // A format brings its own length, shape and kind; a pasted script is used as it is.
+        const set = formats.chosen && !said.script ? formats.sent : { kind, targetSec, aspectRatio: WISH_SHAPES[shape] };
+        await make({ ...said, ...set, language, ...(photos.ids.length ? { photos: photos.ids } : {}) });
     };
     const make = async (wish: CreateVideo) => {
         if (busy || !known || photos.adding) return;
@@ -65,21 +80,18 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
         setFailure(undefined);
         agreeTo(sentTo);
         try {
-            const video = await videosApi.create(wish, keyFor(wish));
-            answered();
+            const video = await sendOnce(wish, (key) => videosApi.create(wish, key));
             navigate(`/made/${encodeURIComponent(video.storyId)}`);
         } catch (error) {
-            const code = error instanceof CloudApiError ? error.code : undefined;
-            // Refused: no plan has this key. Any other answer leaves that open, so it is kept for the next press.
-            if (REFUSED.has(code)) answered();
-            setFailure({ text: error instanceof Error && error.message ? error.message : t("errors:INTERNAL"), credits: code === "INSUFFICIENT_CREDITS" });
+            fail(error);
             setBusy(false);
         }
     };
     const seconds = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "long" });
     // The user's own words with what is chosen beside them, as a sentence an assistant understands.
     const request = [
-        t("cloud.askIn.text", { about: brief.trim() }), t("cloud.askIn.settings", { kind: t(`cloud.box.kind.${kind}`), shape: t(`cloud.box.shape.${shape}`), length: seconds(targetSec), language: languageName(language) }),
+        t("cloud.askIn.text", { about: brief.trim() }), formats.chosen ? t("cloud.askIn.format", { title: formats.chosen.title, language: languageName(language) }) : t("cloud.askIn.settings", { kind: t(`cloud.box.kind.${kind}`), shape: t(`cloud.box.shape.${shape}`), length: seconds(targetSec), language: languageName(language) }),
+        ...Object.entries(formats.sent.format?.inputs ?? {}).map(([name, value]) => `${name}: ${value}`),
         ...(photos.ids.length ? [t("cloud.askIn.photos", { ids: photos.ids.join(", ") })] : []), t("cloud.askIn.price"),
     ].join("\n");
     const askIn = (assistant: ApiKey) => {
@@ -95,14 +107,17 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
         setTargetSec(wish.targetSec);
         setLanguage(wish.language);
         // Whom the words are sent to is agreed to with the box's own button.
-        if (consent || !known) return void box.current?.focus();
+        if (consent || !known || formats.chosen) return void box.current?.focus();
         void make({ brief: wish.brief, kind: wish.kind as ProductionKind, targetSec: wish.targetSec, language: wish.language, aspectRatio: WISH_SHAPES[wish.shape], ...(wish.photos.length ? { photos: wish.photos } : {}) });
     };
     const picks = <div className="fm-picks">
         {known?.photos ? <PhotoRow photos={photos} disabled={busy} /> : null}
+        {pasting ? null : <FormatPick formats={formats} disabled={busy} />}
+        {formats.chosen && !pasting ? null : <>
         <select aria-label={t("cloud.box.kind.label")} value={kind} disabled={busy} onChange={({ target }) => setKind(target.value as ProductionKind)}>{PRODUCTION_KINDS.map((item) => <option key={item} value={item}>{t(`cloud.box.kind.${item}`)}</option>)}</select>
         <select aria-label={t("cloud.box.shape.label")} value={shape} disabled={busy} onChange={({ target }) => setShape(target.value as WishShape)}>{(Object.keys(WISH_SHAPES) as WishShape[]).map((item) => <option key={item} value={item}>{t(`cloud.box.shape.${item}`)}</option>)}</select>
         <select aria-label={t("cloud.box.length")} value={targetSec} disabled={busy} onChange={({ target }) => setTargetSec(Number(target.value))}>{WISH_LENGTHS.map((item) => <option key={item} value={item}>{seconds(item)}</option>)}</select>
+        </>}
         <select aria-label={t("cloud.box.language")} value={language} disabled={busy} onChange={({ target }) => setLanguage(target.value)}>
             {SUPPORTED_LOCALES.map((item) => <option key={item} value={item}>{LOCALE_NAMES[item]}</option>)}
             {isLocale(language) ? null : <option value={language}>{languageName(language)}</option>}
@@ -116,7 +131,9 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
         {!known && problem ? <div role="alert" className="fm-row"><p className="fm-bad">{problem.message}</p><button type="button" className="fm-b" onClick={onRetry}>{t("cloud.video.tryAgain")}</button></div> : null}
     </>;
     if (pasting) return <PasteScript about={brief} onAbout={setBrief} seconds={targetSec} language={language} picks={picks} notes={notes} busy={busy || photos.adding} ready={Boolean(known)} agree={consent}
-        writing={known ? credits(known.usual.writing) : undefined} onSend={(said) => void send(said)} onBack={() => setPasting(false)} />;
+        writing={known ? credits(known.usual.writing) : undefined} onSend={(said) => void send(said)} onBack={() => setWriting()} />;
+    if (writing === "like" && known?.like) return <LikeThis price={credits(known.usual.words)} agree={consent ? t("cloud.box.consent", { companies: formatList(i18n.language, known.companies) }) : undefined} onAgree={() => agreeTo(known.companies)}
+        onMade={(format) => { formats.add(format); setWriting(); }} onBack={() => setWriting()} />;
 
     return <section className="fm fm-create" aria-labelledby={`${hint}-title`}>
         <div className="fm-title"><h1 id={`${hint}-title`}>{t("cloud.box.title")}</h1><LessonSlot screen="create" onUse={put} /></div>
@@ -126,8 +143,11 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
                 onChange={({ target }) => { setBrief(target.value); setTooShort(false); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !consent) write(); }} />
             {picks}
         </div>
-        <div className="fm-row" style={{ gap: "0 22px" }}>{STARTERS.map((starter) => <button key={starter} type="button" className="fm-link" disabled={busy} onClick={() => begin(starter)}>{t(`cloud.box.start.${starter}`)}</button>)}</div>
-        {tooShort ? <p role="alert"><strong>{t("cloud.box.tooShort")}</strong></p> : null}
+        <div className="fm-row" style={{ gap: "0 22px" }}>{STARTERS.map((starter) => <button key={starter} type="button" className="fm-link" disabled={busy} onClick={() => begin(starter)}>{t(`cloud.box.start.${starter}`)}</button>)}
+            {known ? <button type="button" className="fm-link" disabled={busy || thinking} onClick={() => void think()}>{thinking ? t("cloud.ideas.thinking") : t(consent ? "cloud.ideas.agree" : "cloud.ideas.ask", { credits: credits(known.usual.words) })}</button> : null}</div>
+        {ideas ? <ul className="fm-list" aria-live="polite">{ideas.map((text) => <li key={text}><button type="button" className="fm-line-b" disabled={busy} onClick={() => put(text)}><span>{text}</span><span className="fm-use">{t("cloud.today.use")}</span></button></li>)}</ul> : null}
+        <FormatInputs formats={formats} disabled={busy} asked={tooShort} />
+        {tooShort && saysTooLittle(brief, STARTERS.map(fills)) ? <p role="alert"><strong>{t("cloud.box.tooShort")}</strong></p> : null}
         {notes}
         <div className="fm-row">
             <button type="button" className="fm-b" data-main disabled={busy || !known || photos.adding} onClick={write}>{t(busy ? "cloud.box.starting" : consent ? "cloud.box.agreeWrite" : "cloud.box.write")}</button>
@@ -143,7 +163,8 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
         <div className="fm-row" style={{ gap: "0 22px" }}>
             <Link to="/recipes" className="fm-link">{t("cloud.box.examples")}</Link>
             <Link to="/clipping" className="fm-link">{t("cloud.box.cutClips")}</Link>
-            <button type="button" className="fm-link" disabled={busy} onClick={() => setPasting(true)}>{t("cloud.box.paste.link")}</button>
+            <button type="button" className="fm-link" disabled={busy} onClick={() => setWriting("paste")}>{t("cloud.box.paste.link")}</button>
+            {known?.like ? <button type="button" className="fm-link" disabled={busy} onClick={() => setWriting("like")}>{t("cloud.formats.link")}</button> : null}
         </div>
     </section>;
 }

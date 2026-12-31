@@ -20,13 +20,13 @@ export function LessonBody({ lesson, onUse, onGone }: { lesson: Lesson; /** Puts
         onGone?.();
     };
     return <div className="fm-stack" style={{ gap: 20 }}>
-        {shown ? <div><video ref={player} className="fm-film-lesson" src={shown.film.url} poster={shown.film.poster} controls playsInline preload="none" crossOrigin="anonymous">
+        {shown ? <div><video ref={player} className="fm-film-lesson" src={shown.film.url} poster={shown.film.poster} controls playsInline preload="none">
             {shown.captions ? <track kind="captions" src={shown.captions} srcLang={shown.captionsIn} default /> : null}
         </video>{shown.own ? null : <p className="fm-quiet fm-small">{t("cloud.learn.english")}</p>}</div> : null}
-        <ol className="fm-lesson-steps">{lesson.steps.map(({ picture, atSec }, index) => {
-            const number = index + 1 as 1 | 2 | 3;
+        <ol className="fm-lesson-steps">{lesson.steps.map(({ picture }, index) => {
+            const number = index + 1 as 1 | 2 | 3, atSec = shown?.film.chapters[index];
             return <li key={number}>
-                {shown && atSec !== undefined ? <button type="button" aria-label={t("cloud.learn.step", { number })} onClick={() => seek(atSec)}><LessonDrawing picture={picture} /></button> : <LessonDrawing picture={picture} />}
+                {atSec !== undefined ? <button type="button" aria-label={t("cloud.learn.step", { number })} onClick={() => seek(atSec)}><LessonDrawing picture={picture} /></button> : <LessonDrawing picture={picture} />}
                 <p><strong>{number}.</strong> {t(`cloud.lessons.${lesson.id}.steps.${number}`)}</p>
             </li>;
         })}</ol>

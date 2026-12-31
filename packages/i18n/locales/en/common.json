@@ -137,13 +137,14 @@
     "videoWaiting": "Your video is waiting for you",
     "videoFailed": "Your video couldn't be finished",
     "videoWaits": {
-      "pictures": "Its pictures are ready to look at. Tell your assistant to go on.",
+      "pictures": "Its pictures are ready. Have a look, then let it go on.",
       "credits": "It needs more credits to go on.",
       "limit": "It reached the credit limit you agreed to.",
       "key_limit": "Your assistant's key has reached its credit limit.",
       "computer": "Open your assistant on your computer to put it together.",
       "renderer": "It can't be put together right now. Try again later."
-    }
+    },
+    "videoFinished": "Your video is ready to post"
   },
   "jobs": {
     "title": "Active jobs",
@@ -363,5 +364,6 @@
   "videoPhotos": {
     "product": "The product",
     "subject": "The one in the photos"
-  }
+  },
+  "recipeKept": "Kept from a finished video"
 }

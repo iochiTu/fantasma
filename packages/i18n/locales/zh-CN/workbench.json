@@ -3314,7 +3314,9 @@
       "openAssets": "打开素材库",
       "actionFailed": "没有成功，请重试。",
       "image": "图片 {{number}}",
-      "askAssistant": "想修改的话，在对话里告诉你的助手。"
+      "askAssistant": "想修改的话，在对话里告诉你的助手。",
+      "finishText": "这个故事还没有视频。Fantasmai 可以补齐缺少的部分并合成。会先显示价格。",
+      "finish": "看看要多少"
     },
     "thisComputer": {
       "title": "这台电脑",
@@ -3589,6 +3591,14 @@
           "picture": "新画面",
           "voice": "新配音",
           "clip": "新 AI 片段"
+        },
+        "own": {
+          "label": "或者用你自己的话说",
+          "example": "例如：第 3 个镜头更暖一些，声音更平静",
+          "ask": "看看这会改动什么 · 约 {{credits}}",
+          "found": "已填在上方。检查一下，再看价格。",
+          "nothing": "没有从中找到对镜头的改动。",
+          "left": "这里做不到：{{what}}"
         }
       },
       "fromPhotos": "我们会根据你的照片画新的画面。细节可能有出入，发布前请检查。",
@@ -3604,6 +3614,11 @@
         "say": "用 Fantasmai 按我给《{{title}}》写的备注修改。",
         "edit": "修改备注",
         "remove": "删除备注"
+      },
+      "episode": "第 {{number}} 集",
+      "push": {
+        "on": "做好后会在这台设备上通知你，即使页面已关闭。",
+        "off": "不用通知我"
       }
     },
     "box": {
@@ -3919,7 +3934,8 @@
       "slip": "已在 {{name}} 里提出，{{time}}。正在等它的方案。",
       "again": "再次复制",
       "here": "让 Fantasmai 来做",
-      "remove": "移除"
+      "remove": "移除",
+      "format": "按我保存的形式“{{title}}”来做，配音语言：{{language}}。"
     },
     "lessons": {
       "first-video": {
@@ -4090,6 +4106,88 @@
       "account": "在我的账户里",
       "hereNote_other": "{{count}} 个文件。除非备份，否则只保存在这里。",
       "accountNote": "助手和手机制作的文件。"
+    },
+    "again": {
+      "title": "接下来做什么？",
+      "next": "下一集",
+      "language": "换一种语言",
+      "keep": "保存这个形式 · 约 {{credits}}",
+      "kept": "已保存为“{{title}}”，你的助手也能找到。",
+      "keptBefore": "这个形式已保存。",
+      "use": "用它做新视频",
+      "new": "这次有什么新内容？",
+      "newExample": "例如：这次讲夜班",
+      "nextNote": "人物、地点、风格和声音保持不变，台词和话题是新的。",
+      "write": "编写下一集方案 · 约 {{credits}}",
+      "which": "换成哪种语言？",
+      "languageNote": "图片和片段保持不变，配音和字幕重新制作。制作前会先显示价格。",
+      "translate": "翻译台词 · 约 {{credits}}"
+    },
+    "alike": {
+      "title": "和另一个视频很像",
+      "text": "这和“{{title}}”很接近。对内容几乎相同的视频，YouTube 可能不给频道收益。",
+      "look": "看看那个视频",
+      "different": "改得不一样",
+      "write": "重新编写 · 约 {{credits}}"
+    },
+    "openings": {
+      "which": "用哪个开头？",
+      "write": "再写两个开头 · 约 {{credits}}"
+    },
+    "ideas": {
+      "ask": "给我三个点子 · 约 {{credits}}",
+      "agree": "同意并给我三个点子 · 约 {{credits}}",
+      "thinking": "正在想三个点子…"
+    },
+    "formats": {
+      "label": "形式",
+      "none": "不用形式",
+      "like": "仿照“{{title}}”",
+      "sets": "时长、画面比例和讲述方式都由形式决定。",
+      "optional": "{{name}}（可不填）",
+      "missing": "这个形式需要先知道这些。",
+      "link": "仿照我手上的视频做一个",
+      "title": "照这样做一个",
+      "intro": "选一个你喜欢其讲述方式的视频。我们会看它是怎么组织的，你的视频会用自己的台词和画面沿用这种方式。",
+      "choose": "选择视频",
+      "limits": "MP4，最长 {{minutes}} 分钟，最大 {{mb}} MB",
+      "whose": "这是谁的视频？",
+      "mine": "是我自己的视频",
+      "someone_else": "是别人的视频",
+      "onlyHow": "我们只参考它的结构：时长、剪辑点和顺序。它的台词、画面、人物和音乐都不会出现在你的视频里。",
+      "silent": "我们只看画面，不听声音。看完后会立即从你的账号中删除。",
+      "look": "看看它的结构 · 约 {{credits}}",
+      "agreeLook": "同意并查看 · 约 {{credits}}",
+      "uploading": "正在上传…",
+      "looking": "正在查看…",
+      "tooSlow": "用时比平常长，请稍后再试。"
+    },
+    "looks": {
+      "title": "你的风格",
+      "intro": "你的名称、标志、颜色和声音会自动用在每个新视频上。每个频道或店铺可以各存一个。",
+      "unnamed": "我的风格",
+      "usual": "用于每个新视频",
+      "add": "添加风格",
+      "change": "修改",
+      "name": "风格名称",
+      "nameExample": "例如：面包店",
+      "handle": "显示在视频上的名称",
+      "logo": "添加标志",
+      "otherLogo": "换个标志",
+      "noLogo": "不用标志",
+      "accentColor": "正在说的词的颜色",
+      "backgroundColor": "片尾卡片的颜色",
+      "any": "按每个视频而定",
+      "closingText": "片尾卡片上的文字",
+      "closingExample": "留空则没有卡片",
+      "closingLine": "下方的小字",
+      "makeUsual": "用于每个新视频",
+      "taken": "已有同名的风格。",
+      "deleteAsk": "删除“{{name}}”？已完成的视频不受影响。此操作无法撤销。",
+      "on": "这个视频使用的风格",
+      "none": "无",
+      "without": "不使用",
+      "put": "使用你的风格"
     }
   },
   "agent": {

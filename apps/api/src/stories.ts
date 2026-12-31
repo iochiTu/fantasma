@@ -5,7 +5,7 @@ import {
     storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel,
     storyRenderPlan, storyRenderRequestSchema, useStoryClipRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
     storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits, storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema,
-    type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
+    type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft, type WriterRequest,
     clipPrompt, cutText, hasPicture, keyframeTake, newStoryId, pictureToWaitFor, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
     type LocationFields, type LocationInput,
     storyShots, type RenderPlace, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
@@ -700,9 +700,28 @@ export class StoryService {
         if (written && !(await this.deps.moderator.checkPrompt(written, userId, apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
     }
 
+    /**
+     * One small text around a video (contracts video-writer.ts), for the user in their own app: checked before and after like any script.
+     * `pictures` go along where the model reads them; one that doesn't is asked again without.
+     */
+    async written<T>(user: UserRow, request: WriterRequest, { parse, mock, said, pictures = [] }: {
+        parse: (reply: string) => T | null; mock: () => T; /** What of the answer people will read or hear. */ said: (value: T) => (string | undefined)[]; pictures?: string[];
+    }): Promise<{ value: T; credits: number }> {
+        await this.requireDraftCredits(user.id);
+        await this.moderate(user.id, undefined, [request.userText]);
+        let credits = 0;
+        const charged = (more: number) => { credits += more; };
+        const answer = await this.ask(user, { ...request, parse, mock, charged, pictures }).catch((error: unknown) => {
+            if (!pictures.length || !(error instanceof ApiError) || (error.code !== "PROVIDER_FAILED" && error.code !== "VALIDATION_FAILED")) throw error;
+            return this.ask(user, { ...request, parse, mock, charged });
+        });
+        await this.moderate(user.id, undefined, said(answer.value).map((text) => text ?? ""));
+        return { value: answer.value, credits };
+    }
+
     /** One JSON request to the drafting model, charged by tokens; the mock provider answers for free. */
-    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, productionId, charged, parse, mock }: {
-        system: string; userText: string; maxTokens: number; apiKeyId?: string; productionId?: string; charged?: Options["charged"]; parse: (reply: string) => T | null; mock: () => T;
+    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, productionId, charged, parse, mock, pictures = [] }: {
+        system: string; userText: string; maxTokens: number; pictures?: string[]; apiKeyId?: string; productionId?: string; charged?: Options["charged"]; parse: (reply: string) => T | null; mock: () => T;
     }): Promise<{ value: T; credits: number }> {
         const { catalog, text } = this.deps;
         const model = catalog.get(DRAFT_MODEL);
@@ -711,7 +730,9 @@ export class StoryService {
         if (provider.mode === "mock") return { value: mock(), credits: 0 };
         const chat = await text.prepare(user, {
             model: DRAFT_MODEL,
-            messages: [{ role: "system", content: system }, { role: "user", content: userText }],
+            messages: [{ role: "system", content: system }, {
+                role: "user", content: pictures.length ? [{ type: "text", text: userText }, ...pictures.map((url) => ({ type: "image_url", image_url: { url } }))] : userText,
+            }],
             response_format: { type: "json_object" },
             max_tokens: maxTokens,
         }, { apiKeyId, productionId });

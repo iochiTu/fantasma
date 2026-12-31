@@ -3387,7 +3387,9 @@
       "openAssets": "Abrir la Biblioteca",
       "actionFailed": "No funcionó. Inténtalo de nuevo.",
       "image": "Imagen {{number}}",
-      "askAssistant": "Para cambiar algo, díselo a tu asistente en el chat."
+      "askAssistant": "Para cambiar algo, díselo a tu asistente en el chat.",
+      "finishText": "Esta historia aún no tiene video. Fantasmai puede hacer lo que falta y unirlo. Primero ves el precio.",
+      "finish": "Ver cuánto costaría"
     },
     "thisComputer": {
       "title": "Este equipo",
@@ -3665,6 +3667,14 @@
           "picture": "Imagen nueva",
           "voice": "Voz nueva",
           "clip": "Clip de IA nuevo"
+        },
+        "own": {
+          "label": "O dilo con tus palabras",
+          "example": "p. ej. El plano 3 más cálido y una voz más tranquila",
+          "ask": "Ver qué cambia eso · aprox. {{credits}}",
+          "found": "Está rellenado arriba. Revísalo y luego mira el precio.",
+          "nothing": "No encontré en eso ningún cambio para un plano.",
+          "left": "Aquí no es posible: {{what}}"
         }
       },
       "fromPhotos": "Dibujamos imágenes nuevas a partir de tus fotos. Puede haber diferencias, así que revísalas antes de publicar.",
@@ -3680,6 +3690,11 @@
         "say": "Con Fantasmai, haz lo que dicen mis notas sobre “{{title}}”.",
         "edit": "Cambiar las notas",
         "remove": "Quitar las notas"
+      },
+      "episode": "Episodio {{number}}",
+      "push": {
+        "on": "Te avisaremos en este dispositivo cuando esté listo, aunque cierres esta página.",
+        "off": "No avisarme"
       }
     },
     "box": {
@@ -3760,7 +3775,7 @@
         "tooMany_one": "Cabe como máximo {{count}} plano. Acorta el guion.",
         "tooMany_other": "Caben como máximo {{count}} planos. Acorta el guion.",
         "byHand": "Corregirlo a mano",
-        "writeIt": "Que Fantasmai lo escriba a partir de esto · unos {{credits}}",
+        "writeIt": "Que Fantasmai lo escriba a partir de esto · aprox. {{credits}}",
         "make": "Usarlo como plan",
         "agreeMake": "Aceptar y usarlo como plan",
         "back": "Volver",
@@ -4004,7 +4019,8 @@
       "slip": "Pedido en {{name}}, {{time}}. Esperando su plan.",
       "again": "Copiar otra vez",
       "here": "Que lo haga Fantasmai",
-      "remove": "Quitar"
+      "remove": "Quitar",
+      "format": "Sigue mi formato guardado «{{title}}», hablado en {{language}}."
     },
     "lessons": {
       "first-video": {
@@ -4184,6 +4200,88 @@
       "hereNote_one": "{{count}} archivo. Solo está aquí, a menos que hagas una copia.",
       "hereNote_other": "{{count}} archivos. Solo están aquí, a menos que hagas una copia.",
       "accountNote": "Archivos que hicieron tus asistentes y tu teléfono."
+    },
+    "again": {
+      "title": "¿Y ahora?",
+      "next": "Siguiente episodio",
+      "language": "Otro idioma",
+      "keep": "Guardar este formato · aprox. {{credits}}",
+      "kept": "Guardado como «{{title}}». Tus asistentes también lo encuentran.",
+      "keptBefore": "Este formato está guardado.",
+      "use": "Usarlo en un video nuevo",
+      "new": "¿Qué hay de nuevo esta vez?",
+      "newExample": "p. ej. Esta vez, el turno de noche",
+      "nextNote": "Las personas, los lugares, el estilo y la voz se mantienen. El texto y el tema son nuevos.",
+      "write": "Escribir el siguiente plan · aprox. {{credits}}",
+      "which": "¿Qué idioma?",
+      "languageNote": "Las imágenes y los clips se mantienen. La voz y los subtítulos se hacen de nuevo. Antes ves el precio.",
+      "translate": "Traducir el texto · aprox. {{credits}}"
+    },
+    "alike": {
+      "title": "Muy parecido a otro video",
+      "text": "Esto se parece mucho a «{{title}}». YouTube puede negarse a pagar a canales con videos casi idénticos.",
+      "look": "Ver ese video",
+      "different": "Hacerlo distinto",
+      "write": "Escribirlo de nuevo · aprox. {{credits}}"
+    },
+    "openings": {
+      "which": "¿Qué comienzo?",
+      "write": "Escribir otros dos comienzos · aprox. {{credits}}"
+    },
+    "ideas": {
+      "ask": "Dame tres ideas · aprox. {{credits}}",
+      "agree": "Aceptar y dame tres ideas · aprox. {{credits}}",
+      "thinking": "Pensando tres ideas…"
+    },
+    "formats": {
+      "label": "Formato",
+      "none": "Sin formato",
+      "like": "Como «{{title}}»",
+      "sets": "El formato define la duración, la forma y cómo se cuenta.",
+      "optional": "{{name}} (si quieres)",
+      "missing": "Este formato necesita saber eso primero.",
+      "link": "Hacer uno como un video que tengo",
+      "title": "Hacer uno así",
+      "intro": "Elige un video que te guste por cómo se cuenta. Miramos cómo está hecho, y el tuyo lo sigue con sus propias palabras e imágenes.",
+      "choose": "Elegir un video",
+      "limits": "MP4, hasta {{minutes}} minutos y {{mb}} MB",
+      "whose": "¿De quién es el video?",
+      "mine": "Es mi propio video",
+      "someone_else": "Es de otra persona",
+      "onlyHow": "Solo tomamos cómo está hecho: su duración, sus cortes y su orden. Nada de sus palabras, imágenes, personas ni música llega a tu video.",
+      "silent": "Lo miramos, pero no lo escuchamos. Se borra de tu cuenta en cuanto terminamos.",
+      "look": "Ver cómo está hecho · aprox. {{credits}}",
+      "agreeLook": "Aceptar y verlo · aprox. {{credits}}",
+      "uploading": "Subiendo…",
+      "looking": "Mirándolo…",
+      "tooSlow": "Tarda más de lo normal. Inténtalo más tarde."
+    },
+    "looks": {
+      "title": "Tus estilos",
+      "intro": "Tu nombre, logo, colores y voz, puestos solos en cada video nuevo. Guarda uno por canal o tienda.",
+      "unnamed": "Mi estilo",
+      "usual": "En cada video nuevo",
+      "add": "Añadir un estilo",
+      "change": "Cambiar",
+      "name": "Nombre del estilo",
+      "nameExample": "p. ej. La panadería",
+      "handle": "Tu nombre en el video",
+      "logo": "Añadir un logo",
+      "otherLogo": "Otro logo",
+      "noLogo": "Sin logo",
+      "accentColor": "Color de la palabra que se oye",
+      "backgroundColor": "Color de la tarjeta final",
+      "any": "Según cada video",
+      "closingText": "Texto de la tarjeta final",
+      "closingExample": "Vacío: sin tarjeta",
+      "closingLine": "Una línea pequeña debajo",
+      "makeUsual": "Ponerlo en cada video nuevo",
+      "taken": "Ya tienes un estilo con ese nombre.",
+      "deleteAsk": "¿Eliminar «{{name}}»? Los videos terminados lo conservan. No se puede deshacer.",
+      "on": "Tu estilo en este video",
+      "none": "Ninguno",
+      "without": "Sin él",
+      "put": "Ponerle tu estilo"
     }
   },
   "agent": {

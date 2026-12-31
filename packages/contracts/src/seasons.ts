@@ -35,12 +35,13 @@ export function seasonPrompt({ sourceText, episodeCount, locale }: { sourceText:
 }
 
 /** What an episode is about, for whoever writes its script. `ending`: the last lines of the one before. */
-export function episodeNote({ season, episode, ending }: { season?: Season; episode: number; ending?: string }): string {
+export function episodeNote({ season, episode, ending, about }: { season?: Season; episode: number; ending?: string; /** What the one before was about, in a series that tells no story: each episode has a subject of its own. */ about?: string }): string {
     const plan = season?.episodes[episode - 1], last = season && episode >= season.episodes.length;
     return [
         `This is episode ${episode}${season ? ` of ${Math.max(episode, season.episodes.length)} of "${season.title}"` : ""}.`,
         ...(ending ? [`The one before ended: "${ending}"`] : []),
         ...(plan ? [`It opens: ${plan.hook}`, `What happens: ${plan.premise}`, `It ends: ${plan.cliffhanger}`]
+            : about ? [`The one before was about: "${about}" Keep its form, tone and length, but take the new subject the user gives, with an opening and sentences of its own.`]
             : [`Go on right after that ending${last ? "" : ", and end on a new open question"}.`]),
     ].join(" ");
 }

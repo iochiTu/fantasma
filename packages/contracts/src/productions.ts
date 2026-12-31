@@ -51,7 +51,7 @@ export const PRODUCTION_DEFAULTS: Record<ProductionKind, { targetSec: number; mu
     },
     ad: {
         targetSec: 15, music: "upbeat", captions: "viral", stylePreset: "clean product commercial", version: "some_clips",
-        note: "It is an ad: a problem, the product, the proof, then price and where to get it. Every shot has a voiceover line of at most 12 words. Use only the facts given: invent no price, number, review or discount.",
+        note: "It is an ad: a problem, the product, the proof, then price and where to get it. Every shot has a voiceover line of at most 12 words.",
     },
     drama: {
         targetSec: 60, music: "suspense", captions: "drama", stylePreset: "cinematic", version: "some_clips",
@@ -130,6 +130,12 @@ export type ProductionPlan = {
     pasted?: true;
     /** Its pictures are drawn after the user's photos, so details may differ from them. */
     fromPhotos?: true;
+    /** The saved look on it (brand.ts): its id, or false when the user wants it without one. Unset: as it was planned before there were several. */
+    brand?: string | false;
+    /** What our text model was told to write it by, to write it again. */
+    rules?: { note: string; plot: string };
+    /** The format that was kept from it (recipes.ts). */
+    keptAs?: string;
     /** Another version of the video with this id, the first one, which stays as it is. `versionNumber`: which one, from 2. */
     versionOf?: string;
     versionNumber?: number;

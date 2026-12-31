@@ -137,13 +137,14 @@
     "videoWaiting": "Tu vídeo te está esperando",
     "videoFailed": "No se pudo terminar tu vídeo",
     "videoWaits": {
-      "pictures": "Sus imágenes ya se pueden ver. Dile a tu asistente que continúe.",
+      "pictures": "Sus imágenes están listas. Míralas y deja que continúe.",
       "credits": "Necesita más créditos para continuar.",
       "limit": "Ha llegado al límite de créditos que aceptaste.",
       "key_limit": "La clave de tu asistente ha llegado a su límite de créditos.",
       "computer": "Abre tu asistente en el ordenador para montarlo.",
       "renderer": "Ahora no se puede montar. Inténtalo más tarde."
-    }
+    },
+    "videoFinished": "Tu video está listo para publicar"
   },
   "jobs": {
     "title": "Tareas activas",
@@ -363,5 +364,6 @@
   "videoPhotos": {
     "product": "El producto",
     "subject": "Lo que muestran las fotos"
-  }
+  },
+  "recipeKept": "Guardado de un video terminado"
 }

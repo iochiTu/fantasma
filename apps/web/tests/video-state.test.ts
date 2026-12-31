@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Asset, Video } from "@fantasmai/contracts";
 import { postText } from "../src/cloud/video/post-text";
-import { asOne, changeRequest, chosenVersion, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, warningGroups, waysToChange, type ShotChange } from "../src/cloud/video/state";
+import { asOne, changeRequest, chosenVersion, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, understoodAs, languagesLeft, warningGroups, waysToChange, type ShotChange } from "../src/cloud/video/state";
 
 const now = Date.parse("2026-12-30T12:00:00.000Z");
 const asset = (id: string, url: string, minutes: number): Asset => ({ id, kind: "image", contentType: "image/png", url, urlExpiresAt: new Date(now + minutes * 60_000).toISOString(), bytes: 1, source: "generated", parentAssetIds: [], createdAt: new Date(now).toISOString() });
@@ -92,4 +92,20 @@ test("versions are shown as one video", () => {
     // A version that was stopped or failed doesn't hide the finished video.
     for (const ended of ["stopped", "failed"] as const) assert.equal(asOne([one("b", "2", ended, "a"), one("a", "1", "done")])[0]!.shown.id, "a");
     assert.equal(asOne([one("b", "2", "stopped", "a"), one("a", "1", "failed")])[0]!.shown.id, "b");
+});
+
+test("a sentence that was understood is put where the user would have pointed, and asks for the same change", () => {
+    const shots = [{ id: "a", line: "One" }, { id: "b", line: "Two" }, { id: "c" }, { id: "d", line: "Four" }];
+    const change = { shots: [{ id: "a", redraw: "at night" }, { id: "b", line: "Zwei" }, { id: "c", move: true }, { id: "d", leaveOut: true }], voice: "deep-man" as const };
+    const { picks, whole } = understoodAs(change, shots);
+    assert.deepEqual([...picks].map(([id, { how }]) => [id, how]), [["a", "picture"], ["b", "words"], ["c", "move"], ["d", "leave"]]);
+    assert.equal(picks.get("a")!.line, "One", "choosing other words instead begins with the line there is");
+    assert.deepEqual(changeRequest(shots, picks, whole), change);
+    assert.deepEqual(understoodAs({ music: "none" }, shots).picks.size, 0);
+});
+
+test("only languages the video isn't in are offered", () => {
+    const all = ["en", "es", "ja", "pt-BR", "zh-CN"];
+    assert.deepEqual(languagesLeft({ language: "en-GB", copies: [] }, all), ["es", "ja", "pt-BR", "zh-CN"]);
+    assert.deepEqual(languagesLeft({ language: "en", copies: [{ language: "es" }, { language: "pt-PT" }, {}] as never }, all), ["ja", "zh-CN"]);
 });

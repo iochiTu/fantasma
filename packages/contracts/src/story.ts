@@ -899,7 +899,8 @@ export const storyOutlineDraftRequestSchema = z.object({ story: storyDraftContex
 export const storyShotsDraftRequestSchema = z.object({
     story: storyDraftContextSchema,
     sceneId: z.string().min(1).max(100),
-    note: text(STORY_LIMITS.noteChars).optional(),
+    /** The user's note, or the rules of a whole format (a kept recipe), which are longer. */
+    note: text(2000).optional(),
     /** The video model the clips will use: shot lengths are snapped to the lengths it can make. */
     videoModelId: z.string().min(1).optional(),
 });

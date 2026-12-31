@@ -30,7 +30,9 @@ import { ClippingService } from "./clipping";
 import { FormatService } from "./formats";
 import { RecipeService } from "./recipes";
 import { ProductionService } from "./productions";
+import { VideoWriter } from "./video-writer";
 import { VideoService } from "./videos";
+import { webPushSender, type WebPushSender } from "./web-push";
 import { StoryEdits } from "./story-edits";
 import { StoryService } from "./stories";
 import { Store } from "./store";
@@ -74,6 +76,7 @@ export type Services = {
     recipes: RecipeService;
     /** The user's logo, colors and handle on their videos. */
     brands: BrandService;
+    writer: VideoWriter;
     /** Long videos' words and clips, for users who keep them in the account. */
     clipping: ClippingService;
     /** Assistants working in the user's open web app. */
@@ -127,10 +130,12 @@ export type ServiceOptions = {
     renderer?: Renderer | null;
     /** Sends push notifications. Default: Expo's push service; null sends none. */
     pushSender?: PushSender | null;
+    /** Undefined: from the settings. */
+    webPush?: WebPushSender | null;
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, providers, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, openRemote = openPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, providers, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, openRemote = openPublicUrl, renderer = null, pushSender, webPush }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;
@@ -159,7 +164,8 @@ export function createServices({ config, database, adapters, providers, chat, te
     const events = new JobEvents();
     const appLink: AppLink = new AppLink({ database, catalog, config, now, log });
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
-    const push = new PushService({ store, sender: pushSender, log });
+    if (webPush === undefined) webPush = config.webPush ? webPushSender(config.webPush, { fetch, now }) : null;
+    const push = new PushService({ store, sender: pushSender, web: webPush, log });
     const deviceJobs = new DeviceRenderJobs({ store, events, now, log, wake: () => runner.wake() });
     const runner: JobRunner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push, devices: deviceJobs });
     const formats = new FormatService({ database, store, blobs, renderer, moderator, now, log });
@@ -177,7 +183,8 @@ export function createServices({ config, database, adapters, providers, chat, te
     const brands = new BrandService({ database, store, blobs, assets, jobs, stories, moderator, renderer, now });
     const clipping = new ClippingService({ database, now });
     const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, recipes, brands, devices: deviceJobs, push, now, log });
-    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands, photos: config.videoPhotos });
+    const writer = new VideoWriter({ store, catalog, stories, productions, formats, recipes });
+    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands, writer, measures: Boolean(renderer?.findCuts && renderer.stillSheet), photos: config.videoPhotos });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });
@@ -185,5 +192,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, videos, formats, recipes, brands, clipping, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { writer, appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, videos, formats, recipes, brands, clipping, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

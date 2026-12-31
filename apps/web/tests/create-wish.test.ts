@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { agreeTo, answered, keyFor, needsConsent, pastedScript, pastedWish, saysTooLittle } from "../src/cloud/create/wish";
+import { agreeTo, answered, keyFor, needsConsent, pastedScript, pastedWish, saysTooLittle, sendOnce } from "../src/cloud/create/wish";
 
 const stored = new Map<string, string>();
 const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) };
@@ -43,4 +43,15 @@ test("a script from another chat becomes the plan's shots, with the user's own w
     assert.equal(pastedWish(script, "Coffee for beginners", text).brief, "Coffee for beginners");
     assert.ok(!pastedScript("").said);
     assert.ok(pastedScript(Array.from({ length: 30 }, (_, i) => `Shot ${i + 1}\nPicture: a cup\nSays: Number ${i + 1} is here.`).join("\n\n")).tooMany);
+});
+
+test("what is paid for keeps its key while its answer is lost, and gets a new one once it was refused or done", async () => {
+    const said = { ideas: "bakery" }, keys: string[] = [];
+    const send = (error?: unknown) => sendOnce(said, async (key) => { keys.push(key); if (error) throw error; return "done"; });
+    await assert.rejects(send(new TypeError("Failed to fetch")));
+    await assert.rejects(send({ code: "MODERATION_BLOCKED" }));
+    assert.equal(await send(), "done");
+    await send();
+    assert.equal(keys[0], keys[1], "a lost answer may have been paid for");
+    assert.equal(new Set(keys).size, 3);
 });

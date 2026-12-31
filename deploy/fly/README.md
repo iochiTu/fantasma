@@ -133,6 +133,14 @@ it: with another one, keys saved there can't be read, and the API uses the secre
 fly secrets set --app fantasmai-api-staging --stage PROVIDER_KEYS_SECRET="$(openssl rand -hex 32)"
 ```
 
+To tell people in their browser when a video is finished, make a key pair once with
+`pnpm --filter @fantasmai/api web-push-keys` and set both lines it prints, plus the address push services may write to.
+Keep the pair: with a new one everybody is asked again. Without it the web app doesn't offer notifications.
+
+```bash
+fly secrets set --app fantasmai-api-staging --stage WEB_PUSH_PUBLIC_KEY=… WEB_PUSH_PRIVATE_KEY=… WEB_PUSH_SUBJECT=https://…
+```
+
 The API won't start without a model that checks images, videos and renders before they're saved (one call per file;
 videos and renders are checked on up to 12 stills, and a file it can't check is refused). It runs on a text provider, so it also
 needs `OPENROUTER_API_KEY` (below), and the model must read images. Staging uses DeepSeek V4.1 Flash 1017:

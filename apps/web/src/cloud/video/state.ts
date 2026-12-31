@@ -1,4 +1,4 @@
-import { type Asset, type ChangeVideoRequest, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
+import { type Asset, type ChangeVideoRequest, type UnderstoodChange, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
 
 /** What the page of a whole video shows, worked out from what the server says about it (page.tsx). Pure, tested in tests/video-state.test.ts. */
 
@@ -49,6 +49,22 @@ export function changeRequest(shots: readonly Pick<VideoShot, "id" | "line">[], 
     });
     const settings = Object.fromEntries(Object.entries(whole).filter(([, value]) => value)) as WholeChange;
     return asked.length || Object.keys(settings).length ? { ...(asked.length ? { shots: asked } : {}), ...settings } : undefined;
+}
+
+/** What a sentence was understood as, as if the user had pointed at it: they look it over and see the price (change.tsx). */
+export function understoodAs({ shots = [], ...whole }: NonNullable<UnderstoodChange["change"]>, before: readonly Pick<VideoShot, "id" | "line">[]): { picks: Map<string, ShotChange>; whole: WholeChange } {
+    const lineOf = new Map(before.map(({ id, line = "" }) => [id, line]));
+    return {
+        whole, picks: new Map(shots.map(({ id, redraw, line, move, leaveOut }): [string, ShotChange] => [id, {
+            how: leaveOut ? "leave" : redraw !== undefined ? "picture" : line !== undefined ? "words" : move ? "move" : undefined, note: redraw ?? "", line: line ?? lineOf.get(id) ?? "",
+        }])),
+    };
+}
+
+/** The languages it isn't in yet, neither itself nor another version of it. */
+export function languagesLeft({ language, copies }: Pick<Video, "language" | "copies">, all: readonly string[]): string[] {
+    const base = (tag: string) => tag.split("-")[0]!.toLowerCase(), there = new Set([language, ...copies.flatMap((copy) => copy.language ?? [])].map(base));
+    return all.filter((one) => !there.has(base(one)));
 }
 
 /** The same sentence about several shots is said once, with their numbers. */

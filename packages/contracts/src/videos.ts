@@ -39,6 +39,8 @@ export const videoMarksSchema = z.object({
     notes: videoNotesSchema.nullish(),
     /** They don't want to post it now: Create stops offering it. */
     notNow: z.boolean().optional(),
+    /** It says much the same as another one (`like`), and that is how they want it. */
+    alikeOk: z.boolean().optional(),
 }).strict();
 export type VideoMarks = z.infer<typeof videoMarksSchema>;
 
@@ -67,6 +69,10 @@ export const createVideoSchema = z.object({
         shots: z.array(z.object({ shows: z.string().trim().max(1000).optional(), line: z.string().trim().max(1000).optional() }).strict()
             .refine(({ shows, line }) => Boolean(shows || line), "empty_shot")).min(1).max(STORY_LIMITS.maxShotsPerScene),
     }).strict().optional(),
+    /** The next episode of this video (its id or its story's): people, places, look and shape stay, and `brief` is what is new this time. */
+    after: z.string().min(1).max(100).optional(),
+    /** A format of the user's that the script follows (`formats` in the list), and what it asks to be told. */
+    format: z.object({ id: z.string().min(1).max(100), from: z.enum(["recipe", "video"]), inputs: z.record(z.string().max(100), z.string().trim().max(500)).optional() }).strict().optional(),
 }).strict();
 export type CreateVideo = z.input<typeof createVideoSchema>;
 
@@ -87,8 +93,25 @@ export const updateVideoSchema = z.object({
         line: z.string().trim().max(1000).optional(),
     }).strict()).max(STORY_LIMITS.maxShots).optional(),
     marks: videoMarksSchema.optional(),
+    /** Which of a plan's openings it begins with, from 1. */
+    opening: z.number().int().positive().max(5).optional(),
+    /** One of the user's saved looks for a plan, or null for none. */
+    look: z.string().min(1).max(100).nullable().optional(),
 }).strict();
 export type UpdateVideo = z.input<typeof updateVideoSchema>;
+
+/** POST /v1/videos/:id/rewrite: the script of a plan again, with what should be new. */
+export const rewriteVideoSchema = z.object({ note: z.string().trim().min(MIN_BRIEF_CHARS).max(500) }).strict();
+/** POST /v1/videos/finish: a story made step by step, on the phone say, becomes a video with one price. */
+export const finishStorySchema = z.object({ storyId: z.string().min(1).max(100) }).strict();
+
+/** A format of the user's that our writer can follow: a recipe (kept from a video, or saved by an assistant), or how a video they showed is built. */
+export const usableFormatSchema = z.object({
+    id: z.string(), from: z.enum(["recipe", "video"]), title: z.string(), description: z.string().optional(),
+    /** What changes with every video and has to be said. */
+    inputs: z.array(z.object({ name: z.string(), optional: z.boolean().optional(), help: z.string().optional() })),
+});
+export type UsableFormat = z.infer<typeof usableFormatSchema>;
 
 /** The caption looks a video can be changed to. */
 export const VIDEO_CAPTIONS = ["off", "viral", "karaoke", "drama", "minimal"] as const;
@@ -192,6 +215,17 @@ export const videoSchema = z.object({
     onDevice: z.boolean(),
     /** The brand's handle, when its look is on this video. */
     look: z.string().optional(),
+    /** The saved look's id, while a plan's can still be changed. */
+    lookId: z.string().optional(),
+    /** Several ways to open it, while one can still be chosen. */
+    openings: z.object({ chosen: z.number().int().positive(), list: z.array(z.object({ line: z.string().optional(), shows: z.string().optional() })) }).optional(),
+    /** Other openings can be written for it. */
+    canOpen: z.boolean().optional(),
+    episode: z.number().int().positive().optional(),
+    /** A finished video of theirs that says much the same. */
+    like: z.object({ storyId: z.string(), title: z.string() }).optional(),
+    /** The format that was kept from it. */
+    keptAs: z.string().optional(),
     marks: videoMarksSchema,
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -216,9 +250,12 @@ export const videosResponseSchema = z.object({
     videos: z.array(videoSummarySchema),
     /** Whether photos can be given with a wish on this server. */
     photos: z.boolean(),
+    /** The user's formats that our writer can follow, and whether one can be taken from a video here. */
+    formats: z.array(usableFormatSchema), like: z.boolean(),
+    looks: z.array(z.object({ id: z.string(), name: z.string(), usual: z.boolean() })),
     /** The companies the user's words go to, with the providers set up now. */
     companies: z.array(z.string()),
     /** What writing a plan usually costs, and a 30-second short of slowly moving pictures. */
-    usual: z.object({ writing: z.number().int().nonnegative(), pictures: z.number().int().positive().optional() }),
+    usual: z.object({ words: z.number().int().nonnegative(), writing: z.number().int().nonnegative(), pictures: z.number().int().positive().optional() }),
 });
 export type VideosResponse = z.infer<typeof videosResponseSchema>;

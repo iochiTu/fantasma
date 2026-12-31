@@ -45,6 +45,7 @@ export function useAccountGroups(opened: unknown): AccountGroup[] {
             { id: "assistants", label: t("cloud.agents.title"), phone: true, to: PLACES.assistants },
             { id: "learn", label: t("cloud.learn.title"), narrow: true, to: PLACES.learn },
             { id: "tools", label: t("cloud.tools.title"), narrow: toolsShown, to: PLACES.tools },
+            { id: "looks", label: t("cloud.looks.title"), to: "/looks" },
         ] },
         { id: "settings", choices: true, entries: [
             { id: "settings", label: t("cloud.shell.settings"), run: () => useConfigStore.getState().openConfigDialog(false) },

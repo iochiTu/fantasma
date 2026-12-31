@@ -137,13 +137,14 @@
     "videoWaiting": "Seu vídeo está esperando por você",
     "videoFailed": "Não foi possível terminar seu vídeo",
     "videoWaits": {
-      "pictures": "As imagens já podem ser vistas. Diga ao seu assistente para continuar.",
+      "pictures": "As imagens estão prontas. Veja e deixe continuar.",
       "credits": "Ele precisa de mais créditos para continuar.",
       "limit": "Ele atingiu o limite de créditos que você aprovou.",
       "key_limit": "A chave do seu assistente atingiu o limite de créditos.",
       "computer": "Abra seu assistente no computador para montar o vídeo.",
       "renderer": "Não é possível montar o vídeo agora. Tente mais tarde."
-    }
+    },
+    "videoFinished": "Seu vídeo está pronto para postar"
   },
   "jobs": {
     "title": "Tarefas ativas",
@@ -363,5 +364,6 @@
   "videoPhotos": {
     "product": "O produto",
     "subject": "O que aparece nas fotos"
-  }
+  },
+  "recipeKept": "Guardado de um vídeo pronto"
 }

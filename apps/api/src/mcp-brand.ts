@@ -2,7 +2,7 @@ import {
     RETENTION_ADVICE, isAppStoryId, plannedShotLengths, retentionReport, shotVoiceLine, storyCaptions, storyMusicVolume, type Brand, type ProductionPlan, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
-import { makeCoverInput, saveBrandInput } from "./brand";
+import { makeCoverInput, saveBrandInput, whichLookInput } from "./brand";
 import { ApiError } from "./errors";
 import { ADDS, CHANGES, READS, agentFile, type Tools } from "./mcp-common";
 import { videoShots } from "./productions";
@@ -30,13 +30,15 @@ export function registerBrandTools({ server, run, services, user, apiKeyId, sign
         title: "The user's own look",
         description: "Saves once what makes the user's videos look like theirs: @handle, logo, colors, narrator, caption style, and the words every video ends on. From then on plan_video puts it on every new video by itself. Give only what changes; null removes a part; without any input it shows what is saved. "
             + "Use what the user says or has on their logo, website or earlier videos, and ask nothing that isn't needed. Videos made before stay as they are. Free.",
-        inputSchema: saveBrandInput,
+        inputSchema: { ...saveBrandInput, ...whichLookInput },
         annotations: { ...CHANGES, idempotentHint: true },
     }, (input) => run(async () => {
-        const saved = await brands.save(user, input);
+        const saved = await brands.saveNamed(user, input), looks = await brands.list(user.id);
         return {
-            brand: saved ? viewBrand(saved) : null,
-            next: saved ? "plan_video uses it from now on; brand: false leaves it out of one video. A next episode gets the handle, logo and closing card, and keeps the voice and captions of its series."
+            brand: saved ? viewBrand(saved.brand) : null,
+            ...(looks.length > 1 ? { name: saved?.name, usual: saved?.usual, looks: looks.map(({ name, usual }) => ({ name, usual })) } : {}),
+            next: saved && !saved.usual ? `It is on a video when plan_video names it (brandName: "${saved.name}"). Others get the usual look.`
+                : saved ? "plan_video uses it from now on; brand: false leaves it out of one video. A next episode gets the handle, logo and closing card, and keeps the voice and captions of its series."
                 : "Nothing is saved yet. Give a handle, a logo (upload_image first), accentColor, voice, captions or closingText.",
         };
     }));

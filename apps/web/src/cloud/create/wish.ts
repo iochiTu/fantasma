@@ -1,3 +1,5 @@
+import type { ApiErrorCode } from "@fantasmai/contracts";
+import { REFUSED } from "../shorts/paid-jobs";
 import { MIN_BRIEF_CHARS, STORY_LIMITS, splitScript, type CreateVideo, type ProductionKind } from "@fantasmai/contracts";
 
 /** What the box on Home asks for (box.tsx). Pure but for this tab's storage; tested in tests/create-wish.test.ts. */
@@ -59,7 +61,7 @@ export function agreeTo(companies: readonly string[]) {
  */
 const SENT_KEY = "fantasmai:videoWish";
 let memory: string | null = null;
-export function keyFor(wish: CreateVideo): string {
+export function keyFor(wish: object): string {
     const said = JSON.stringify(wish);
     try {
         const sent = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? memory ?? "null") as { said: string; key: string } | null;
@@ -69,6 +71,18 @@ export function keyFor(wish: CreateVideo): string {
     memory = JSON.stringify({ said, key });
     try { sessionStorage.setItem(SENT_KEY, memory); } catch { /* kept above */ }
     return key;
+}
+/** Sends something that is paid for with the key it had before, if its answer was lost. */
+export async function sendOnce<T>(said: object, work: (key: string) => Promise<T>): Promise<T> {
+    try {
+        const answer = await work(keyFor(said));
+        answered();
+        return answer;
+    } catch (error) {
+        // Refused: nothing has this key. Any other answer leaves that open, so it is kept for the next press.
+        if (REFUSED.has((error as { code?: ApiErrorCode } | undefined)?.code)) answered();
+        throw error;
+    }
 }
 export function answered() {
     memory = null;

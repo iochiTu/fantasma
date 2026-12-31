@@ -42,6 +42,7 @@ export const router = createBrowserRouter([
                 { path: "/assistants", lazy: async () => ({ Component: (await import("@/cloud/assistants/page")).AssistantsRoute }) },
                 { path: "/learn", lazy: async () => ({ Component: (await import("@/cloud/learn/page")).LearnRoute }) },
                 { path: "/tools", lazy: async () => ({ Component: (await import("@/cloud/shell/tools")).ToolsRoute }) },
+                { path: "/looks", lazy: async () => ({ Component: (await import("@/cloud/looks/page")).LooksRoute }) },
                 { path: "/profile", lazy: async () => ({ Component: (await import("@/cloud/shell/profile")).ProfileRoute }) },
                 { path: "/made/:id", lazy: async () => ({ Component: (await import("@/cloud/made/page")).MadeRoute }) },
             ] : []),

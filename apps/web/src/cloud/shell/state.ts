@@ -9,7 +9,7 @@ export type Place = keyof typeof PLACES;
 
 /** The first part of each address, and the place it belongs to. The canvas itself fills the screen, without the menu. */
 const PLACE_OF: Record<string, Place | "profile"> = {
-    "": "create", recipes: "create", projects: "projects", made: "projects", assets: "library", assistants: "assistants", learn: "learn", profile: "profile",
+    "": "create", recipes: "create", projects: "projects", made: "projects", assets: "library", assistants: "assistants", learn: "learn", profile: "profile", looks: "profile",
     tools: "tools", shorts: "tools", stories: "tools", clipping: "tools", transcripts: "tools", create: "tools", canvas: "tools", prompts: "tools",
 };
 export const placeOf = (pathname: string): Place | "profile" | undefined => PLACE_OF[pathname.split("/")[1] ?? ""];

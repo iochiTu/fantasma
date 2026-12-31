@@ -133,13 +133,14 @@
     "videoWaiting": "你的视频在等你确认",
     "videoFailed": "视频未能完成",
     "videoWaits": {
-      "pictures": "图片已经做好，可以查看了。告诉你的助手继续即可。",
+      "pictures": "图片做好了。看一看，然后让它继续。",
       "credits": "需要更多额度才能继续。",
       "limit": "已达到你同意的额度上限。",
       "key_limit": "助手的密钥已达到额度上限。",
       "computer": "请在电脑上打开你的助手来合成视频。",
       "renderer": "现在无法合成视频，请稍后再试。"
-    }
+    },
+    "videoFinished": "你的视频做好了，可以发布"
   },
   "jobs": {
     "title": "进行中的任务",
@@ -355,5 +356,6 @@
   "videoPhotos": {
     "product": "产品",
     "subject": "照片里的主角"
-  }
+  },
+  "recipeKept": "从做好的视频保存"
 }

@@ -41,6 +41,7 @@ export * from "./this-computer";
 export * from "./undo";
 export * from "./user";
 export * from "./videos";
+export * from "./video-writer";
 export * from "./video-templates";
 
 export * from "./telemetry";

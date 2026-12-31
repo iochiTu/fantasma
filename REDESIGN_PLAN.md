@@ -1,6 +1,6 @@
 # Redesign: assistants first, tools second
 
-**Approved on 2026-12-30. Releases 1 to 4 are built on `feat/redesign-one-sentence-video`; release 5 is not started. No lesson has a film yet.**
+**Approved on 2026-12-30. Releases 1 to 5 are built on `feat/redesign-one-sentence-video`. No lesson has a film yet, and "Make a cover (free)" on the finished page is not built.**
 Decided: videos from the box are kept in the account, the landing page says "You press post.", and the owner applies for direct posting to
 TikTok and YouTube now. Not in release 1 as built: timing 20 real plans on staging, the Schibsted Grotesk typeface (the system's is used),
 direct posting from the new page, "Add photos" and "See an example" in the box.
@@ -603,7 +603,7 @@ Photos are off in production until they were tried with real products (`VIDEO_PH
 - "Give me three ideas" and other beginnings from our own writer (M)
 - Keep this format: our writer follows a recipe (L)
 - Finishing a phone story with a plan (S)
-- "Make one like this" without an assistant (L)
+- "Make one like this" without an assistant (L); as built it judges by pictures and cuts, since the web makes no transcript of it
 - Tutorial films as data (S for code; filming separate)
 - Several looks per account, before any brand switching (M)
 

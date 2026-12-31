@@ -1,4 +1,6 @@
-import { videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse } from "@fantasmai/contracts";
+import {
+    keptFormatResponseSchema, likeVideoResponseSchema, understoodChangeSchema, videoIdeasResponseSchema, videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse,
+} from "@fantasmai/contracts";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloudApiError, cloudFetch, cloudJson } from "../api";
 import { refreshCredits } from "../credits";
@@ -7,6 +9,7 @@ import { keepLinks, lookAgain } from "./state";
 /** Whole videos in the account (`/v1/videos`), whoever asked for them. */
 
 const at = (id: string, path = "") => `/v1/videos/${encodeURIComponent(id)}${path}`;
+const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 const send = async (method: string, path: string, body: unknown, headers: Record<string, string> = {}): Promise<Video> =>
     (await cloudJson(path, videoResponseSchema, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } })).video;
 
@@ -22,6 +25,18 @@ export const videosApi = {
     change: (id: string, changes: ChangeVideoRequest, key: string) => send("POST", at(id, "/change"), changes, { "Idempotency-Key": key }),
     stop: (id: string) => send("POST", at(id, "/stop"), {}),
     update: (id: string, changes: UpdateVideo) => send("PATCH", at(id), changes),
+    // What our text model writes, each for a few credits that its button names (apps/api/src/video-writer.ts).
+    ideas: (wish: { about?: string; kind: string; language: string }) => cloudJson("/v1/videos/ideas", videoIdeasResponseSchema, json(wish)),
+    openings: (id: string) => send("POST", at(id, "/openings"), {}),
+    rewrite: (id: string, note: string) => send("POST", at(id, "/rewrite"), { note }),
+    translate: (id: string, language: string, key: string) => send("POST", at(id, "/translate"), { language }, { "Idempotency-Key": key }),
+    /** What a sentence means for the shots. It changes nothing. */
+    understand: (id: string, text: string) => cloudJson(at(id, "/understand"), understoodChangeSchema, json({ text })),
+    keepFormat: (id: string) => cloudJson(at(id, "/format"), keptFormatResponseSchema, json({})),
+    /** Without a format it is still being measured: ask again. */
+    like: (video: { assetId: string; whose: "mine" | "someone_else" }, signal?: AbortSignal) => cloudJson("/v1/videos/like", likeVideoResponseSchema, { ...json(video), signal }),
+    /** A story made step by step becomes a video with one price. */
+    finish: (storyId: string) => send("POST", "/v1/videos/finish", { storyId }),
     remove: async (id: string) => { await cloudFetch(at(id), { method: "DELETE" }); },
 };
 

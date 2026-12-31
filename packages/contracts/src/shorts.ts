@@ -137,6 +137,9 @@ export function languageName(tag: string): string {
     }
 }
 
+/** What every script of ours keeps to: people sell with these videos. */
+export const FACTS_RULE = "About a product, a business or a real event use only the facts given: invent no price, number, review or discount, and let nobody claim to have bought, used or tried something themselves unless the user said so.";
+
 export const SHORT_CAMERAS = [
     "wide establishing shot",
     "medium shot",
@@ -164,6 +167,7 @@ export function shortDraftPrompt(request: ShortDraftRequest & { contentLocale: s
         `- durationSec: one of ${durations.join(", ")}. The total should be close to ${request.targetSec}.`,
         `- title: in ${language}, at most 60 characters.`,
         ...(request.style?.trim() ? [`- Visual & narrative style: ${request.style.trim()}.`] : []),
+        `- ${FACTS_RULE}`,
         "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
     ].join("\n");
 }

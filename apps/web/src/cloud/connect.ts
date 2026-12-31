@@ -23,6 +23,7 @@ import { AUTH_STORAGE_KEY } from "./mode";
 import { redeemPendingInvite } from "./referral";
 import { pullCloudCopyOnce } from "./sync";
 import { requestPersistentStorage } from "./storage";
+import { keepPush, turnOffPush } from "./push";
 import { LocalGenerationCost } from "./this-computer/features";
 import { startThisComputer } from "./this-computer/offer";
 import { createCloudTransport } from "./transport";
@@ -42,6 +43,7 @@ export function connectCloud(session: Session) {
     registerModelSettings();
     registerCloudHostFeatures();
     startThisComputer();
+    void keepPush().catch((error: unknown) => console.warn("[push]", error));
     registerStoriesPage();
     void refreshCredits().then((credits) => {
         if (!credits || credits.available <= 0) return;
@@ -100,6 +102,8 @@ async function signOutCloudLocally() {
 /** Signs out. The work stays in this browser for the next time this account signs in here. */
 async function signOut() {
     const { supabase } = await import("./auth");
+    // The next person to use this browser isn't told about this account's videos.
+    await turnOffPush().catch((error: unknown) => console.warn("[push]", error));
     await supabase.auth.signOut({ scope: "local" });
     location.reload();
 }

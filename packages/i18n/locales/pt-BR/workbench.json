@@ -3387,7 +3387,9 @@
       "openAssets": "Abrir a Biblioteca",
       "actionFailed": "Não funcionou. Tente de novo.",
       "image": "Imagem {{number}}",
-      "askAssistant": "Para mudar algo, diga ao seu assistente no chat."
+      "askAssistant": "Para mudar algo, diga ao seu assistente no chat.",
+      "finishText": "Esta história ainda não tem vídeo. O Fantasmai pode criar o que falta e juntar tudo. Você vê o preço antes.",
+      "finish": "Ver quanto custaria"
     },
     "thisComputer": {
       "title": "Este computador",
@@ -3665,6 +3667,14 @@
           "picture": "Imagem nova",
           "voice": "Voz nova",
           "clip": "Clipe de IA novo"
+        },
+        "own": {
+          "label": "Ou diga com suas palavras",
+          "example": "ex.: O plano 3 mais quente e uma voz mais calma",
+          "ask": "Ver o que isso muda · cerca de {{credits}}",
+          "found": "Está preenchido acima. Confira e depois veja o preço.",
+          "nothing": "Não encontrei nisso nenhuma mudança em um plano.",
+          "left": "Não é possível aqui: {{what}}"
         }
       },
       "fromPhotos": "Desenhamos imagens novas a partir das suas fotos. Pode haver diferenças, então confira antes de postar.",
@@ -3680,6 +3690,11 @@
         "say": "Com o Fantasmai, faça o que está nas minhas notas de “{{title}}”.",
         "edit": "Mudar as notas",
         "remove": "Remover as notas"
+      },
+      "episode": "Episódio {{number}}",
+      "push": {
+        "on": "Avisaremos neste aparelho quando ficar pronto, mesmo com esta página fechada.",
+        "off": "Não avisar"
       }
     },
     "box": {
@@ -4004,7 +4019,8 @@
       "slip": "Pedido no {{name}}, {{time}}. Esperando o plano.",
       "again": "Copiar de novo",
       "here": "Deixar com o Fantasmai",
-      "remove": "Remover"
+      "remove": "Remover",
+      "format": "Siga meu formato guardado “{{title}}”, falado em {{language}}."
     },
     "lessons": {
       "first-video": {
@@ -4184,6 +4200,88 @@
       "hereNote_one": "{{count}} arquivo. Só existe aqui, a menos que você faça backup.",
       "hereNote_other": "{{count}} arquivos. Só existem aqui, a menos que você faça backup.",
       "accountNote": "Arquivos feitos pelos seus assistentes e pelo celular."
+    },
+    "again": {
+      "title": "E agora?",
+      "next": "Próximo episódio",
+      "language": "Outro idioma",
+      "keep": "Guardar este formato · cerca de {{credits}}",
+      "kept": "Guardado como “{{title}}”. Seus assistentes também o encontram.",
+      "keptBefore": "Este formato está guardado.",
+      "use": "Usar em um vídeo novo",
+      "new": "O que há de novo desta vez?",
+      "newExample": "ex.: Desta vez, o turno da noite",
+      "nextNote": "Pessoas, lugares, visual e voz continuam iguais. O texto e o assunto são novos.",
+      "write": "Escrever o próximo plano · cerca de {{credits}}",
+      "which": "Qual idioma?",
+      "languageNote": "As imagens e os clipes continuam. A voz e as legendas são refeitas. Antes disso, você vê o preço.",
+      "translate": "Traduzir o texto · cerca de {{credits}}"
+    },
+    "alike": {
+      "title": "Muito parecido com outro vídeo",
+      "text": "Isto é muito parecido com “{{title}}”. O YouTube pode se recusar a pagar canais com vídeos quase idênticos.",
+      "look": "Ver esse vídeo",
+      "different": "Deixar diferente",
+      "write": "Escrever de novo · cerca de {{credits}}"
+    },
+    "openings": {
+      "which": "Qual começo?",
+      "write": "Escrever outros dois começos · cerca de {{credits}}"
+    },
+    "ideas": {
+      "ask": "Quero três ideias · cerca de {{credits}}",
+      "agree": "Aceitar e quero três ideias · cerca de {{credits}}",
+      "thinking": "Pensando em três ideias…"
+    },
+    "formats": {
+      "label": "Formato",
+      "none": "Sem formato",
+      "like": "Como “{{title}}”",
+      "sets": "O formato define a duração, a proporção e como é contado.",
+      "optional": "{{name}} (se quiser)",
+      "missing": "Este formato precisa saber isso primeiro.",
+      "link": "Fazer um como um vídeo que tenho",
+      "title": "Fazer um assim",
+      "intro": "Escolha um vídeo que você goste pelo jeito de contar. Vemos como ele é montado, e o seu segue isso com palavras e imagens próprias.",
+      "choose": "Escolher um vídeo",
+      "limits": "MP4, até {{minutes}} minutos e {{mb}} MB",
+      "whose": "De quem é o vídeo?",
+      "mine": "É meu próprio vídeo",
+      "someone_else": "É de outra pessoa",
+      "onlyHow": "Usamos só como ele é montado: duração, cortes e ordem. Nenhuma palavra, imagem, pessoa ou música dele vai para o seu vídeo.",
+      "silent": "Vemos o vídeo, mas não ouvimos. Ele é apagado da sua conta assim que terminamos.",
+      "look": "Ver como é montado · cerca de {{credits}}",
+      "agreeLook": "Aceitar e ver · cerca de {{credits}}",
+      "uploading": "Enviando…",
+      "looking": "Vendo o vídeo…",
+      "tooSlow": "Está demorando mais que o normal. Tente mais tarde."
+    },
+    "looks": {
+      "title": "Seus visuais",
+      "intro": "Seu nome, logo, cores e voz, colocados sozinhos em cada vídeo novo. Salve um para cada canal ou loja.",
+      "unnamed": "Meu visual",
+      "usual": "Em todo vídeo novo",
+      "add": "Adicionar um visual",
+      "change": "Alterar",
+      "name": "Nome do visual",
+      "nameExample": "ex.: A padaria",
+      "handle": "Seu nome no vídeo",
+      "logo": "Adicionar um logo",
+      "otherLogo": "Outro logo",
+      "noLogo": "Sem logo",
+      "accentColor": "Cor da palavra falada",
+      "backgroundColor": "Cor do cartão final",
+      "any": "Conforme cada vídeo",
+      "closingText": "Texto do cartão final",
+      "closingExample": "Vazio: sem cartão",
+      "closingLine": "Uma linha pequena abaixo",
+      "makeUsual": "Colocar em todo vídeo novo",
+      "taken": "Você já tem um visual com esse nome.",
+      "deleteAsk": "Excluir “{{name}}”? Os vídeos prontos continuam com ele. Não dá para desfazer.",
+      "on": "Seu visual neste vídeo",
+      "none": "Nenhum",
+      "without": "Sem ele",
+      "put": "Usar o seu visual"
     }
   },
   "agent": {

@@ -977,4 +977,27 @@ export const MIGRATIONS = [
     -- copied: made and charged for the other story, so it isn't what this one cost.
     ALTER TABLE story_takes ADD COLUMN copied BOOLEAN NOT NULL DEFAULT false;
     `,
+    `
+    -- An account may have several looks, one for each channel or shop. The one it had is its usual one, on every new video.
+    ALTER TABLE brands ADD COLUMN id TEXT;
+    UPDATE brands SET id = 'look_' || md5(user_id);
+    ALTER TABLE brands ALTER COLUMN id SET NOT NULL;
+    ALTER TABLE brands ADD COLUMN name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE brands ADD COLUMN usual BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE brands DROP CONSTRAINT brands_pkey;
+    ALTER TABLE brands ADD PRIMARY KEY (id);
+    CREATE INDEX brands_user ON brands(user_id);
+    CREATE UNIQUE INDEX brands_usual ON brands(user_id) WHERE usual;
+    -- Browsers that want to be told when a video is finished (web-push.ts): where to send it and the keys only that browser can open it with.
+    CREATE TABLE web_push_browsers (
+        endpoint TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX web_push_browsers_user ON web_push_browsers(user_id);
+    ALTER TABLE web_push_browsers ENABLE ROW LEVEL SECURITY;
+    `,
 ];

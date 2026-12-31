@@ -13,11 +13,14 @@ import { LessonSlot } from "../learn/lesson";
 import { ReportContentButton } from "../report";
 import { importCloudStoryAsShort, pullStoryFromCloud } from "../stories/cloud-sync";
 import { readStories } from "../stories/local-store";
+import { usePush } from "../push";
+import { Again } from "./again";
 import { useVideo, videosApi } from "./api";
 import { Changeable, VersionPlan } from "./change";
 import "./fm.css";
 import { SavedNotes } from "./notes";
 import { AddCredits, Ask, type Act, type Credits, type Part } from "./parts";
+import { Alike, LookLine, Openings } from "./plan-parts";
 import { PostPanel, SaveVideo } from "./post";
 import { chosenVersion, lookOf, makingPart, newsOf, versionName, warningGroups } from "./state";
 import { EmptyStrip, Strip, shapeOf, type ShotPart } from "./strip";
@@ -85,6 +88,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
             <div className="fm-title"><p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
                 {look === "plan" ? <LessonSlot screen="video.plan" /> : look === "finished" && !posting ? <LessonSlot screen="video.done" /> : null}</div>
             <h1>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
+            {video.episode ? <p className="fm-quiet">{t("cloud.video.episode", { number: formatNumber(i18n.language, video.episode) })}</p> : null}
             {look === "writing" || look === "unwritten" ? <p className="fm-quiet">{video.brief}</p> : null}
             {video.copies.length ? <Versions video={video} /> : null}
             {look === "waiting" ? null : <p className="fm-state" role="status"><State video={video} credits={credits} /></p>}
@@ -101,6 +105,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
         </> : null}
         {posting ? <PostPanel video={video} onChanged={show} /> : null}
         {video.onDevice ? <div className="fm-row"><p>{t("cloud.video.onDevice")}</p><CopyLink /></div> : null}
+        {look === "finished" && !posting ? <Again video={video} busy={busy} act={act} credits={credits} /> : null}
         {look === "waiting" ? <Waiting video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
         {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} onBroken={renew} />
             : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
@@ -192,6 +197,8 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
     const chosen = chosenVersion(video.versions, picked < 0 ? before : picked);
     const missing = chosen && balance ? chosen.credits - balance.available : 0;
     return <section className="fm-stack" style={{ gap: 20 }}>
+        <Alike video={video} busy={busy} act={act} credits={credits} />
+        <Openings video={video} busy={busy} act={act} credits={credits} />
         {video.versions.length > 1 ? <fieldset className="fm-stack">
             <legend className="mb-3 text-xl font-bold">{t("cloud.video.moves")}</legend>
             <div className="fm-options">{video.versions.map((version) => <label key={nameOf(version)}>
@@ -201,7 +208,7 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
             </label>)}</div>
         </fieldset> : null}
         {chosen?.clips ? <label className="fm-tick"><input type="checkbox" checked={picturesFirst} onChange={({ target }) => setPicturesFirst(target.checked)} />{t("cloud.video.picturesFirst")}</label> : null}
-        {video.look ? <p>{t("cloud.video.look", { handle: video.look })}</p> : null}
+        <LookLine video={video} busy={busy} act={act} />
         {where ? <p>{t("cloud.video.suggested", { where })}</p> : null}
         {video.fromPhotos ? <p>{t("cloud.video.fromPhotos")}</p> : null}
         {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
@@ -221,12 +228,16 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
 
 function Making({ video, busy, act }: Part) {
     const { t, i18n } = useTranslation(["workbench"]);
-    const [telling, setTelling] = useState(() => typeof Notification === "undefined" ? "denied" : Notification.permission);
+    const push = usePush(), [telling, setTelling] = useState(() => typeof Notification === "undefined" ? "denied" : Notification.permission);
+    // Where the browser can't be told when it is closed, a tab that stays open tells it.
+    const byTab = push.state === "none";
     return <section className="fm-stack">
-        <p>{t("cloud.video.closePage")} {telling === "granted" ? t("cloud.video.telling") : telling === "denied" ? t("cloud.video.notTelling") : null}</p>
+        <p>{t("cloud.video.closePage")} {push.state === "on" ? t("cloud.video.push.on") : push.state === "denied" ? t("cloud.video.notTelling") : !byTab ? null : telling === "granted" ? t("cloud.video.telling") : telling === "denied" ? t("cloud.video.notTelling") : null}</p>
         {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
         <div className="fm-row">
-            {telling === "default" ? <button type="button" className="fm-b" onClick={() => void Notification.requestPermission().then(setTelling)}>{t("cloud.video.tellMe")}</button> : null}
+            {push.state === "off" ? <button type="button" className="fm-b" disabled={push.busy} onClick={push.turnOn}>{t("cloud.video.tellMe")}</button> : null}
+            {push.state === "on" ? <button type="button" className="fm-b" data-plain disabled={push.busy} onClick={push.turnOff}>{t("cloud.video.push.off")}</button> : null}
+            {byTab && telling === "default" ? <button type="button" className="fm-b" onClick={() => void Notification.requestPermission().then(setTelling)}>{t("cloud.video.tellMe")}</button> : null}
             <Ask label={t("cloud.video.stop")} question={t("cloud.video.stopAsk")} yes={t("cloud.video.stopYes")} no={t("cloud.video.no")} disabled={busy} onYes={() => void act(() => videosApi.stop(video.id))} />
             {video.agreed ? <span className="fm-quiet fm-small">{t("cloud.video.started", { time: formatRelativeTime(i18n.language, video.agreed.at) })}</span> : null}
         </div>
@@ -236,16 +247,16 @@ function Making({ video, busy, act }: Part) {
 /** Says it outside the page when the user looks elsewhere. */
 function useNews(video: Video) {
     const { t } = useTranslation(["workbench"]);
-    const before = useRef<Video["status"]>(undefined);
+    const before = useRef<Video["status"]>(undefined), pushed = usePush().state === "on";
     useEffect(() => {
         const news = newsOf(before.current, video.status);
         before.current = video.status;
-        if (!news || !document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        if (!news || pushed || !document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return;
         try {
             const note = new Notification(t(`cloud.video.done.${news === "done" ? "title" : "needs"}`), { body: video.title, tag: video.id });
             note.onclick = () => { window.focus(); note.close(); };
         } catch { /* Android's browsers only show them from a service worker. */ }
-    }, [video.status, video.title, video.id, t]);
+    }, [video.status, video.title, video.id, pushed, t]);
 }
 
 const onAPhone = () => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
