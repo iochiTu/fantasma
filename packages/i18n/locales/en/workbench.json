@@ -1556,7 +1556,8 @@
       "pending": "Your payment is still processing. The credits will be added once it clears.",
       "failed": "The payment didn't go through, so no credits were added.",
       "expired": "Checkout ended before payment, so nothing was charged.",
-      "checkFailed": "We couldn't confirm your payment yet. If you paid, the credits will appear shortly."
+      "checkFailed": "We couldn't confirm your payment yet. If you paid, the credits will appear shortly.",
+      "balanceUnavailable": "We couldn’t load your credit balance."
     },
     "agents": {
       "title": "Assistants",
@@ -4173,7 +4174,10 @@
         "money": "Payments",
         "places": "Create and learn",
         "end": "Account and privacy"
-      }
+      },
+      "creditUsage": "Credit usage",
+      "purchases": "Purchase history",
+      "preferences": "Preferences"
     },
     "today": {
       "needs": "Needs your answer",

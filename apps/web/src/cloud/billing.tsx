@@ -15,6 +15,7 @@ import {
     type PurchaseResponse,
 } from "@fantasmai/contracts";
 import { formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
+import { useDialogReturnFocus } from "@workbench/hooks/use-dialog-return-focus";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
@@ -26,7 +27,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudJson } from "./api";
 import { catalogEntries } from "./channels";
-import { refreshCredits, useCredits } from "./credits";
+import { refreshCredits, useCreditStatus, useCredits } from "./credits";
 import { takeReturnedPurchase } from "./purchase-link";
 
 // ── Opening the dialog from anywhere (account menu, top bar pill, low-credit notices) ──
@@ -51,6 +52,21 @@ export function buyCreditsAction() {
 
 const packCredits = (credits: number) => t("workbench:cloud.billing.packCredits", { count: credits, credits: formatNumber(i18n.language, credits) });
 const problemText = (error: unknown) => (error instanceof Error ? error.message : t("errors:INTERNAL"));
+
+export function CreditSummary() {
+    const { t } = useTranslation(["workbench", "common"]);
+    const { balance, failed } = useCreditStatus();
+    if (failed) return <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span role="alert">{t("cloud.billing.balanceUnavailable")}</span>
+        <Button type="button" variant="outline" className="min-h-10" onClick={() => void refreshCredits()}>{t("common:actions.retry")}</Button>
+    </div>;
+    return <div className="min-w-0" role="status">
+        <strong className="block text-xl leading-tight tabular-nums sm:text-2xl">
+            {balance ? t("common:credits.available", { credits: packCredits(balance.available) }) : t("cloud.account.creditsLoading")}
+        </strong>
+        {balance && balance.held > 0 ? <p className="mt-1 text-sm text-muted-foreground">{t("common:credits.held", { credits: packCredits(balance.held) })}</p> : null}
+    </div>;
+}
 
 // ── Coming back from the payment page ──
 
@@ -271,6 +287,7 @@ export function BuyCreditsDialog() {
         listeners.add(listener);
         return () => listeners.delete(listener);
     }, () => dialogState);
+    const returnFocus = useDialogReturnFocus();
     const { open, tab } = state;
     const balance = useCredits();
     const [billing, setBilling] = useState<BillingResponse>();
@@ -306,7 +323,7 @@ export function BuyCreditsDialog() {
 
     const packs = billing?.enabled ? billing.packs : [];
     return <Dialog open={open} onOpenChange={(next) => updateDialog({ open: next, tab })}>
-        <DialogContent className="workbench-dialog max-h-[90vh] overflow-y-auto sm:max-w-md">
+        <DialogContent {...returnFocus} className="workbench-dialog max-h-[90vh] overflow-y-auto sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>{t("cloud.billing.title")}</DialogTitle>
                 <DialogDescription>{t("cloud.billing.intro")}</DialogDescription>

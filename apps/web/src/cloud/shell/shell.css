@@ -34,7 +34,8 @@
 .fm-menu [role^="menuitem"][data-highlighted], .fm-menu [data-state="open"] { background: var(--fm-soft); }
 .fm-menu [role^="menuitem"] > :last-child:not(:first-child) { margin-inline-start: auto; }
 .fm-menu [role="separator"] { height: 1px; margin: 6px 0; background: var(--fm-line); }
-.fm-menu-head { padding: 8px 12px 10px; display: grid; gap: 8px; }
+.fm-panel.fm-wallet { gap: 12px; padding: 16px 16px 8px; }
+@media (max-width: 520px) { .fm-wallet .fm-b { width: 100%; } }
 .fm-menu-label { padding: 8px 12px 2px; font-size: 14px; color: var(--fm-quiet); }
 @media (min-width: 1120px) { .fm-menu .fm-narrow { display: none !important; } }
 .fm-making { width: min(420px, calc(100vw - 24px)); display: grid; gap: 4px; padding: 14px 18px; }

@@ -1556,7 +1556,8 @@
       "pending": "Seu pagamento ainda está sendo processado. Os créditos serão adicionados assim que ele for confirmado.",
       "failed": "O pagamento não foi concluído, então nenhum crédito foi adicionado.",
       "expired": "O pagamento foi encerrado antes de ser concluído, então nada foi cobrado.",
-      "checkFailed": "Ainda não conseguimos confirmar seu pagamento. Se você pagou, os créditos vão aparecer em breve."
+      "checkFailed": "Ainda não conseguimos confirmar seu pagamento. Se você pagou, os créditos vão aparecer em breve.",
+      "balanceUnavailable": "Não foi possível carregar seu saldo de créditos."
     },
     "agents": {
       "title": "Assistentes",
@@ -4175,7 +4176,10 @@
         "money": "Pagamentos",
         "places": "Criar e aprender",
         "end": "Conta e privacidade"
-      }
+      },
+      "creditUsage": "Uso de créditos",
+      "purchases": "Histórico de compras",
+      "preferences": "Preferências"
     },
     "today": {
       "needs": "Espera sua resposta",

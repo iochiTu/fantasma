@@ -3,16 +3,16 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { formatStorageBytes } from "@workbench/lib/local-storage-utils";
 import { localePreference, setLocale, subscribeLocalePreference } from "@workbench/lib/i18n";
 import { useConfigStore } from "@workbench/stores/use-config-store";
-import { Archive, Check, ChevronRight, Monitor, Moon, Sun } from "lucide-react";
+import { Archive, BookOpen, Bot, ChartNoAxesColumn, Check, ChevronRight, CloudOff, FileText, Gift, KeyRound, Languages, LogOut, Monitor, Moon, Palette, Plus, ReceiptText, Settings, ShieldCheck, Sun, SunMoon, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { BackupDialog } from "../backup";
-import { BuyCreditsDialog, PackPrice, openBuyCredits } from "../billing";
+import { BuyCreditsDialog, openBuyCredits } from "../billing";
 import { announceStoragePrice } from "../cloud-files";
 import { legalUrl } from "../config";
-import { refreshCredits, useCredits } from "../credits";
+import { refreshCredits, useCreditStatus } from "../credits";
 import { DeleteAccountDialog } from "../delete-account";
 import { switchWebMode } from "../mode";
 import { ReferralDialog } from "../referral";
@@ -26,6 +26,11 @@ import { PLACES } from "./state";
 import { chooseTheme, useThemeChoice, type ThemeChoice } from "./theme";
 import { useToolsShown } from "./tools-shown";
 
+export const accountIcons: Record<string, LucideIcon> = {
+    settings: Settings, backup: Archive, usage: ChartNoAxesColumn, purchases: ReceiptText, invite: Gift, assistants: Bot, learn: BookOpen, tools: Wrench, looks: Palette,
+    "own-key": KeyRound, copy: CloudOff, privacy: ShieldCheck, terms: FileText, "sign-out": LogOut, delete: Trash2,
+};
+
 /**
  * The account's menu, as a list on a phone (profile.tsx) and as the menu under the round button: the same entries in the same order.
  * `narrow`: also in the top bar where there is room for it. `phone`: only in the list.
@@ -38,23 +43,24 @@ export function useAccountGroups(opened: unknown): AccountGroup[] {
     const storage = useBrowserStorage(opened), copy = useCloudCopy(), toolsShown = useToolsShown(), [leaving, setLeaving] = useState(false);
     const legal = (page: "privacy" | "terms") => () => void window.open(legalUrl(page, i18n.language), "_blank", "noopener");
     return [
+        { id: "money", entries: [
+            { id: "usage", label: t("cloud.shell.creditUsage"), run: () => openBuyCredits("usage") },
+            { id: "purchases", label: t("cloud.shell.purchases"), run: () => openBuyCredits("purchases") },
+        ] },
         { id: "settings", choices: true, entries: [
             { id: "settings", label: t("cloud.shell.settings"), run: () => useConfigStore.getState().openConfigDialog(false, "builtin:preferences") },
             { id: "backup", label: t("cloud.account.backup"), run: () => openAccountDialog("backup"), detail: storage.usedBytes === undefined ? undefined : formatStorageBytes(storage.usedBytes) },
-        ] },
-        { id: "money", entries: [
-            { id: "usage", label: t("cloud.shell.usage"), run: () => openBuyCredits("usage") },
-            { id: "invite", label: t("common:referral.title"), run: () => openAccountDialog("invite") },
         ] },
         { id: "places", entries: [
             { id: "assistants", label: t("cloud.agents.title"), phone: true, to: PLACES.assistants },
             { id: "learn", label: t("cloud.learn.title"), narrow: true, to: PLACES.learn },
             { id: "tools", label: t("cloud.tools.title"), narrow: toolsShown, to: PLACES.tools },
+            { id: "invite", label: t("common:referral.title"), run: () => openAccountDialog("invite") },
             { id: "looks", label: t("cloud.looks.title"), to: "/looks" },
         ] },
         { id: "advanced", title: t("cloud.shell.advanced"), entries: [
             { id: "own-key", label: t("cloud.ownKey.switchToOwnKey"), run: () => switchWebMode("own-key") },
-            ...(copy.bytes ? [{ id: "copy", label: t("cloud.account.deleteCloudCopy"), disabled: copy.pulling, run: () => openAccountDialog("deleteCopy") }] : []),
+            ...(copy.bytes ? [{ id: "copy", danger: true, label: t("cloud.account.deleteCloudCopy"), disabled: copy.pulling, run: () => openAccountDialog("deleteCopy") }] : []),
         ] },
         { id: "end", entries: [
             { id: "privacy", label: t("cloud.account.privacy"), run: legal("privacy") },
@@ -102,48 +108,50 @@ export function useAppChoices() {
     ];
 }
 
-/** Who is signed in, what they have, and more of it. */
-export function AccountHead() {
-    const { t } = useTranslation(["workbench", "common"]);
-    const credits = useCredits(), { email } = accountNow();
-    return <>
-        <p className="fm-quiet fm-small truncate">{email}</p>
-        <div className="fm-row" style={{ justifyContent: "space-between" }}>
-            <strong aria-live="polite">{credits ? t("common:credits.amount", { count: credits.available }) : t("cloud.account.creditsLoading")}</strong>
-            <button type="button" className="fm-b" onClick={() => openBuyCredits()}>{t("cloud.shell.addCredits")}</button>
-        </div>
-        {credits?.held ? <p className="fm-quiet fm-small">{t("common:credits.held", { credits: t("common:credits.amount", { count: credits.held }) })}</p> : null}
-        <PackPrice />
-    </>;
-}
-
 /** The round button at the end of the top bar, and of the canvas's. */
 export function AccountMenu({ style }: { style?: CSSProperties }) {
     const { t } = useTranslation(["workbench", "common"]);
     const navigate = useNavigate(), [open, setOpen] = useState(false), [opened, setOpened] = useState(0), { email } = accountNow();
+    const { balance, failed } = useCreditStatus();
     const groups = useAccountGroups(opened), choices = useAppChoices(), title = t("cloud.account.menu");
     const afterClose = useRef<() => void>(undefined);
     return <DropdownMenu.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) { void refreshCredits(); setOpened((count) => count + 1); } }}>
         <DropdownMenu.Trigger asChild><button type="button" className="fm fm-bar-b" style={{ ...style, background: "none", padding: "0 6px" }} aria-label={title} title={title}><span className="fm-face" aria-hidden>{email.charAt(0) || "·"}</span></button></DropdownMenu.Trigger>
-        <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="fm fm-menu" style={{ width: 320 }} onCloseAutoFocus={() => {
+        <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="fm fm-menu" style={{ width: 336 }} onCloseAutoFocus={() => {
             // Let the menu restore focus to the account button before opening another dialog.
             if (afterClose.current) queueMicrotask(afterClose.current);
             afterClose.current = undefined;
         }}>
-            <div className="fm-menu-head" onClick={(event) => { if ((event.target as HTMLElement).closest("button")) setOpen(false); }}><AccountHead /></div>
+            <DropdownMenu.Item onSelect={() => void navigate("/profile")}>
+                <span className="min-w-0">
+                    <strong className="block">{t("cloud.shell.profile")}</strong>
+                    <span className="fm-small fm-quiet block break-all">{email}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0" aria-hidden />
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => { afterClose.current = () => openBuyCredits("buy"); }}>
+                <span className="inline-flex items-center gap-3 font-semibold"><Plus className="size-4 shrink-0" aria-hidden />{t("cloud.shell.addCredits")}</span>
+                {balance && !failed && <span className="fm-small fm-quiet text-right">{t("common:credits.amount", { count: balance.available })}</span>}
+            </DropdownMenu.Item>
             {groups.map(({ id, title: heading, entries, choices: withChoices }) => {
                 const shown = entries.filter(({ phone }) => !phone), narrow = shown.every((entry) => entry.narrow) ? "fm-narrow" : undefined;
                 return <div key={id} className={narrow}>
-                    <DropdownMenu.Separator />
+                    {id !== "money" && <DropdownMenu.Separator />}
                     {heading ? <DropdownMenu.Label className="fm-menu-label">{heading}</DropdownMenu.Label> : null}
-                    {shown.map(({ id: entry, label, detail, narrow: wide, danger, disabled, to, run }) => <DropdownMenu.Item key={entry} disabled={disabled} className={[wide ? "fm-narrow" : "", danger ? "fm-bad" : ""].join(" ")}
+                    {shown.map(({ id: entry, label, detail, narrow: wide, danger, disabled, to, run }) => {
+                        const Icon = accountIcons[entry];
+                        return <DropdownMenu.Item key={entry} disabled={disabled} className={[wide ? "fm-narrow" : "", danger ? "fm-bad" : ""].join(" ")}
                         onSelect={() => {
                             if (to) void navigate(to);
-                            else if (entry === "settings" || entry === "backup") afterClose.current = run;
+                            else if (["settings", "backup", "usage", "purchases", "invite", "delete", "copy"].includes(entry)) afterClose.current = run;
                             else run?.();
-                        }}><span>{label}</span>{detail ? <span className="fm-quiet fm-small">{detail}</span> : null}</DropdownMenu.Item>)}
+                        }}><span className="inline-flex items-center gap-3"><Icon aria-hidden className="size-4 shrink-0" />{label}</span>
+                            {detail ? <span className="fm-quiet fm-small">{detail}</span> : null}
+                        </DropdownMenu.Item>;
+                    })}
                     {withChoices ? choices.map((choice) => <DropdownMenu.Sub key={choice.id}>
-                        <DropdownMenu.SubTrigger><span>{choice.label}</span><ChevronRight className="size-4" aria-hidden /></DropdownMenu.SubTrigger>
+                        <DropdownMenu.SubTrigger><span className="inline-flex items-center gap-3">{choice.id === "language" ? <Languages className="size-4" aria-hidden /> : <SunMoon className="size-4" aria-hidden />}{choice.label}</span><ChevronRight className="size-4" aria-hidden /></DropdownMenu.SubTrigger>
                         <DropdownMenu.Portal><DropdownMenu.SubContent sideOffset={4} className="fm fm-menu">
                             <DropdownMenu.RadioGroup value={choice.value} onValueChange={choice.choose}>{choice.options.map(({ value, label, lang }) => <DropdownMenu.RadioItem key={value} value={value} lang={lang}>
                                 <span>{label}</span><DropdownMenu.ItemIndicator><Check className="size-4" aria-hidden /></DropdownMenu.ItemIndicator>

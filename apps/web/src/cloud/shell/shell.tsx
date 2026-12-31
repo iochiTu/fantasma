@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { openBuyCredits } from "../billing";
-import { useCredits } from "../credits";
+import { useCreditStatus } from "../credits";
 import { useVideos } from "../video/api";
 import "../video/fm.css";
 import { AccountDialogs, AccountMenu } from "./account-menu";
@@ -50,7 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
 /** "195 credits": opens the packs, what was used and what was bought. */
 export function Credits({ style }: { style?: React.CSSProperties }) {
     const { t } = useTranslation(["common"]);
-    const credits = useCredits();
-    if (!credits) return null;
-    return <button type="button" className={`${style ? "fm " : ""}fm-bar-b`} style={style && { ...style, background: "none" }} data-empty={credits.available <= 0 || undefined} title={t("credits.openBilling")} onClick={() => openBuyCredits("buy")}>{t("credits.amount", { count: credits.available })}</button>;
+    const { balance: credits, failed } = useCreditStatus();
+    if (!credits && !failed) return null;
+    return <button type="button" className={`${style ? "fm " : ""}fm-bar-b`} style={style && { ...style, background: "none" }} data-empty={credits && !failed && credits.available <= 0 || undefined} title={t("credits.openBilling")} onClick={() => openBuyCredits("buy")}>{credits && !failed ? t("credits.amount", { count: credits.available }) : t("credits.label")}</button>;
 }
