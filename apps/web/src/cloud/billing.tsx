@@ -19,15 +19,15 @@ import { useDialogReturnFocus } from "@workbench/hooks/use-dialog-return-focus";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { LoaderCircle, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ChevronDown, LoaderCircle, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudJson } from "./api";
 import { catalogEntries } from "./channels";
-import { refreshCredits, useCreditStatus, useCredits } from "./credits";
+import { refreshCredits, useCreditStatus } from "./credits";
 import { takeReturnedPurchase } from "./purchase-link";
 
 // ── Opening the dialog from anywhere (account menu, top bar pill, low-credit notices) ──
@@ -51,7 +51,7 @@ export function buyCreditsAction() {
 }
 
 const packCredits = (credits: number) => t("workbench:cloud.billing.packCredits", { count: credits, credits: formatNumber(i18n.language, credits) });
-const problemText = (error: unknown) => (error instanceof Error ? error.message : t("errors:INTERNAL"));
+const problemText = (error: unknown) => (error instanceof CloudApiError ? error.message : t("errors:INTERNAL"));
 
 export function CreditSummary() {
     const { t } = useTranslation(["workbench", "common"]);
@@ -95,34 +95,23 @@ export async function confirmReturnedPurchase() {
 
 // ── Sub-views ──
 
-function PackButton({ pack, base, busy, onBuy }: { pack: CreditPack; base: CreditPack; busy: "this" | "other" | null; onBuy: () => void }) {
-    const { t, i18n } = useTranslation(["workbench", "common"]);
-    const price = formatMoney(i18n.language, pack.price.amount, pack.price.currency);
-    const credits = packCredits(pack.credits);
+function PackOption({ pack, base, selected, onSelect }: { pack: CreditPack; base: CreditPack; selected: boolean; onSelect: () => void }) {
+    const { t, i18n } = useTranslation(["workbench"]);
     const bonus = packBonusPercent(pack, base);
-    return (
-        <button
-            type="button"
-            disabled={busy !== null}
-            onClick={onBuy}
-            aria-label={t("cloud.billing.buyPack", { credits, price })}
-            className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-4 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
-        >
-            <span className="flex min-w-0 flex-col">
-                <span className="text-sm font-medium tabular-nums">{credits}</span>
-                {bonus > 0 ? <span className="text-xs text-emerald-700 dark:text-emerald-400">
-                    {t("cloud.billing.bonus", { percent: formatNumber(i18n.language, bonus / 100, { style: "percent", signDisplay: "always" }) })}
-                </span> : null}
-            </span>
-            <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tabular-nums">
-                {busy === "this" ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}{price}
-            </span>
-        </button>
-    );
+    return <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 hover:bg-accent/40 has-checked:border-foreground has-checked:bg-accent/60 has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default">
+        <input type="radio" name="credit-pack" value={pack.id} checked={selected} onChange={onSelect} className="size-4 shrink-0 accent-foreground" />
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+            <span className="font-semibold tabular-nums">{packCredits(pack.credits)}</span>
+            {bonus > 0 && <span className="text-sm text-muted-foreground">
+                {t("cloud.billing.extra", { percent: formatNumber(i18n.language, bonus / 100, { style: "percent" }) })}
+            </span>}
+        </span>
+        <span className="text-base font-semibold tabular-nums">{formatMoney(i18n.language, pack.price.amount, pack.price.currency)}</span>
+    </label>;
 }
 
-function CreditEstimatorGuide() {
-    const { t } = useTranslation(["common"]);
+function CreditEstimatorGuide({ showBonus }: { showBonus: boolean }) {
+    const { t } = useTranslation(["common", "workbench"]);
     const items = useMemo(() => {
         const entries = catalogEntries().filter((entry) => entry.enabled);
         const minImage = entries.reduce<number | null>((min, entry) => {
@@ -145,14 +134,17 @@ function CreditEstimatorGuide() {
         if (minImage !== null) lines.push(t("credits.guide.image", { credits: t("credits.amount", { count: minImage }) }));
         if (minVideo !== null) lines.push(t("credits.guide.video", { credits: t("credits.amount", { count: minVideo }) }));
         if (minAudio !== null) lines.push(t("credits.guide.audio", { credits: t("credits.amount", { count: minAudio }) }));
-        lines.push(t("credits.guide.render", { credits: t("credits.amount", { count: renderCredits(60) }), server: t("credits.amount", { count: serverRenderCredits(60) }) }));
+        lines.push(t("workbench:cloud.billing.exportExample", { credits: t("credits.amount", { count: renderCredits(60) }), server: t("credits.amount", { count: serverRenderCredits(60) }) }));
         return lines;
     }, [t]);
     return (
-        <div className="rounded-md bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
-            <p className="mb-1 font-medium text-foreground">{t("credits.guide.title")}</p>
-            <ul className="space-y-0.5">{items.map((line) => <li key={line}>{line}</li>)}</ul>
-        </div>
+        <details className="group/guide rounded-lg bg-muted/50 px-3 text-sm">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium">
+                {t("credits.guide.title")}<ChevronDown className="size-4 shrink-0 group-open/guide:rotate-180" aria-hidden />
+            </summary>
+            <ul className="list-disc space-y-1 pb-3 pl-4 text-muted-foreground">{items.map((line) => <li key={line}>{line}</li>)}</ul>
+            {showBonus && <p className="pb-3 text-muted-foreground">{t("workbench:cloud.billing.bonusHint")}</p>}
+        </details>
     );
 }
 
@@ -289,70 +281,116 @@ export function BuyCreditsDialog() {
     }, () => dialogState);
     const returnFocus = useDialogReturnFocus();
     const { open, tab } = state;
-    const balance = useCredits();
+    const { balance, failed } = useCreditStatus();
     const [billing, setBilling] = useState<BillingResponse>();
     const [problem, setProblem] = useState<string>();
-    const [buying, setBuying] = useState<string>();
+    const [selection, setSelection] = useState<CreditPack>();
+    const [buying, setBuying] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const checkout = useRef<AbortController | null>(null);
+
     useEffect(() => {
         if (!open) return;
-        let current = true;
-        setProblem(undefined);
-        setBuying(undefined);
         void refreshCredits();
-        cloudJson("/v1/billing", billingResponseSchema)
-            .then((result) => { if (current) setBilling(result); })
-            .catch((error: unknown) => { if (current) setProblem(problemText(error)); });
-        return () => { current = false; };
+        return () => checkout.current?.abort();
     }, [open]);
 
+    useEffect(() => {
+        if (!open || tab !== "buy") return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        setBilling(undefined);
+        setSelection(undefined);
+        setProblem(undefined);
+        setBuying(false);
+        cloudJson("/v1/billing", billingResponseSchema, { signal })
+            .then((result) => { if (!signal.aborted) setBilling(result); })
+            .catch((error: unknown) => { if (!signal.aborted) setProblem(problemText(error)); });
+        return () => controller.abort();
+    }, [open, tab, attempt]);
+
     const buy = async (pack: CreditPack) => {
-        setBuying(pack.id);
+        if (buying) return;
+        const controller = new AbortController();
+        checkout.current = controller;
+        setBuying(true);
         setProblem(undefined);
         try {
-            const { url } = await cloudJson("/v1/billing/checkout", checkoutResponseSchema, {
+            const { purchase, url } = await cloudJson("/v1/billing/checkout", checkoutResponseSchema, {
                 method: "POST",
+                signal: controller.signal,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ packId: pack.id, returnUrl: location.href }),
             });
-            location.assign(url); // the browser workspace is saved locally, so leaving the page loses nothing
+            if (controller.signal.aborted) return;
+            if (purchase.credits !== pack.credits || purchase.price.amount !== pack.price.amount || purchase.price.currency !== pack.price.currency) {
+                setBuying(false);
+                setBilling(undefined);
+                setSelection(undefined);
+                setProblem(t("cloud.billing.changed"));
+                return;
+            }
+            location.assign(url);
         } catch (error) {
-            setBuying(undefined);
+            if (controller.signal.aborted) return;
+            setBuying(false);
             setProblem(problemText(error));
         }
     };
 
     const packs = billing?.enabled ? billing.packs : [];
-    return <Dialog open={open} onOpenChange={(next) => updateDialog({ open: next, tab })}>
-        <DialogContent {...returnFocus} className="workbench-dialog max-h-[90vh] overflow-y-auto sm:max-w-md">
+    const mock = billing?.mode === "mock";
+    const price = selection && formatMoney(i18n.language, selection.price.amount, selection.price.currency);
+    const title = tab === "buy" ? t("cloud.billing.title") : tab === "usage" ? t("cloud.shell.creditUsage") : t("cloud.shell.purchases");
+    return <Dialog open={open} onOpenChange={(next) => {
+        if (!next) {
+            checkout.current?.abort();
+            setBuying(false);
+            setSelection(undefined);
+        }
+        updateDialog({ open: next, tab });
+    }}>
+        <DialogContent {...returnFocus} className="workbench-dialog flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto bg-card p-4 text-card-foreground sm:max-w-lg sm:p-6 [&>button]:right-2 [&>button]:top-2 [&>button]:size-11">
             <DialogHeader>
-                <DialogTitle>{t("cloud.billing.title")}</DialogTitle>
-                <DialogDescription>{t("cloud.billing.intro")}</DialogDescription>
+                <DialogTitle className="text-base font-medium text-muted-foreground">{title}</DialogTitle>
+                <CreditSummary />
+                <DialogDescription className="sr-only">{t("cloud.shell.usage")}</DialogDescription>
             </DialogHeader>
-            {balance ? <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium tabular-nums">{t("cloud.billing.balance", { credits: packCredits(balance.available) })}</span>
-                {balance.held > 0 ? <span className="text-xs text-muted-foreground tabular-nums">{t("cloud.account.creditsHeld", { held: formatNumber(i18n.language, balance.held) })}</span> : null}
-            </div> : null}
-
-            <Tabs value={tab} onValueChange={(next) => updateDialog({ open, tab: next as BillingTab })} className="gap-3">
-                <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="buy">{t("common:credits.tabs.buy")}</TabsTrigger>
-                    <TabsTrigger value="usage">{t("common:credits.tabs.usage")}</TabsTrigger>
-                    <TabsTrigger value="purchases">{t("common:credits.tabs.purchases")}</TabsTrigger>
+            <Tabs value={tab} onValueChange={(next) => updateDialog({ open, tab: next as BillingTab })} className="min-h-0 gap-3">
+                <TabsList aria-label={t("cloud.shell.usage")} className="grid h-auto! w-full shrink-0 grid-cols-3 [&>button]:min-h-10 [&>button]:px-1 [&>button]:whitespace-normal">
+                    <TabsTrigger disabled={buying} value="buy">{t("common:credits.tabs.buy")}</TabsTrigger>
+                    <TabsTrigger disabled={buying} value="usage">{t("common:credits.tabs.usage")}</TabsTrigger>
+                    <TabsTrigger disabled={buying} value="purchases">{t("common:credits.tabs.purchases")}</TabsTrigger>
                 </TabsList>
-
-                <TabsContent value="buy" className="flex flex-col gap-3">
-                    {!billing && !problem ? <p className="text-sm text-muted-foreground" aria-live="polite">{t("common:status.loading")}</p> : null}
-                    {billing && !billing.enabled ? <p className="text-sm text-muted-foreground">{t("errors:PAYMENTS_UNAVAILABLE")}</p> : null}
-                    {packs.length ? <div className="flex flex-col gap-2">
-                        {packs.map((pack) => <PackButton key={pack.id} pack={pack} base={packs[0]} busy={buying ? (buying === pack.id ? "this" : "other") : null} onBuy={() => void buy(pack)} />)}
-                    </div> : null}
-                    {buying ? <p className="text-sm text-muted-foreground" aria-live="polite">{t("cloud.billing.opening")}</p> : null}
-                    {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
-                    <CreditEstimatorGuide />
-                    {packs.length ? <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                        <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />{t("cloud.billing.stripeNote")}
-                    </p> : null}
-                    {billing?.enabled && billing.mode !== "live" ? <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">{t("cloud.billing.testMode")}</p> : null}
+                <TabsContent value="buy" className="flex min-h-0 flex-col gap-3">
+                    {!billing && !problem && <p role="status">{t("common:status.loading")}</p>}
+                    {billing && !packs.length && <p role="status" className="text-muted-foreground">{t("errors:PAYMENTS_UNAVAILABLE")}</p>}
+                    {billing?.enabled && (mock || billing.mode === "test") && <p className="rounded-lg bg-amber-500/10 px-3 py-2 font-medium text-amber-800 dark:text-amber-300">{t("cloud.billing.testMode")}</p>}
+                    {packs.length > 0 && <div className="min-h-32 space-y-3 overflow-y-auto overscroll-contain px-1 pb-1">
+                        <fieldset disabled={buying} className="grid gap-2">
+                            <legend className="mb-2">{t("cloud.billing.choose")}</legend>
+                            {packs.map((pack) => <PackOption key={pack.id} pack={pack} base={packs[0]} selected={pack === selection}
+                                onSelect={() => { setSelection(pack); setProblem(undefined); }} />)}
+                        </fieldset>
+                        <CreditEstimatorGuide showBonus={packs.some((pack) => packBonusPercent(pack, packs[0]) > 0)} />
+                    </div>}
+                    {problem && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
+                        <span>{problem}</span>
+                        {!billing && <Button type="button" variant="outline" className="min-h-10 text-foreground" onClick={() => setAttempt((value) => value + 1)}>{t("common:actions.retry")}</Button>}
+                    </div>}
+                    {packs.length > 0 && <div className="shrink-0 space-y-2 border-t pt-3">
+                        <p role="status" className="text-muted-foreground">
+                            {selection && <span className="block font-medium text-foreground">{t("cloud.billing.review", { credits: packCredits(selection.credits), price, currency: selection.price.currency.toUpperCase() })}</span>}
+                            {selection && balance && !failed && t("cloud.billing.after", { credits: packCredits(balance.available + selection.credits) })}
+                        </p>
+                        <Button type="button" className="h-auto min-h-11 w-full whitespace-normal text-base" disabled={!selection || buying} aria-busy={buying} onClick={() => { if (selection) void buy(selection); }}>
+                            {buying && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                            {buying ? t("cloud.billing.opening") : mock ? t("cloud.billing.addTest") : t("cloud.billing.continue")}
+                        </Button>
+                        {!mock && <p className="flex items-start gap-2 text-sm leading-5 text-muted-foreground">
+                            <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />{t("cloud.billing.stripeNote")}
+                        </p>}
+                    </div>}
                 </TabsContent>
 
                 <TabsContent value="usage">
