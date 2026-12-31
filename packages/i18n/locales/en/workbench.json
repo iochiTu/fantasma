@@ -3474,7 +3474,8 @@
         "title": "Do you have a strong graphics card?",
         "hint": "Make pictures and clips on this computer, without credits.",
         "action": "Set it up"
-      }
+      },
+      "setup": "Set up this computer (optional)"
     },
     "video": {
       "askedIn": "Asked in {{where}}, {{time}}",
@@ -4204,7 +4205,7 @@
     },
     "tools": {
       "title": "Tools",
-      "intro": "For doing it yourself, shot by shot. Everything you made with them is in Projects.",
+      "intro": "Choose what you want to make. You can return to your work in Projects.",
       "names": {
         "shorts": "Shorts editor",
         "stories": "Story editor",
@@ -4215,13 +4216,19 @@
         "prompts": "$t(nav.prompts)"
       },
       "what": {
-        "shorts": "Write, picture and voice a short video, shot by shot.",
-        "stories": "A longer video with scenes, and people who stay the same.",
-        "clipping": "The best moments of a video you have, with captions.",
-        "canvas": "Lay out pictures, clips and text freely, and connect them."
+        "shorts": "Write a short script, choose the pictures and add a voice.",
+        "stories": "Build a longer video with the same characters across scenes.",
+        "clipping": "Pick highlights from a video and add captions.",
+        "canvas": "Arrange pictures, clips and notes on one board.",
+        "transcripts": "Turn a recording into text you can edit and save.",
+        "create": "Describe a picture or a video clip to create it.",
+        "prompts": "Browse examples and adapt the words that made them.",
+        "computer": "Check whether you can make images and clips on this computer."
       },
-      "latest": "Latest: {{title}}",
-      "pin": "Show Tools in the top bar"
+      "latest": "Continue {{title}}",
+      "pin": "Show Tools in the top bar on wide screens",
+      "projects": "My projects",
+      "more": "More tools"
     },
     "library": {
       "here": "In this browser",

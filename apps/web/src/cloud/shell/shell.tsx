@@ -1,4 +1,4 @@
-import { FolderOpen, Images, Plus, UserRound } from "lucide-react";
+import { ArrowLeft, FolderOpen, Images, Plus, UserRound } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
@@ -35,6 +35,9 @@ export function Shell({ children }: { children: ReactNode }) {
             </li>)}</ul></nav>
             <div className="fm-bar-end"><Making /><Credits /><AccountMenu /></div>
         </header>
+        {place === "tools" && pathname !== PLACES.tools && <nav className="fm fm-tool-back" data-pinned={toolsShown || undefined}>
+            <Link className="fm-link inline-flex min-h-11 items-center gap-2" to={PLACES.tools}><ArrowLeft aria-hidden className="size-4" />{t("cloud.tools.title")}</Link>
+        </nav>}
         <div className="fm-slot">{children}</div>
         <nav className="fm fm-tabs" aria-label={t("nav.main")}>{TABS.map((item) => {
             const Icon = TAB_ICONS[item];

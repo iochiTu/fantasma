@@ -1,7 +1,7 @@
 import type { LocalModel } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Check, CircleAlert, Download, ExternalLink, Loader2, Plug, Power, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Download, ExternalLink, Loader2, Plug, Power, RefreshCw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -25,7 +25,7 @@ const Text = ({ children }: { children: ReactNode }) => <p className="m-0 text-s
 const Hint = ({ children }: { children: ReactNode }) => <p className="m-0 text-xs leading-relaxed text-muted-foreground">{children}</p>;
 
 function LinkButton({ href, download, children }: { href: string; download?: string; children: ReactNode }) {
-    return <Button asChild size="sm" variant="outline" className="self-start">
+    return <Button asChild size="sm" variant="outline" className="h-auto min-h-11 max-w-full self-start whitespace-normal">
         <a href={href} {...(download ? { download } : { target: "_blank", rel: "noreferrer" })}>{download ? <Download aria-hidden /> : <ExternalLink aria-hidden />}{children}</a>
     </Button>;
 }
@@ -99,7 +99,7 @@ export function ThisComputerSettings() {
         return () => window.removeEventListener("focus", look);
     }, []);
     const connected = on && !problem, memory = (gb: number) => formatNumber(i18n.language, gb, { maximumFractionDigits: 0 });
-    return <div className="flex max-w-2xl flex-col gap-6">
+    return <div className="flex max-w-2xl flex-col gap-6 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal">
         <div className="flex flex-col gap-2">
             <Text>{t("cloud.thisComputer.intro")}</Text>
             <Hint>{t("cloud.thisComputer.needed")}</Hint>
@@ -123,15 +123,23 @@ export function ThisComputerSettings() {
                 <ul className="m-0 list-none p-0">{status?.models.map((model) => <LocalModelRow key={model.id} model={model} />)}</ul>
             </section>
             <Hint>{t("cloud.thisComputer.where")}</Hint>
-        </> : problem === "browser" ? null : <StartSteps again={on} />}
+        </> : problem === "browser" ? null : <details className="group rounded-xl border p-4" open={on || !!problem}>
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">
+                {t("cloud.thisComputer.setup")}<ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="mt-3 flex flex-col gap-4">
+                <StartSteps again={on} />
+                <Button className="self-start" type="button" disabled={looking} onClick={() => void lookAtThisComputer({ connect: true })}>
+                    {looking ? <Loader2 className="animate-spin" aria-hidden /> : <Plug aria-hidden />}{t(looking ? "cloud.thisComputer.connecting" : "cloud.thisComputer.connect")}
+                </Button>
+            </div>
+        </details>}
 
-        <div className="flex flex-wrap gap-2">
-            {connected ? <Button type="button" variant="outline" disabled={looking} onClick={() => void lookAtThisComputer()}>
+        {on && <div className="flex flex-wrap gap-2">
+            {connected && <Button type="button" variant="outline" disabled={looking} onClick={() => void lookAtThisComputer()}>
                 {looking ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}{t("cloud.thisComputer.check")}
-            </Button> : problem === "browser" ? null : <Button type="button" disabled={looking} onClick={() => void lookAtThisComputer({ connect: true })}>
-                {looking ? <Loader2 className="animate-spin" aria-hidden /> : <Plug aria-hidden />}{t(looking ? "cloud.thisComputer.connecting" : "cloud.thisComputer.connect")}
             </Button>}
-            {on ? <Button type="button" variant="ghost" onClick={stopUsingThisComputer}><Power aria-hidden />{t("cloud.thisComputer.turnOff")}</Button> : null}
-        </div>
+            <Button type="button" variant="ghost" onClick={stopUsingThisComputer}><Power aria-hidden />{t("cloud.thisComputer.turnOff")}</Button>
+        </div>}
     </div>;
 }

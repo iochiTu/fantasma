@@ -50,9 +50,12 @@
 .fm-profile .fm-pick { min-width: 0; max-width: 100%; font-size: 16px; }
 @media (max-width: 420px) { .fm-profile .fm-pick { width: 100%; } }
 .fm-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
-.fm-tool { display: grid; gap: 4px; align-content: start; min-height: 128px; padding: 18px 20px; border: 1px solid var(--fm-line); border-radius: 6px; background: var(--fm-card); }
-.fm-tool:hover { border-color: var(--fm-ink); }
-.fm-tool strong { font-size: 20px; line-height: 1.3; }
+.fm-tool { display: flex; flex-direction: column; min-width: 0; min-height: 124px; border: 1px solid var(--fm-line); border-radius: 10px; background: var(--fm-card); }
+.fm-tool:is(:hover, :focus-within) { border-color: var(--fm-edge); }
+.fm-tool strong { display: block; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+.fm-tool .fm-link { border-top: 1px solid var(--fm-line); padding: 6px 16px; }
+.fm-tool-back { flex: none; border-bottom: 1px solid var(--fm-line); padding-inline: 8px; }
+@media (min-width: 1120px) { .fm-tool-back[data-pinned] { display: none; } }
 .fm-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; font-weight: 600; cursor: pointer; }
 
 /* Library: its two places above the page they show. */

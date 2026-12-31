@@ -3476,7 +3476,8 @@
         "title": "¿Tienes una tarjeta gráfica potente?",
         "hint": "Crea imágenes y clips en este equipo, sin créditos.",
         "action": "Configurar"
-      }
+      },
+      "setup": "Configurar este equipo (opcional)"
     },
     "video": {
       "askedIn": "Pedido en {{where}}, {{time}}",
@@ -4206,7 +4207,7 @@
     },
     "tools": {
       "title": "Herramientas",
-      "intro": "Para hacerlo tú, plano a plano. Todo lo que hiciste con ellas está en Proyectos.",
+      "intro": "Elige qué quieres crear. Puedes retomar tu trabajo en Proyectos.",
       "names": {
         "shorts": "Editor de cortos",
         "stories": "Editor de historias",
@@ -4217,13 +4218,19 @@
         "prompts": "$t(nav.prompts)"
       },
       "what": {
-        "shorts": "Escribe, ilustra y pon voz a un video corto, plano a plano.",
-        "stories": "Un video más largo, con escenas y personas que no cambian.",
-        "clipping": "Los mejores momentos de un video tuyo, con subtítulos.",
-        "canvas": "Coloca imágenes, clips y textos con libertad y conéctalos."
+        "shorts": "Escribe un guion breve, elige imágenes y añade una voz.",
+        "stories": "Crea un video más largo con los mismos personajes en distintas escenas.",
+        "clipping": "Elige los mejores momentos de un video y añade subtítulos.",
+        "canvas": "Organiza imágenes, clips y notas en un tablero.",
+        "transcripts": "Convierte una grabación en texto que puedes editar y guardar.",
+        "create": "Describe la imagen o el clip que quieres crear.",
+        "prompts": "Explora ejemplos y adapta el texto que se usó para crearlos.",
+        "computer": "Comprueba si puedes crear imágenes y clips en este equipo."
       },
-      "latest": "Lo último: {{title}}",
-      "pin": "Mostrar Herramientas en la barra superior"
+      "latest": "Continuar con {{title}}",
+      "pin": "Mostrar Herramientas en la barra superior en pantallas grandes",
+      "projects": "Mis proyectos",
+      "more": "Más herramientas"
     },
     "library": {
       "here": "En este navegador",

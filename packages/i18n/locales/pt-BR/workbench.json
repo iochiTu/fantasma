@@ -3476,7 +3476,8 @@
         "title": "Você tem uma placa de vídeo potente?",
         "hint": "Crie imagens e clipes neste computador, sem créditos.",
         "action": "Configurar"
-      }
+      },
+      "setup": "Configurar este computador (opcional)"
     },
     "video": {
       "askedIn": "Pedido no {{where}}, {{time}}",
@@ -4206,7 +4207,7 @@
     },
     "tools": {
       "title": "Ferramentas",
-      "intro": "Para fazer você mesmo, plano a plano. Tudo o que você fez com elas está em Projetos.",
+      "intro": "Escolha o que criar. Você pode retomar o trabalho em Projetos.",
       "names": {
         "shorts": "Editor de shorts",
         "stories": "Editor de histórias",
@@ -4217,13 +4218,19 @@
         "prompts": "$t(nav.prompts)"
       },
       "what": {
-        "shorts": "Escreva, ilustre e narre um vídeo curto, plano a plano.",
-        "stories": "Um vídeo mais longo, com cenas e pessoas que não mudam.",
-        "clipping": "Os melhores momentos de um vídeo seu, com legendas.",
-        "canvas": "Organize imagens, clipes e textos livremente e conecte-os."
+        "shorts": "Escreva um roteiro curto, escolha as imagens e adicione uma voz.",
+        "stories": "Crie um vídeo mais longo com os mesmos personagens em várias cenas.",
+        "clipping": "Escolha os melhores momentos de um vídeo e adicione legendas.",
+        "canvas": "Organize imagens, clipes e notas em um quadro.",
+        "transcripts": "Transforme uma gravação em texto para editar e salvar.",
+        "create": "Descreva a imagem ou o clipe que você quer criar.",
+        "prompts": "Explore exemplos e adapte o texto usado para criá-los.",
+        "computer": "Veja se é possível criar imagens e clipes neste computador."
       },
-      "latest": "Mais recente: {{title}}",
-      "pin": "Mostrar Ferramentas na barra superior"
+      "latest": "Continuar {{title}}",
+      "pin": "Mostrar Ferramentas na barra superior em telas grandes",
+      "projects": "Meus projetos",
+      "more": "Mais ferramentas"
     },
     "library": {
       "here": "Neste navegador",
