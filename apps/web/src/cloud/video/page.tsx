@@ -1,7 +1,7 @@
 import { languageName, type Video, type VideoShot } from "@fantasmai/contracts";
 import { formatDate, formatList, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { ArrowDown, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, List, Pencil, RotateCcw } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +56,15 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
     const time = (at: string) => formatDate(i18n.language, at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const where = video.askedIn === undefined ? undefined : video.askedIn || t("cloud.video.yourAssistant");
     useNews(video);
+    const header = useRef<HTMLElement>(null);
+    const previous = useRef(look);
+    useEffect(() => {
+        if (previous.current !== look) {
+            previous.current = look;
+            header.current?.scrollIntoView({ block: "start" });
+            header.current?.querySelector("h1")?.focus({ preventScroll: true });
+        }
+    }, [look]);
 
     const act: Act = async (work) => {
         setBusy(true);
@@ -86,11 +95,11 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
     }, [posting]);
 
     return <>
-        <header className="fm-stack">
+        <header ref={header} className="fm-stack scroll-mt-6">
             <VideoSteps current={look === "writing" || look === "unwritten" || look === "plan" ? "plan" : "video"} />
             <div className="fm-title"><p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
                 {look === "plan" ? <LessonSlot screen="video.plan" /> : look === "finished" && !posting ? <LessonSlot screen="video.done" /> : null}</div>
-            <h1>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
+            <h1 tabIndex={-1}>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
             {video.episode ? <p className="fm-quiet">{t("cloud.video.episode", { number: formatNumber(i18n.language, video.episode) })}</p> : null}
             {look === "writing" || look === "unwritten" ? <p className="fm-quiet">{video.brief}</p> : null}
             {video.copies.length ? <Versions video={video} /> : null}
@@ -109,11 +118,14 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
         {posting ? <PostPanel video={video} onChanged={show} /> : null}
         {video.onDevice ? <div className="fm-row"><p>{t("cloud.video.onDevice")}</p><CopyLink /></div> : null}
         {look === "finished" && !posting ? <Again video={video} busy={busy} act={act} credits={credits} /> : null}
-        {look === "waiting" ? <Waiting video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
-        {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} problem={problem} onBroken={renew} />
+        {look === "waiting" && video.waitingFor === "pictures" && <p role="status" className="fm-state">{t("cloud.video.waits.pictures")}</p>}
+        {look === "waiting" && video.waitingFor !== "pictures" && <Waiting video={video} busy={busy} act={act} credits={credits} where={where} />}
+        {look === "making" && <Making video={video} busy={busy} act={act} />}
+        {look === "writing" ? <EmptyStrip writing={video.writing} /> : look === "unwritten" ? null : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} problem={problem} onBroken={renew} />
             : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
                 : <Strip video={video} onBroken={renew} />}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
+        {look === "waiting" && video.waitingFor === "pictures" && <Waiting video={video} busy={busy} act={act} credits={credits} where={where} />}
         <SavedNotes video={video} busy={busy} act={act} />
         {look === "writing" ? <div className="fm-row"><button type="button" className="fm-b" disabled={busy} onClick={() => void act(() => videosApi.stop(video.id))}>{t("cloud.video.stop")}</button></div> : null}
         {look === "unwritten" ? <>
@@ -122,7 +134,6 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
         </> : null}
         {version ? <VersionPlan video={video} busy={busy} act={act} credits={credits} /> : null}
         {look === "plan" && !version ? <Plan video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
-        {look === "making" ? <Making video={video} busy={busy} act={act} /> : null}
         {look === "failed" || look === "stopped" ? <GoOn video={video} busy={busy} act={act} credits={credits} /> : null}
         {look !== "plan" && look !== "making" ? <Changed video={video} /> : null}
         <div>
@@ -162,9 +173,13 @@ function State({ video, credits }: { video: Video; credits: Credits }) {
 }
 
 function EditableStrip({ video, act, busy, problem, onBroken }: Part & { problem?: string; onBroken: () => void }) {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const [readable, setReadable] = useState(true);
     const [editing, setEditing] = useState<{ shot: VideoShot; part: ShotPart; text: string; failed?: boolean }>();
     const trigger = useRef<HTMLButtonElement>(null);
+    const field = useRef<HTMLTextAreaElement>(null);
+    const original = editing?.shot[editing.part] ?? "";
+    const duration = formatNumber(i18n.language, Math.round(video.lengthSec), { style: "unit", unit: "second", unitDisplay: "long" });
     const number = editing ? video.shots.findIndex(({ id }) => id === editing.shot.id) + 1 : 0;
     const title = t(editing?.part === "shows" ? "cloud.video.editShows" : "cloud.video.editLine", { number });
     const seePrice = () => {
@@ -173,20 +188,29 @@ function EditableStrip({ video, act, busy, problem, onBroken }: Part & { problem
         price?.scrollIntoView({ block: "start" });
     };
     const save = async () => {
-        if (!editing) return;
+        if (!editing || busy) return;
         const text = editing.text.trim();
         // A picture idea can't be nothing; a line may.
         if (editing.part === "shows" && !text) return;
-        if (text === (editing.shot[editing.part] ?? "")) return setEditing(undefined);
+        if (text === original) return setEditing(undefined);
         const saved = await act(() => videosApi.update(video.id, { shots: [{ id: editing.shot.id, [editing.part]: text }] }));
+        if (saved) toast.success(t("cloud.video.shotSaved", { number }), workbenchMessageOptions.success);
         setEditing(saved ? undefined : { ...editing, failed: true });
     };
-    return <div className="fm-stack">
-        <div className="fm-small flex flex-wrap items-center justify-between gap-x-5">
-            <p className="fm-quiet flex items-start gap-2"><Pencil className="mt-1 size-4 shrink-0" aria-hidden />{t("cloud.video.editFree")}</p>
+    return <section id="video-plan" tabIndex={-1} className="fm-stack scroll-mt-4">
+        <div className="fm-title">
+            <h2>{t("cloud.video.review")}</h2>
+            <p className="fm-quiet fm-small">{duration} · {video.aspectRatio} · {languageName(video.language)}</p>
+        </div>
+        <p className="fm-quiet fm-small flex items-start gap-2"><Pencil className="mt-1 size-4 shrink-0" aria-hidden />{t("cloud.video.editFree")}</p>
+        <div className="fm-small flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
+            <div className="fm-views" role="group" aria-label={t("cloud.video.review")}>
+                <button type="button" aria-pressed={readable} onClick={() => setReadable(true)}><List aria-hidden />{t("cloud.video.listView")}</button>
+                <button type="button" aria-pressed={!readable} onClick={() => setReadable(false)}><Film aria-hidden />{t("cloud.video.filmView")}</button>
+            </div>
             <button type="button" className="fm-link gap-1" onClick={seePrice}>{t("cloud.video.seePrice")}<ArrowDown className="size-4" aria-hidden /></button>
         </div>
-        <Strip video={video} onBroken={onBroken} onEdit={(shot, part, button) => {
+        <Strip video={video} readable={readable} onBroken={onBroken} onEdit={(shot, part, button) => {
             trigger.current = button;
             setEditing({ shot, part, text: shot[part] ?? "" });
         }} />
@@ -196,8 +220,15 @@ function EditableStrip({ video, act, busy, problem, onBroken }: Part & { problem
                 <Dialog.Content className="fm fm-lesson" aria-describedby={undefined}
                     onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
                     <Dialog.Title asChild><h2>{title}</h2></Dialog.Title>
+                    <p className="fm-quiet fm-small">{t(editing.part === "shows" ? "cloud.video.visualHelp" : "cloud.video.spokenHelp")}</p>
                     <form className="fm-stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-                        <textarea aria-label={title} className="fm-field" rows={5} maxLength={1000} readOnly={busy} value={editing.text} onChange={({ target }) => setEditing({ ...editing, text: target.value })} />
+                        <textarea ref={field} aria-label={title} className="fm-field" rows={5} maxLength={1000} readOnly={busy} value={editing.text} onChange={({ target }) => setEditing({ ...editing, text: target.value, failed: false })} />
+                        <div className="fm-row fm-quiet fm-small justify-between">
+                            <span>{editing.text.length} / 1000</span>
+                            {editing.text !== original && <button type="button" className="fm-link gap-2" disabled={busy} onClick={() => { setEditing({ ...editing, text: original, failed: false }); field.current?.focus(); }}>
+                                <RotateCcw className="size-4" aria-hidden />{t("cloud.video.restore")}
+                            </button>}
+                        </div>
                         {editing.failed && problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
                         <div className="fm-row">
                             <button type="submit" className="fm-b" data-main disabled={busy || (editing.part === "shows" && !editing.text.trim())}>{t("common:actions.save")}</button>
@@ -207,7 +238,7 @@ function EditableStrip({ video, act, busy, problem, onBroken }: Part & { problem
                 </Dialog.Content>
             </Dialog.Portal> : null}
         </Dialog.Root>
-    </div>;
+    </section>;
 }
 
 function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; where?: string }) {
@@ -227,14 +258,14 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
         {video.versions.length > 1 ? <fieldset id="video-price" tabIndex={-1} className="fm-stack scroll-mt-4">
             <legend className="mb-3 text-xl font-bold">{t("cloud.video.moves")}</legend>
             <div className="fm-options fm-prices">{video.versions.map((version) => <label key={nameOf(version)}>
-                <input type="radio" name="version" checked={chosen === version} onChange={() => setName(nameOf(version))} />
+                <input type="radio" name="version" disabled={busy} checked={chosen === version} onChange={() => setName(nameOf(version))} />
                 <span>{versionName(version) === "some" ? t("cloud.video.version.some", { count: version.clips }) : t(`cloud.video.version.${versionName(version) as "pictures" | "all"}`)}
                     {balance && version.credits > balance.available ? <span className="fm-bad fm-small block">{t("cloud.video.tooDear", { credits: credits(version.credits - balance.available) })}</span> : null}
                 </span>
                 <b>{credits(version.credits)}</b>
             </label>)}</div>
         </fieldset> : null}
-        {chosen?.clips ? <label className="fm-tick"><input type="checkbox" checked={picturesFirst} onChange={({ target }) => setPicturesFirst(target.checked)} />{t("cloud.video.picturesFirst")}</label> : null}
+        {chosen?.clips ? <label className="fm-tick"><input type="checkbox" disabled={busy} checked={picturesFirst} onChange={({ target }) => setPicturesFirst(target.checked)} />{t("cloud.video.picturesFirst")}</label> : null}
         <LookLine video={video} busy={busy} act={act} />
         {where ? <p>{t("cloud.video.suggested", { where })}</p> : null}
         {video.fromPhotos ? <p>{t("cloud.video.fromPhotos")}</p> : null}
@@ -250,6 +281,11 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
             </button>}
             <button type="button" className="fm-b" disabled={busy} onClick={() => navigate("/projects")}>{t("cloud.video.later")}</button>
         </div>
+        <div className="fm-small"><button type="button" className="fm-link gap-2" onClick={() => {
+            const plan = document.getElementById("video-plan");
+            plan?.focus({ preventScroll: true });
+            plan?.scrollIntoView({ block: "start" });
+        }}><ArrowUp className="size-4" aria-hidden />{t("cloud.video.backToPlan")}</button></div>
         {/* A plan for changes to a finished video isn't thrown away with the video. */}
         {video.file || video.onDevice ? null : <div className="fm-small"><Ask label={t("cloud.video.dropYes")} question={t("cloud.video.dropAsk")} yes={t("cloud.video.dropYes")} no={t("cloud.video.keep")} disabled={busy}
             onYes={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate("/"); })} /></div>}
@@ -261,7 +297,9 @@ function Making({ video, busy, act }: Part) {
     const push = usePush(), [telling, setTelling] = useState(() => typeof Notification === "undefined" ? "denied" : Notification.permission);
     // Where the browser can't be told when it is closed, a tab that stays open tells it.
     const byTab = push.state === "none";
+    const { done, all, part } = makingPart(video);
     return <section className="fm-stack">
+        {all > 0 && <progress className="h-2 w-full accent-[var(--fm-link)]" value={done} max={all} aria-label={t(`cloud.video.state.${part}`, { done, all })} />}
         <p>{t("cloud.video.closePage")} {push.state === "on" ? t("cloud.video.push.on") : push.state === "denied" ? t("cloud.video.notTelling") : !byTab ? null : telling === "granted" ? t("cloud.video.telling") : telling === "denied" ? t("cloud.video.notTelling") : null}</p>
         {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
         <div className="fm-row">
@@ -305,10 +343,10 @@ function Waiting({ video, busy, act, credits, where }: Part & { credits: Credits
     const more = goOn && video.agreed ? goOn.maxCredits - video.agreed.credits : 0;
     const main = (label: string, onClick: () => void) => <button type="button" className="fm-b" data-main disabled={busy} onClick={onClick}>{label}</button>;
     return <section className="fm-need" role="status">
-        <p>{waitingFor === "credits" ? t("cloud.video.waits.credits", { credits: credits(goOn?.credits ?? 0) })
+        {waitingFor !== "pictures" && <p>{waitingFor === "credits" ? t("cloud.video.waits.credits", { credits: credits(goOn?.credits ?? 0) })
             : waitingFor === "limit" ? t("cloud.video.waits.limit", { credits: credits(video.agreed?.credits ?? video.spent) })
                 : waitingFor === "key_limit" ? t("cloud.video.waits.key_limit", { where: video.agreed?.where || where || t("cloud.video.yourAssistant") })
-                    : t(elsewhere ? "cloud.video.waits.computerElsewhere" : `cloud.video.waits.${waitingFor}`)}</p>
+                    : t(elsewhere ? "cloud.video.waits.computerElsewhere" : `cloud.video.waits.${waitingFor}`)}</p>}
         <div className="fm-row">
             {elsewhere ? <CopyLink />
                 : waitingFor === "computer" ? main(t("cloud.video.joinHere"), () => { setAgentRenders(true); start({})(); })

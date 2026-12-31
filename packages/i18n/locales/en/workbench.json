@@ -3531,7 +3531,7 @@
         "stillWriting": "Still writing. You can close this page; the plan will be on “$t(cloud.shell.create)”.",
         "notWritten": "The plan couldn't be written. {{credits}} charged.",
         "writingStopped": "Stopped before the plan was ready. {{credits}} charged.",
-        "plan": "This is the plan. Nothing is made yet.",
+        "plan": "Your plan is ready. Check the scenes and choose a price before making the video.",
         "planAgain": "This is the plan for the changes. The video above stays until you agree.",
         "cast": "Drawing the characters. Pictures come next.",
         "pictures": "Pictures: {{done}} of {{all}}. Voices come next.",
@@ -3575,11 +3575,11 @@
       "dropAsk": "This deletes the plan. This can't be undone.",
       "dropYes": "Delete the plan",
       "keep": "Keep it",
-      "editFree": "Press a picture idea or a line to change it. Editing is free.",
+      "editFree": "Edit a picture description or the words spoken in a scene for free.",
       "editShows": "What shot {{number}} shows",
       "editLine": "What is said in shot {{number}}",
       "addLine": "Add words",
-      "moves": "How much should move?",
+      "moves": "Choose how the video moves",
       "version": {
         "pictures": "Still pictures that slowly move",
         "some_one": "{{count}} AI video clip, the rest still pictures",
@@ -3587,7 +3587,7 @@
         "all": "All shots as AI video clips"
       },
       "tooDear": "You need another {{credits}}.",
-      "picturesFirst": "Show me the pictures before the clips are made",
+      "picturesFirst": "Pause after the pictures so I can review them before making clips",
       "money": "You have {{have}}. This costs {{cost}} at most. Parts that fail aren't charged.",
       "pack": "Packs start at {{price}} for {{credits}}. One-time purchase, no subscription.",
       "noPrice": "It can't be made right now. Try again later.",
@@ -3754,7 +3754,18 @@
         "idea": "Idea",
         "plan": "Plan",
         "video": "Video"
-      }
+      },
+      "review": "Review your plan",
+      "listView": "Scene list",
+      "filmView": "Filmstrip",
+      "visual": "What you see",
+      "spoken": "What you hear",
+      "addVisual": "Describe the picture",
+      "visualHelp": "Describe the people, setting and action you want to see.",
+      "spokenHelp": "Write the words to say aloud. Leave this blank for no speech.",
+      "restore": "Restore original",
+      "shotSaved": "Saved changes to shot {{number}}.",
+      "backToPlan": "Back to the scenes"
     },
     "box": {
       "title": "What should the video be about?",

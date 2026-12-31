@@ -3533,7 +3533,7 @@
         "stillWriting": "Sigue escribiendo. Puedes cerrar esta página; el plan estará en «$t(cloud.shell.create)».",
         "notWritten": "No se pudo escribir el plan. Se cobraron {{credits}}.",
         "writingStopped": "Se detuvo antes de terminar el plan. Se cobraron {{credits}}.",
-        "plan": "Este es el plan. Todavía no se ha creado nada.",
+        "plan": "El plan está listo. Revisa las escenas y elige un precio antes de crear el video.",
         "planAgain": "Este es el plan de los cambios. El video de arriba se queda hasta que aceptes.",
         "cast": "Dibujando los personajes. Después vienen las imágenes.",
         "pictures": "Imágenes: {{done}} de {{all}}. Después vienen las voces.",
@@ -3577,11 +3577,11 @@
       "dropAsk": "Esto elimina el plan. No se puede deshacer.",
       "dropYes": "Eliminar el plan",
       "keep": "Conservarlo",
-      "editFree": "Pulsa una idea o una frase para cambiarla. Editar es gratis.",
+      "editFree": "Puedes cambiar gratis la descripción de una imagen o lo que se dice en la escena.",
       "editShows": "Qué muestra el plano {{number}}",
       "editLine": "Qué se dice en el plano {{number}}",
       "addLine": "Agregar texto",
-      "moves": "¿Cuánto debe moverse?",
+      "moves": "Elige el movimiento del video",
       "version": {
         "pictures": "Imágenes fijas que se mueven despacio",
         "some_one": "{{count}} clip de video con IA, el resto imágenes fijas",
@@ -3589,7 +3589,7 @@
         "all": "Todos los planos como clips de video con IA"
       },
       "tooDear": "Te faltan {{credits}}.",
-      "picturesFirst": "Mostrarme las imágenes antes de crear los clips",
+      "picturesFirst": "Pausar para revisar las imágenes antes de crear los clips",
       "money": "Tienes {{have}}. Esto cuesta como máximo {{cost}}. Lo que falle no se cobra.",
       "pack": "Desde {{price}} por {{credits}}. Pago único, sin suscripción.",
       "noPrice": "Ahora no se puede crear. Inténtalo más tarde.",
@@ -3756,7 +3756,18 @@
         "idea": "Idea",
         "plan": "Plan",
         "video": "Video"
-      }
+      },
+      "review": "Revisa tu plan",
+      "listView": "Escenas",
+      "filmView": "Fotogramas",
+      "visual": "Lo que se ve",
+      "spoken": "Lo que se oye",
+      "addVisual": "Describe la imagen",
+      "visualHelp": "Describe las personas, el lugar y la acción que quieres ver.",
+      "spokenHelp": "Escribe lo que se dirá en voz alta. Deja el campo vacío si no quieres voz.",
+      "restore": "Restaurar original",
+      "shotSaved": "Se guardaron los cambios de la toma {{number}}.",
+      "backToPlan": "Volver a las escenas"
     },
     "box": {
       "title": "¿De qué debe tratar el video?",
