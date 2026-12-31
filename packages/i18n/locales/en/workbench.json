@@ -3870,7 +3870,7 @@
       "saveNote": "Free. You get a copy in your account that you can change, and your assistant finds it from any chat.",
       "saved": "Saved in your account as “{{title}}”.",
       "already": "You already have it in your account, as “{{title}}”.",
-      "chosen": "The recipe you chose. We save it for you once you’re signed in:",
+      "chosen": "We’ll save this recipe when you sign in.",
       "say": "Now say this to your assistant",
       "orSay": "Or say this to your assistant on this computer",
       "changeIt": "Change the subject to yours.",

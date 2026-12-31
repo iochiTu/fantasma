@@ -133,6 +133,8 @@ function SignInScreen({ invited, idea, recipe, onSignedIn, onOwnKey, onBack }: {
             <header className="flex items-center justify-between gap-1 px-3 py-2 lg:px-6 lg:py-3">
                 {onBack || checking ? <Button type="button" variant="ghost" className="h-11 px-2" disabled={busy} onClick={checking ? changeEmail : onBack}>
                     <ArrowLeft aria-hidden />{t("common:actions.back")}
+                </Button> : onOwnKey ? <Button asChild variant="ghost" className="h-11 px-2">
+                    <a href="/"><ArrowLeft aria-hidden />{t("nav.home")}</a>
                 </Button> : null}
                 <span className="flex items-center gap-1.5 font-semibold tracking-tight lg:hidden">
                     <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
@@ -246,12 +248,13 @@ function PagesThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; 
         history.pushState(signingIn ? { [SIGN_IN_ENTRY]: true } : null, "", path);
         setAt({ path: location.pathname, signingIn });
     };
-    const signIn = ({ idea = "", recipe, path = location.href }: { idea?: string; recipe?: LibraryRecipe; path?: string } = {}) => {
-        setPendingIdea(idea);
+    const signIn = ({ idea, recipe, path = location.href }: { idea?: string; recipe?: LibraryRecipe; path?: string } = {}) => {
+        // Signing in from Recipes must leave the landing draft intact if the visitor goes back.
+        if (idea !== undefined) setPendingIdea(idea);
         setPendingRecipe(recipe?.id);
         go(path, true);
     };
-    if (at.signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
+    if (at.signingIn) return <SignInScreen invited={invited} idea={at.path === "/" ? pendingIdea() : undefined} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
     const recipes = recipesPage(at.path);
     if (recipes) return <PublicRecipes recipe={recipes.recipe} go={go} onSignIn={signIn} />;
     return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} go={go}
