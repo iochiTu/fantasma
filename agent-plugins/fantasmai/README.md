@@ -5,7 +5,7 @@ from long videos, edits of your own footage, and new videos from the idea of ano
 
 ## Install
 
-In Fantasmai's web app open the account menu, then **Agents & API**, and choose your assistant. The page has everything ready
+In Fantasmai's web app open **Assistants** in the menu, and choose your assistant. The page has everything ready
 to copy or download:
 
 - **Claude** (web, Claude Desktop, phone): add Fantasmai's address as a custom connector, then upload this plugin as a zip for the skills.

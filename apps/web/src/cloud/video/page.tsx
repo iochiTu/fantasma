@@ -9,12 +9,14 @@ import { setAgentRenders } from "../agent-renders/state";
 import { openBuyCredits } from "../billing";
 import { copyText } from "../clipboard";
 import { refreshCredits, useCredits } from "../credits";
+import { LessonSlot } from "../learn/lesson";
 import { ReportContentButton } from "../report";
 import { importCloudStoryAsShort, pullStoryFromCloud } from "../stories/cloud-sync";
 import { readStories } from "../stories/local-store";
 import { useVideo, videosApi } from "./api";
 import { Changeable, VersionPlan } from "./change";
 import "./fm.css";
+import { SavedNotes } from "./notes";
 import { AddCredits, Ask, type Act, type Credits, type Part } from "./parts";
 import { PostPanel, SaveVideo } from "./post";
 import { chosenVersion, lookOf, makingPart, newsOf, versionName, warningGroups } from "./state";
@@ -75,7 +77,8 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
 
     return <>
         <header className="fm-stack">
-            <p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
+            <div className="fm-title"><p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
+                {look === "plan" ? <LessonSlot screen="video.plan" /> : look === "finished" && !posting ? <LessonSlot screen="video.done" /> : null}</div>
             <h1>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
             {look === "writing" || look === "unwritten" ? <p className="fm-quiet">{video.brief}</p> : null}
             {video.copies.length ? <Versions video={video} /> : null}
@@ -98,6 +101,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
             : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
                 : <Strip video={video} onBroken={renew} />}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
+        <SavedNotes video={video} busy={busy} act={act} />
         {look === "writing" ? <div className="fm-row"><button type="button" className="fm-b" disabled={busy} onClick={() => void act(() => videosApi.stop(video.id))}>{t("cloud.video.stop")}</button></div> : null}
         {look === "unwritten" ? <>
             {video.errorCode ? <p>{t(`errors:${video.errorCode}`)}</p> : null}

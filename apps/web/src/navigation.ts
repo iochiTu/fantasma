@@ -1,4 +1,4 @@
-import { Captions, ChefHat, Clapperboard, FileText, Film, FolderOpen, Images, Maximize2, MessageSquare, Scissors } from "lucide-react";
+import { Bot, Captions, ChefHat, Clapperboard, FileText, Film, FolderOpen, GraduationCap, Images, Maximize2, MessageSquare, Scissors } from "lucide-react";
 import { cloudEnabled } from "./cloud/config";
 
 export const navigationTools = [
@@ -37,6 +37,11 @@ export const navigationTools = [
         label: "Projects",
         labelKey: "cloud.projects.title",
         icon: FolderOpen,
+    }, {
+        slug: "assistants",
+        label: "Assistants",
+        labelKey: "cloud.agents.title",
+        icon: Bot,
     }] as const : []),
     {
         slug: "create",
@@ -62,4 +67,10 @@ export const navigationTools = [
         labelKey: "nav.prompts",
         icon: FileText,
     },
+    ...(cloudEnabled ? [{
+        slug: "learn",
+        label: "Learn",
+        labelKey: "cloud.learn.title",
+        icon: GraduationCap,
+    }] as const : []),
 ] as const;

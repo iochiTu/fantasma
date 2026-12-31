@@ -28,7 +28,7 @@ Cold open with an image that raises a question · the question said · 3-5 chapt
 
 About 130 spoken words a minute, so there is room to look. Shots of 6-10 s. Facts must be true; ask the user for names and dates you can't check, or leave them out.
 
-Over 5 minutes: one scene for each chapter, 6-12 chapters, and a new question before each one ends. `version: "pictures"` or `some_clips` keeps the price sensible; put clips where something really moves. The finished video is then joined on the user's computer, not on our server: by the Fantasmai app there, or in the open web app with **Render agents' videos in this browser** on. Say so together with the price.
+Over 5 minutes: one scene for each chapter, 6-12 chapters, and a new question before each one ends. `version: "pictures"` or `some_clips` keeps the price sensible; put clips where something really moves. The finished video is then joined on the user's computer, not on our server: by the Fantasmai app there, or in the open web app with **Put videos together on this computer** on. Say so together with the price.
 
 ## Describing people and places
 

@@ -282,13 +282,16 @@ export type AppAnswer = z.infer<typeof appAnswerSchema>;
 /** Generations and renders a tab starts for a command name it, so they count for the assistant's key and its limit (POST /v1/generations, /v1/renders/browser). */
 export const APP_COMMAND_HEADER = "X-App-Command";
 
-/** The web app's address opens Agents & API at the switch with `?assistants=link`. */
+/** The page where assistants are connected, and the place on it with the switches for this browser. */
+export const ASSISTANTS_PATH = "/assistants";
+export const THIS_BROWSER_HASH = "#this-browser";
+/** The address of those switches before that page was there. It still works. */
 export const ASSISTANTS_PARAM = "assistants";
 
 /** Pages of the web app an assistant may open or name, and nothing else. */
 export const APP_PAGES = {
     home: "/", canvases: "/canvas", library: "/assets", shorts: "/shorts", stories: "/stories", clipping: "/clipping", transcripts: "/transcripts",
-    assistants: `/?${ASSISTANTS_PARAM}=link`,
+    assistants: `${ASSISTANTS_PATH}${THIS_BROWSER_HASH}`,
 } as const;
 export type AppPage = keyof typeof APP_PAGES;
 

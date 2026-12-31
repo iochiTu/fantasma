@@ -31,7 +31,7 @@ const WAITING: Record<ProductionWait, string> = {
     pictures: "Its pictures and voices are ready; the clips aren't paid for yet. Look at the pictures with view_files, show them to the user and ask once whether to go on. Yes: start_video with this id. Something looks wrong: change_video. Too expensive: start_video with version \"pictures\".",
     credits: "The account has too few credits to go on. Only the user can add some, in Fantasmai itself (account menu). Then start_video with this id goes on; or with version \"pictures\", which needs far fewer.",
     limit: "It reached the limit the user agreed to. Tell them what is missing and ask for a new one, then start_video with this id and that maxCredits (counted from the beginning).",
-    key_limit: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap (Fantasmai web app, account menu, Agents & API); then start_video goes on.",
+    key_limit: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap (Fantasmai web app, Assistants); then start_video goes on.",
     computer: "Everything is made. It plays files from the user's computer, so it can only be joined there: call get_video with the local Fantasmai app.",
     renderer: "Everything is made, but the server can't join videos now. start_video tries again; or joinOn \"device\" has the user's open web app join it.",
 };
@@ -83,6 +83,12 @@ export function registerProductionTools({ server, run, runForCard, services, use
             }
         }
     };
+
+    /** What the user left for their assistant on the video's page, and what to do with it. */
+    const notesOn = ({ status, marks }: ProductionRow) => marks.notes ? {
+        userNotes: marks.notes.text,
+        notesNext: `The user wrote userNotes on this video's page for their assistant. ${status === "running" || status === "writing" ? "Once it is no longer being made, and u" : "U"}nless they asked for something else now, do them: change_video with notesDone true, in one call that holds all of them. Then say in a line what changes and what it costs, as with any change.`,
+    } : {};
 
     const view = async ({ row, story, details = false }: View): Promise<Record<string, unknown>> => {
         const models = catalog.publicEntries();
@@ -144,6 +150,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
             // Its page in the web app: the plan with its price, the pictures as they are made, then the video.
             link: services.appLink.made(story.id),
+            ...notesOn(row),
             next: next({ row, most, price, balance: balance.available, long }),
         };
     };
@@ -178,7 +185,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
 
     server.registerTool("get_video", {
         title: "Follow a video",
-        description: "How far a video is, what it cost, warnings, and the finished file with its link. waitSeconds waits until it is finished or needs the user. Without id: the latest videos, to pick one up in a new chat. Free.",
+        description: "How far a video is, what it cost, warnings, notes the user left on it for you (userNotes), and the finished file with its link. waitSeconds waits until it is finished or needs the user. Without id: the latest videos, to pick one up in a new chat. Free.",
         inputSchema: {
             id: videoId.optional().describe("The video's id."),
             waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(),
@@ -201,33 +208,49 @@ export function registerProductionTools({ server, run, runForCard, services, use
             videos: await Promise.all(rows.map(async (row) => {
                 const story = await stories.get(user.id, row.storyId);
                 return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status,
-                    ...(row.plan.recipe ? { recipe: row.plan.recipe } : {}), ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
+                    ...(row.plan.recipe ? { recipe: row.plan.recipe } : {}), ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), ...(row.marks.notes ? { userNotes: row.marks.notes.text } : {}), updatedAt: row.updatedAt };
             })),
-            next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
+            next: rows.length ? `get_video with an id shows one.${rows.some((row) => row.marks.notes) ? " Where userNotes stands, the user left you something to change: read that video first." : ""}` : "No videos yet: plan_video.",
         };
     }));
 
+    /** The assistant's post text, for the video's page. What the user wrote or changed there isn't replaced. */
+    const keepPost = async (row: ProductionRow, { caption, hashtags }: { caption: string; hashtags: string[] }) => {
+        const before = row.marks.post;
+        if (before && before.by === undefined) return;
+        const [story, names] = await Promise.all([stories.get(user.id, row.storyId), productions.db.keyNames(user.id, [apiKeyId])]);
+        let tags = "";
+        for (const tag of hashtags) if (`${tags} ${tag}`.trim().length <= 200) tags = `${tags} ${tag}`.trim();
+        await productions.db.mark(user.id, row.id, { post: { title: story.title.slice(0, 100).trim(), description: caption || before?.description || "", tags: tags || before?.tags || "", sayAi: before?.sayAi ?? true, by: (names.get(apiKeyId ?? "") ?? "").slice(0, 64) } });
+    };
+
     server.registerTool("show_video", {
         title: "Show a video in the chat",
-        description: "Shows the user one of their videos in the chat, where the assistant's app can: the finished video in a player with your post text to copy, or how far it is. Use it once to hand over a finished video, with the caption and hashtags you wrote, and when the user asks to see one. Free, changes nothing.",
+        description: "Shows the user one of their videos in the chat, where the assistant's app can: the finished video in a player with your post text to copy, or how far it is. Use it once to hand over a finished video, with the caption and hashtags you wrote, and when the user asks to see one. Free. The post text is kept with the video, so the user finds it on its page when they post; words they wrote themselves stay.",
         inputSchema: {
             id: videoId.describe("The video's id."),
             caption: z.string().trim().max(2200).optional().describe("The post caption you wrote, in the video's language, without the hashtags."),
             hashtags: z.array(z.string().trim().min(1).max(60)).max(15).optional().describe("4-6 of them, e.g. \"#catfacts\"."),
         },
-        annotations: READS, _meta: SHOWS_CARD,
+        annotations: { ...READS, readOnlyHint: false }, _meta: SHOWS_CARD,
     }, ({ id, caption = "", hashtags = [] }) => runForCard(async () => {
         const row = await productions.get(user.id, id), done = row.status === "done";
         const post = caption || hashtags.length ? { post: { caption, hashtags: hashtags.map((tag) => `#${tag.replace(/^#+/, "").replace(/\s+/g, "")}`) } } : {};
+        if (post.post) await keepPost(row, post.post);
         return show(row, true, { ...post, ...(done ? { next: `If the user sees the card, don't repeat what is in it: say in a line or two what you made, what it cost and what to check. If your app shows no cards, give them the link, title, caption and hashtags as text. ${askWhatNext("hosted")}` } : {}) });
     }));
 
     server.registerTool("change_video", {
         title: "Change a video",
-        description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. \"The same with another hook, to compare\": copy true and shot 1's new line. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. Free until it is started.",
-        inputSchema: changeVideoInput,
+        description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. \"The same with another hook, to compare\": copy true and shot 1's new line. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. userNotes on a video are changes the user left for you: when this call makes all of them, add notesDone true. Free until it is started.",
+        inputSchema: { ...changeVideoInput, notesDone: z.boolean().optional().describe("true: this change does everything in the video's userNotes, which then disappear from its page.") },
         annotations: CHANGES, _meta: SHOWS_CARD,
-    }, (input) => runForCard(async () => show(await productions.change(user, input, options), true)));
+    }, ({ notesDone, ...input }) => runForCard(async () => {
+        const changed = await productions.change(user, input, options);
+        // On the video they were written on: a change of a finished one may be a copy.
+        const noted = notesDone ? await productions.db.mark(user.id, input.id, { notes: null }) : undefined;
+        return show(noted?.id === changed.id ? noted : changed, true);
+    }));
 
     server.registerTool("stop_video", {
         title: "Stop a video",

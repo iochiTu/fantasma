@@ -268,7 +268,7 @@ export class Computer {
 
     /** Keeps what the user chose. What they didn't mention stays as it was, or gets what suits the computer. */
     async choose(given: Partial<LocalChoices>, acceptsLicence = false): Promise<LocalChoices> {
-        if (given.videos === "online" && !this.deps.cloud) throw new UserError("Videos can only be joined online with a Fantasmai account (an API key from the web app, Agents & API). Choose 1080p or 720p.");
+        if (given.videos === "online" && !this.deps.cloud) throw new UserError("Videos can only be joined online with a Fantasmai account (an API key from the web app, Assistants). Choose 1080p or 720p.");
         const model = given.aiClips === "off" ? undefined : given.aiClips, terms = model && VIDEO_MODELS[model];
         if (terms?.notIn && !acceptsLicence && !await this.accepted(model!)) throw new UserError(licenceQuestion(model!));
         const { services } = await this.advice(), before = await this.choices(), aiPictures = given.aiPictures ?? before?.aiPictures, aiClips = given.aiClips ?? before?.aiClips;

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { copyText } from "../clipboard";
+import { LessonSlot } from "../learn/lesson";
 import { fileName } from "../made/made";
 import { PLATFORM_PRESETS, draftPublishCopy, resolveShortTextModel, sharesIntoApps, triggerBlobDownload } from "../shorts/publish";
 import { downloadAsset } from "../stories/import";
@@ -60,7 +61,7 @@ export function PostPanel({ video, onChanged }: { video: Video; onChanged: (vide
             const lines = video.shots.flatMap(({ line }) => line ?? []);
             const made = await draftPublishCopy({ locale: video.language, about: { aspectRatio: video.aspectRatio, title: video.title, topic: video.brief, captions: lines } }, platform, textModel, controller.signal);
             if (!made) return setProblem(t("cloud.shorts.batch.invalidCopy"));
-            const next = { ...post, title: made.title, description: made.description, tags: made.hashtags };
+            const { by: _by, ...own } = post, next = { ...own, title: made.title, description: made.description, tags: made.hashtags };
             setPost(next);
             keep(next);
         } catch (error) {
@@ -83,17 +84,18 @@ export function PostPanel({ video, onChanged }: { video: Video; onChanged: (vide
         setMarking(true);
         try { onChanged(await videosApi.update(video.id, { marks: { posted: [...posted, { platform, at: new Date().toISOString() }].slice(-40) } })); } catch (error) { problemOf(error); } finally { setMarking(false); }
     };
-    const field = (key: "title" | "description" | "tags") => ({ value: post[key], onChange: ({ target }: { target: { value: string } }) => setPost({ ...post, [key]: target.value }), onBlur: () => keep(post) });
+    const field = (key: "title" | "description" | "tags") => ({ value: post[key], onChange: ({ target }: { target: { value: string } }) => setPost(({ by: _by, ...own }) => ({ ...own, [key]: target.value })), onBlur: () => keep(post) });
 
     return <section className="fm-panel" aria-labelledby="post-title">
         <div>
-            <h2 id="post-title" tabIndex={-1}>{t("cloud.video.post.title")}</h2>
+            <div className="fm-title"><h2 id="post-title" tabIndex={-1}>{t("cloud.video.post.title")}</h2><LessonSlot screen="post" /></div>
             <p>{t("cloud.video.post.you")}</p>
         </div>
         <fieldset className="fm-stack">
             <legend className="mb-2 font-semibold">{t("cloud.video.post.where")}</legend>
             <div className="fm-row">{VIDEO_PLATFORMS.map((item) => <label key={item} className="fm-tick"><input type="radio" name="platform" checked={platform === item} onChange={() => setPlatform(item)} />{PLATFORM_NAMES[item]}</label>)}</div>
         </fieldset>
+        {post.by === undefined ? null : <p className="fm-quiet">{t("cloud.video.post.by", { name: post.by || t("cloud.video.yourAssistant") })}</p>}
         <label className="fm-label">{t("cloud.video.post.name")}<input className="fm-field" maxLength={100} {...field("title")} /></label>
         <label className="fm-label">{t("cloud.video.post.text")}<textarea className="fm-field" rows={3} maxLength={2200} {...field("description")} /></label>
         <label className="fm-label">{t("cloud.video.post.tags")}<input className="fm-field" maxLength={200} {...field("tags")} /></label>

@@ -6,7 +6,9 @@ import { useNavigate } from "react-router-dom";
 import { refreshCredits, useCredits } from "../credits";
 import { bgmLabelKey } from "../shorts/components/builtin-audio-picker";
 import { VOICE_KEYS } from "../shorts/components/voice-profiles";
+import { useNameOf } from "../assistants/ask";
 import { videosApi } from "./api";
+import { NotesForm, useNoteTaker } from "./notes";
 import { AddCredits, type Credits, type Part } from "./parts";
 import { changeRequest, lookOf, waysToChange, type ShotChange, type WholeChange } from "./state";
 import { Strip } from "./strip";
@@ -21,6 +23,7 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
     const failed = video.shots.filter((shot) => shot.failed);
     const [open, setOpen] = useState(finished);
     const [picks, setPicks] = useState<ReadonlyMap<string, ShotChange>>(new Map()), [whole, setWhole] = useState<WholeChange>({});
+    const taker = useNoteTaker(video), nameOf = useNameOf(), [noting, setNoting] = useState(false);
     // The same change sent again after a lost answer finds the version that is there.
     const sent = useRef<{ said: string; key: string }>(undefined);
     const put = (id: string, change?: ShotChange) => setPicks((now) => { const next = new Map(now); if (change) next.set(id, change); else next.delete(id); return next; });
@@ -28,6 +31,14 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
     const close = () => { setPicks(new Map()); setWhole({}); setOpen(finished); };
     const request = changeRequest(video.shots, picks, whole), choosing = picks.size > 0 || Object.values(whole).some(Boolean);
     const none = video.shots.every(({ id }) => picks.get(id)?.how === "leave");
+    /** What was pointed at, in words, to begin the notes with. */
+    const pointed = () => [
+        ...video.shots.flatMap(({ id, line }, index) => {
+            const pick = picks.get(id), more = pick?.how === "picture" ? pick.note.trim() : pick?.how === "words" && pick.line.trim() !== (line ?? "").trim() ? pick.line.trim() : "";
+            return pick ? [t("cloud.video.notes.shot", { number: index + 1, what: [...(pick.how ? [t(`cloud.video.change.how.${pick.how}`)] : []), ...(more ? [more] : [])].join(", ") })] : [];
+        }),
+        ...wholeWords(whole, t),
+    ].join("\n");
     const ask = () => act(async () => {
         const said = JSON.stringify([video.id, request]);
         if (sent.current?.said !== said) sent.current = { said, key: crypto.randomUUID() };
@@ -47,6 +58,8 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
                 <button type="button" className="fm-b" data-plain disabled={busy} onClick={close}>{t("common:actions.cancel")}</button>
                 {none ? <span className="fm-quiet">{t("cloud.video.change.oneStays")}</span> : null}
             </div> : null}
+            {!taker || video.marks.notes ? null : noting ? <NotesForm assistant={taker} start={pointed()} busy={busy} video={video} act={act} onClose={() => { setNoting(false); close(); }} />
+                : <div><button type="button" className="fm-link" disabled={busy} onClick={() => setNoting(true)}>{t("cloud.video.notes.leave", { name: nameOf(taker) })}</button></div>}
         </> : <div><button type="button" className="fm-link" disabled={busy} onClick={() => { setOpen(true); if (look === "failed") setPicks(new Map(failed.map((shot) => [shot.id, { ...fresh(shot.line), how: "picture" as const }]))); }}>
             {t(look === "waiting" ? "cloud.video.change.aPicture" : look === "failed" && failed.length ? "cloud.video.change.failed" : look === "plan" ? "cloud.video.change.more" : "cloud.video.change.title")}
         </button></div>}
@@ -70,6 +83,14 @@ function ShotPanel({ number, line, ways, change, onChange }: { number: number; l
 }
 
 const LOOKS = Object.keys(VIDEO_LOOKS) as VideoLookName[];
+
+type T = ReturnType<typeof useTranslation<["workbench", "common"]>>["t"];
+const wholeWords = ({ voice, music, captions, look }: WholeChange, t: T): string[] => [
+    ...(voice ? [`${t("cloud.video.change.voice.label")}: ${t(VOICE_KEYS[voice])}`] : []),
+    ...(music ? [`${t("cloud.video.change.music.label")}: ${music === "none" ? t("cloud.video.change.music.none") : t(bgmLabelKey(music))}`] : []),
+    ...(captions ? [`${t("cloud.video.change.captions.label")}: ${t(`cloud.video.change.captions.${captions}`)}`] : []),
+    ...(look ? [`${t("cloud.video.change.look.label")}: ${t(`cloud.video.change.look.${look}`)}`] : []),
+];
 
 /** What holds for every shot. */
 function Whole({ value, onChange }: { value: WholeChange; onChange: (value: WholeChange) => void }) {

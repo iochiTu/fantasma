@@ -6,7 +6,7 @@ import type { Plugin } from "vite";
 import { SPEECH_HEADERS, buildSpeechPage, speechFileType } from "../../packages/transcribe/build.mjs";
 import { workbenchViteConfig } from "../../packages/workbench/vite";
 
-/** What people install from Agents & API: the local agent, and the same packed for Claude Desktop, as a plugin with the skills, and as one skill for Gemini. */
+/** What people install from Assistants: the local agent, and the same packed for Claude Desktop, as a plugin with the skills, and as one skill for Gemini. */
 const AGENT_DOWNLOADS = {
     "fantasmai-local.mjs": "text/javascript; charset=utf-8",
     "Fantasmai.mcpb": "application/octet-stream",
@@ -31,7 +31,7 @@ function agentFiles(): Plugin {
     const guide = async () => {
         const { agentGuide } = await tsImport("@fantasmai/contracts", import.meta.url) as typeof import("@fantasmai/contracts");
         const api = env.VITE_API_URL;
-        const connect = `# Connect\n- Hosted MCP server, nothing to install: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- On the user's computer, in Claude Desktop (optional; it warns before installing an extension from a file): open /Fantasmai.mcpb from this site.\n- On the user's computer, in other assistants: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- All are explained in the app: account menu, Agents & API.`;
+        const connect = `# Connect\n- Hosted MCP server, nothing to install: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- On the user's computer, in Claude Desktop (optional; it warns before installing an extension from a file): open /Fantasmai.mcpb from this site.\n- On the user's computer, in other assistants: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- All are explained in the app: Assistants.`;
         return `${agentGuide("all", "both")}\n\n${connect}\n`;
     };
     return {

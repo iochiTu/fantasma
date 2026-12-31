@@ -39,6 +39,8 @@ export const apiKeySchema = z.object({
     lastUsedAt: z.string().optional(),
     /** When a personal key stops working; absent: never. Apps have none (their tokens expire on their own). */
     expiresAt: z.string().optional(),
+    /** How many videos were asked for through it. */
+    videos: z.number().int().nonnegative().optional(),
 });
 export type ApiKey = z.infer<typeof apiKeySchema>;
 
@@ -101,6 +103,22 @@ export const ASSISTANT_PAGES = {
     grok: "https://grok.com/connectors",
     muse: "https://muse.ai",
 } as const;
+export type ChatAssistant = keyof typeof ASSISTANT_PAGES;
+
+/** Where a new chat begins. Only the address: what somebody wants made never goes into a link. */
+export const ASSISTANT_CHATS: Record<ChatAssistant, string> = {
+    claude: "https://claude.ai/new", chatgpt: "https://chatgpt.com/", gemini: "https://gemini.google.com/app", grok: "https://grok.com/", muse: "https://muse.ai",
+};
+
+/** Claude's form for our address, already filled in; the user still presses Add. Documented at claude.com/docs/connectors/building/directory-vs-custom ("Share an install link"). */
+export const claudeConnectorLink = (mcpUrl: string): string =>
+    `${ASSISTANT_PAGES.claude}?${new URLSearchParams({ modal: "add-custom-connector", connectorName: "Fantasmai", connectorUrl: mcpUrl })}`;
+
+/** Which chat a connected app or a key is, by the name it gave. Assistants in a terminal have no page to open. */
+export function chatAssistant(name: string): ChatAssistant | undefined {
+    if (/\b(code|cli|build|desktop)\b/i.test(name) && !/claude desktop/i.test(name)) return undefined;
+    return (Object.keys(ASSISTANT_CHATS) as ChatAssistant[]).find((id) => new RegExp(`\\b${id}\\b`, "i").test(name)) ?? (/\bopenai\b/i.test(name) ? "chatgpt" : undefined);
+}
 
 /** OAuth protected resource metadata (RFC 9728) for the whole API; the MCP endpoint's is this plus MCP_PATH. */
 export const PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";

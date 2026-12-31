@@ -1540,23 +1540,9 @@
       "checkFailed": "We couldn't confirm your payment yet. If you paid, the credits will appear shortly."
     },
     "agents": {
-      "title": "Agents & API",
-      "intro": "Tell Claude, ChatGPT, Gemini or another assistant what you want in one sentence, and it makes the video with Fantasmai.",
-      "pillLabel": "AI Agents",
-      "pillTooltip": "Use Codex, Claude, ChatGPT, or Gemini to generate videos",
-      "spotlight": {
-        "badge": "MCP · AI Agents Autopilot",
-        "title": "Automate TikTok, Reels & YouTube Shorts with your AI Agent",
-        "subtitle": "Skip manual clicks — copy a ready-to-run prompt into Codex, Claude, ChatGPT, or Gemini to script, voice, caption, and render your vertical video.",
-        "sidebarTitle": "MCP · AI Agents",
-        "sidebarSubtitle": "Claude · ChatGPT · Gemini"
-      },
-      "copyPromptAction": "Copy agent prompt",
-      "connectAction": "Connect AI agent",
+      "title": "Assistants",
+      "copyPromptAction": "Copy",
       "promptCardTitle": "Things to ask for",
-      "promptCardHint": "Copy one, change what it's about, and send it to your assistant.",
-      "promptCopied": "Prompt copied, with the address your assistant needs.",
-      "promptLink": "Use Fantasmai for this. If it isn't connected yet, its MCP address is {{mcpUrl}}. How to connect it: {{siteUrl}}, account menu, Agents & API.",
       "needsComputer": "Uses files on your computer. In a browser or on a phone, assistants can't do this one.",
       "promptPresets": {
         "drama": {
@@ -1596,8 +1582,8 @@
       "noKeys": "No keys yet. Create one for each agent you connect.",
       "name": "Name",
       "namePlaceholder": "e.g. Claude Desktop",
-      "cap": "Credit cap",
-      "capPlaceholder": "No cap",
+      "cap": "Spending limit",
+      "capPlaceholder": "No limit",
       "capHint": "The most credits this key may spend in total. Leave it empty for no limit beyond your balance.",
       "expiry": "Expires",
       "expiryDays_one": "In {{count}} day",
@@ -1659,7 +1645,7 @@
         "chatgpt": {
           "add": "On ChatGPT's website, press the plus button on the plugins page, choose Add custom MCP server and paste this address:",
           "open": "Open ChatGPT's plugins",
-          "missing": "If the button is missing, your plan or workspace doesn't allow it.",
+          "missing": "If the button is missing, your workspace doesn't allow it. Ask its admin.",
           "create": "Choose OAuth, confirm the warning and select Create as a plugin. Then install it, sign in to Fantasmai and approve.",
           "chat": "In a new chat, type @ and choose Fantasmai."
         },
@@ -1732,14 +1718,13 @@
         "tryPrompt": "What can you do with Fantasmai?",
         "tryAction": "Copy the question"
       },
-      "apps": "Connected apps",
-      "noApps": "No apps connected. When you add Fantasmai to Claude, ChatGPT, Gemini or Grok as shown above, you approve it once and it appears here. No key needed.",
+      "apps": "Your assistants",
       "disconnect": "Disconnect",
       "disconnectNamed": "Disconnect {{name}}",
       "confirmDisconnect": "Disconnect app",
       "render": {
-        "title": "Render agents' videos in this browser",
-        "hint": "While Fantasmai is open here, even in the background, this browser makes the videos your agents put together from clips and stories. They're saved to Assets in this browser and aren't uploaded, so agents get no link to them. Clips, images and speech your agents make from now on are copied to Assets too. Renders cost the same credits. If this browser can't make one, or has unloaded this tab to save memory, the server usually does.",
+        "title": "Put videos together on this computer",
+        "hint": "Putting a video together then costs half as much. Keep this tab open. The videos are saved in this browser and aren't uploaded, and the pictures and clips your assistants make from now on are copied here too.",
         "full": "This browser has no room left, so your agents' new files aren't being copied here. They're still in your account. Free up some space, then reload the page.",
         "source": "Agents",
         "untitled": "Agent video",
@@ -1750,8 +1735,8 @@
     },
     "assistants": {
       "setting": {
-        "title": "Let my assistants use this browser",
-        "hint": "While Fantasmai is open here, assistants you connected can read and change your canvases, Shorts, stories and clips, use your files in Assets, and generate for up to the credits you agree to. You see what they do at the bottom of the page and can undo or stop it. They can't delete your work."
+        "title": "Work on my projects here",
+        "hint": "They can change Shorts, stories, clips and canvases in this browser and use your files here. You see every change and can undo it. They can't delete your work, and make nothing beyond the credits you agree to."
       },
       "label": "What your assistant is doing",
       "someone": "Your assistant",
@@ -1781,33 +1766,31 @@
       "undoFailed": "That couldn't be undone. Open the project and try again."
     },
     "consent": {
-      "title": "Connect {{app}}",
-      "intro": "{{app}} wants to use your Fantasmai account.",
+      "title": "Let {{app}} use your Fantasmai account?",
       "unnamedApp": "An app",
       "signedInAs": "Signed in as {{email}}",
       "switchAccount": "Use another account",
-      "canTitle": "{{app}} will be able to:",
+      "canTitle": "It can",
       "can": {
-        "generate": "Make images and videos, paid for with your credits",
-        "assets": "Upload reference images and see the images and videos you've made",
-        "credits": "See your credit balance"
+        "make": "plan and make videos with your credits",
+        "see": "see your videos, pictures and sounds",
+        "add": "add files"
       },
-      "cannot": "It can't buy credits, change your account, manage API keys or open your canvases.",
-      "cap": "Credit cap",
-      "capHint": "The most credits this app may spend in total. Leave it empty for no limit beyond your balance.",
+      "cannot": "buy credits, post anything, delete your stories or change your account",
       "returnTo": "After you choose, you'll go back to {{host}}.",
       "allow": "Allow",
       "allowing": "Connecting…",
-      "deny": "Deny",
+      "deny": "Don't allow",
       "denying": "Declining…",
-      "revokeNote": "You can disconnect it at any time from the account menu → Agents & API.",
+      "revokeNote": "You can change this or disconnect at any time in Assistants.",
       "redirecting": "Taking you back to the app…",
       "problemTitle": "Can't connect this app",
       "problems": {
         "missing": "This link is incomplete. Start connecting again from the app.",
         "expired": "This request has expired or was already answered. Start connecting again from the app.",
         "unknown": "Something went wrong. Please try again."
-      }
+      },
+      "cannotTitle": "It can't"
     },
     "cloudSync": {
       "sectionTitle": "Cloud: Phone & AI Agents",
@@ -3615,7 +3598,8 @@
         "done": "I posted it",
         "posted": "Posted on {{platform}}, {{time}}",
         "rules": "Each platform has its own rules on AI videos. We can't promise views or income.",
-        "notShared": "Sharing didn't work, so the video was saved instead."
+        "notShared": "Sharing didn't work, so the video was saved instead.",
+        "by": "Text by {{name}}"
       },
       "done": {
         "title": "Your video is ready",
@@ -3682,7 +3666,19 @@
         }
       },
       "fromPhotos": "We draw new pictures from your photos. Details can differ, so check them before you post.",
-      "photosCheck": "Before you post: does it look like your photos?"
+      "photosCheck": "Before you post: does it look like your photos?",
+      "notes": {
+        "leave": "Leave it for {{name}}",
+        "label": "What should {{name}} change?",
+        "example": "e.g. A funnier beginning, and warmer light in shot 3",
+        "shot": "Shot {{number}}: {{what}}",
+        "save": "Save the notes",
+        "title": "Your notes for {{name}}",
+        "saved": "They are saved with the video. {{name}} doesn't notice by itself. Say to it:",
+        "say": "With Fantasmai, do my notes on “{{title}}”.",
+        "edit": "Change the notes",
+        "remove": "Remove the notes"
+      }
     },
     "box": {
       "title": "What should the video be about?",
@@ -3721,7 +3717,6 @@
       "privacy": "Privacy Policy",
       "agreeWrite": "Agree and write the plan",
       "write": "Write the plan",
-      "own": "Use my own assistant",
       "cost": "Writing the plan costs about {{credits}}. You then see the video's price, and nothing is made until you agree to it.",
       "enough_one": "You have {{credits}}, enough for about {{count}} short video made of still pictures that slowly move.",
       "enough_other": "You have {{credits}}, enough for about {{count}} short videos made of still pictures that slowly move.",
@@ -3772,7 +3767,8 @@
         "back": "Back",
         "free": "No writing cost: your words are used as they are.",
         "request": "Write the script of a short video, about {{seconds}} long, in {{language}}. It is about:\n{{about}}\n\nAnswer in exactly this form, with nothing before or after it:\n\nTitle: the title\n\nShot 1\nPicture: what the picture shows\nSays: what is spoken, one or two short sentences\n\nShot 2\nPicture: what the picture shows\nSays: what is spoken\n\nGo on like this. A shot lasts about 5 seconds, and everything that is spoken must fit into {{seconds}} when read aloud."
-      }
+      },
+      "own": "Use my own assistant"
     },
     "recipes": {
       "title": "Recipes",
@@ -3819,8 +3815,8 @@
         "account": "A Fantasmai account",
         "accountBody": "It keeps the recipe, the pictures and the finished video.",
         "computer": "A computer",
-        "computerBody": "The video is made on it by the free local program, which your assistant starts. Agents & API shows how to set it up.",
-        "computerOwnKey": "The video is made on it by the free local program, which your assistant starts. Agents & API in Fantasmai Cloud shows how to set it up.",
+        "computerBody": "The video is made on it by the free local program, which your assistant starts. Assistants shows how to set it up.",
+        "computerOwnKey": "The video is made on it by the free local program, which your assistant starts. Assistants in Fantasmai Cloud shows how to set it up.",
         "computerClipping": "With Chrome, Edge or Safari. Your video stays on it.",
         "reference": "The video you like, as an MP4 file",
         "referenceBody": "Only how it is built is used, never its words, pictures or people.",
@@ -3920,6 +3916,191 @@
         "browser": "Only in this browser",
         "both": "Delete everywhere"
       }
+    },
+    "connect": {
+      "title": "Use Fantasmai from your own assistant",
+      "intro": "Ask Claude, ChatGPT or another assistant in your own words. It writes the plan with you, Fantasmai makes the video, and you see it here.",
+      "which": "Which one do you use?",
+      "other": "Codex, Claude Code or another",
+      "none": "Don't use one? You don't need to. You get the same video, price and controls here.",
+      "here": "Write the plan here",
+      "back": "Choose another",
+      "heading": "Connect {{name}}",
+      "headingOther": "Connect another assistant",
+      "waiting": "Waiting for {{name}} to say hello. This page changes by itself.",
+      "waitingOther": "Waiting for your assistant to say hello. This page changes by itself.",
+      "consent": "{{name}} sends you to our page. Choose how much it may spend and press Allow.",
+      "address": "Fantasmai's address",
+      "claude": {
+        "plans": "Works on every plan. The free plan allows one connection of this kind.",
+        "open": "Open Claude's form",
+        "filled": "Our address is already filled in. Press Add there, then Connect.",
+        "empty": "The form is empty?",
+        "team": "With Claude Team or Enterprise, an owner of your organization adds it once. Then you only press Connect.",
+        "better": "Teach Claude to make better videos"
+      },
+      "chatgpt": {
+        "plan": "Which plan do you have?",
+        "personal": "Free, Go, Plus or Pro",
+        "work": "Business, Enterprise or Edu",
+        "unsure": "OpenAI doesn't say that your plan can add Fantasmai. Two ways that work today:",
+        "admin": "On Business, only an admin or owner can add it. In Enterprise and Edu, people your admins allow can too."
+      },
+      "gemini": {
+        "where": "Are you 18 or over, in the US, and using Gemini in English?",
+        "not": "Google offers this only to adults in the US who use Gemini in English, with a personal account. Two ways that work today:"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "makeHere": "Make it here",
+      "letWrite": "Let {{name}} write, make it here",
+      "anyway": "Show the steps anyway",
+      "allowed": "{{name}} may use your account, but hasn't done anything yet. Try a question that costs nothing:",
+      "connected": "{{name}} is connected.",
+      "yoursIntro": "Ask in the chat, and see it here: every plan, price and video is on its own page.",
+      "lastActive": "Last active {{time}}",
+      "notYet": "Allowed, not used yet",
+      "expired": "Its key has expired. Extend it under For developers.",
+      "spent": "{{used}} of {{limit}} used",
+      "spentNoLimit": "{{used}} used, no limit",
+      "videos_one": "{{count}} video",
+      "videos_other": "{{count}} videos",
+      "changeLimit": "Change limit",
+      "disconnect": "Disconnect",
+      "disconnectAsk": "Videos {{name}} is making now will stop. What is finished stays yours.",
+      "keep": "Keep it",
+      "add": "Add another assistant",
+      "browser": "What assistants may do in this browser",
+      "developers": "For developers",
+      "developersIntro": "Commands, files, keys and the HTTP API.",
+      "account": "Assistants work with your Fantasmai account. You are using your own API keys now.",
+      "limit": {
+        "question": "How much may {{name}} spend?",
+        "other": "Another amount",
+        "none": "No limit",
+        "amount": "Credits",
+        "counts": "This counts everything it has spent so far, {{used}}.",
+        "total": "This is for everything it makes, not for each video.",
+        "have": "You have {{have}}. One short picture video costs about {{usual}}."
+      },
+      "ideas": "Things to ask for",
+      "panel": "Assistants such as Claude and ChatGPT connect to your account, and work in this browser if you allow it.",
+      "open": "Open Assistants"
+    },
+    "askIn": {
+      "button": "Ask in {{name}}",
+      "choose": "Choose the assistant",
+      "another": "Another assistant",
+      "text": "With Fantasmai, make this video: {{about}}",
+      "settings": "{{kind}}, {{shape}}, about {{length}}, spoken in {{language}}.",
+      "photos": "Use the photos in my Fantasmai account: {{ids}}.",
+      "price": "Show me the plan and the price first.",
+      "photosNote": "Your photos are saved to your account first, so {{name}} can find them.",
+      "sends": "This is what you send:",
+      "open": "Copy and open {{name}}",
+      "copy": "Copy",
+      "paste": "Paste it there and press Send. {{name}}'s plan then appears here.",
+      "close": "Close",
+      "slip": "Asked in {{name}}, {{time}}. Waiting for its plan.",
+      "again": "Copy again",
+      "here": "Let Fantasmai do it",
+      "remove": "Remove"
+    },
+    "lessons": {
+      "first-video": {
+        "title": "Your first video",
+        "steps": {
+          "1": "Say in one sentence what the video is about, and press “$t(workbench:cloud.box.write)”.",
+          "2": "Read the plan. You see the price first, and nothing is made until you agree to it.",
+          "3": "Watch it being made, or close the page and come back. Then save it."
+        },
+        "sentence": "Why bees dance to tell each other where the flowers are"
+      },
+      "read-plan": {
+        "title": "Read a plan and its price",
+        "steps": {
+          "1": "Each frame is one shot: what is seen, and what is said over it.",
+          "2": "Press a line or a picture idea to write it differently. That is free.",
+          "3": "Choose how much should move. The price on the button is the most it can cost."
+        }
+      },
+      "change-shot": {
+        "title": "Change a shot",
+        "steps": {
+          "1": "Press the shot that is wrong, and say what should be different.",
+          "2": "Press “$t(workbench:cloud.video.change.price)”. You pay only for what is made again.",
+          "3": "It becomes a new version. The one before stays as it is."
+        }
+      },
+      "post": {
+        "title": "Save it and post it",
+        "steps": {
+          "1": "Save the video to your phone or computer.",
+          "2": "Check the text and copy it. Leave “$t(workbench:cloud.video.post.sayAi)” on: the platforms ask for it.",
+          "3": "Open the platform, choose the video and press post there. You always do that yourself."
+        }
+      },
+      "connect-claude": {
+        "title": "Connect Claude",
+        "steps": {
+          "1": "Press “$t(workbench:cloud.connect.claude.open)”. Our address is filled in: press Add there, then Connect.",
+          "2": "On our page, choose how much Claude may spend, and press “$t(workbench:cloud.consent.allow)”.",
+          "3": "Ask Claude: “$t(workbench:cloud.agents.connect.tryPrompt)” The answer costs nothing."
+        }
+      },
+      "ask-and-watch": {
+        "title": "Ask in Claude, watch here",
+        "steps": {
+          "1": "Tell Claude in your own words what the video is about.",
+          "2": "Claude shows you the plan and the price. Say yes, or what should be different.",
+          "3": "The same video is here too, with its pictures as they are made."
+        }
+      },
+      "chatgpt-writes": {
+        "title": "Let ChatGPT write, make it here",
+        "steps": {
+          "1": "Say what the video is about, copy the request and send it to ChatGPT.",
+          "2": "Paste its answer into the box here. No connection is needed.",
+          "3": "The words become your plan as they are, and writing it costs nothing."
+        }
+      },
+      "connect-chatgpt": {
+        "title": "Connect ChatGPT at work",
+        "steps": {
+          "1": "On ChatGPT's website, add a custom MCP server and paste our address.",
+          "2": "Sign in here, choose how much it may spend, and press “$t(workbench:cloud.consent.allow)”.",
+          "3": "In a new chat, type @, choose Fantasmai and ask."
+        }
+      },
+      "long-video": {
+        "title": "Clips from a long video",
+        "steps": {
+          "1": "Choose your video. It stays on this computer.",
+          "2": "Press “$t(workbench:cloud.clipping.make)”, or choose the moments yourself. Every clip gets captions you can correct.",
+          "3": "The finished clips are in your library. Save them and post them."
+        }
+      },
+      "where-work-is": {
+        "title": "Where your work is kept",
+        "steps": {
+          "1": "“$t(workbench:cloud.projects.title)” lists everything you made, whatever you made it with.",
+          "2": "Each one says where it is: in your account, or only in this browser.",
+          "3": "What is only in this browser goes when you clear it. Back it up in one file."
+        }
+      }
+    },
+    "learn": {
+      "title": "Learn",
+      "intro": "Short lessons, in the order you need them.",
+      "show_one": "Show me how · {{count}} step",
+      "show_other": "Show me how · {{count}} steps",
+      "watch": "Watch how · {{length}}",
+      "step": "Step {{number}}",
+      "english": "Spoken in English",
+      "use": "Use this sentence",
+      "go": "Go to this page",
+      "guide": "The full guide",
+      "news": "What's new"
     }
   },
   "agent": {

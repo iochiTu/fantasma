@@ -20,6 +20,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { LessonSlot } from "../learn/lesson";
 import { AskDialog, type Question } from "../shorts/components/ask-dialog";
 import { PublishKit } from "../shorts/components/publish-kit";
 import { isShortsOwnKey } from "../shorts/pipeline";
@@ -55,6 +56,7 @@ export function ClippingRoute() {
             <header className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex flex-col gap-1">
                     <h1 className="studio-title">{t("cloud.clipping.title")}</h1>
+                    <LessonSlot screen="clipping" />
                     <p className="text-sm text-muted-foreground">{t("cloud.clipping.subtitle")}</p>
                 </div>
                 {id ? <Button variant="outline" size="sm" asChild><Link to="/clipping"><Plus className="size-4" aria-hidden />{t("cloud.clipping.new")}</Link></Button> : null}

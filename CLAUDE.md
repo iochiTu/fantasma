@@ -315,7 +315,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Cloud mode's Settings → Models & Pricing has the reverse button and Buy credits (`model-settings.tsx`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
   session exists in `localStorage["fantasmai:auth"]`, third-party plugins (`cloudPlugins`, `builtin:plugins`) stay locked until
   the user explicitly signs out locally or via Cloud mode.
-- Agents (Codex, Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
+- Agents (Codex, Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, Assistants → keys;
   `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
   1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
   only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): agents can make media/speech/renders, create and draft
@@ -364,8 +364,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
-  `apps/web/src/cloud/agent-setup.tsx` (in Agents & API) asks "Which assistant do you use?" and shows one path for each, ending with a question that costs nothing; what people paste comes from
-  `agent-setup-commands.ts` (pure, tested). Claude opens first, with the online connector; `Fantasmai.mcpb` stays under Advanced there with its warning explained, since Claude Desktop
+  Assistants (web, `/assistants`, `apps/web/src/cloud/assistants/`; `state.ts` pure and tested) is where they are connected, asked and limited: `?connect=<claude|chatgpt|gemini|grok|other>` shows one path, and `#this-browser` (`APP_PAGES.assistants`) the switches. Claude's form opens filled in (`claudeConnectorLink`). An assistant is "connected"
+  only after its first request; the page asks every few seconds until then. A new one starts with a limit of 100 credits, also on the consent page. Disconnecting stops the videos it is making (`openOfKey`). "Ask in Claude" on Home copies the request and opens the chat, never putting the user's words in an address; the slip on Home goes once that assistant's plan is there.
+  Notes for an assistant (`marks.notes`, `video/notes.tsx`): the user leaves changes on a video's page, `get_video` answers them as `userNotes`, and `change_video` with `notesDone` clears them. `show_video` keeps its caption and hashtags as the video's post text (`marks.post.by`), never over what the user wrote.
+  Lessons (web, `/learn` and one `LessonSlot` a screen, `apps/web/src/cloud/learn/`): `LESSONS` in contracts `lessons.ts`, texts in `workbench:cloud.lessons`, which name buttons with `$t(…)` so that they follow the app. Three drawn steps each (`pictures.tsx`, no words in them) until a film is put in `films`, which needs captions in its language and English and its address in the CSP's `media-src`. Without a film nothing says one is coming.
+  `VITE_DOCS_URL` adds the link to the tutorial.
+  `apps/web/src/cloud/agent-setup.tsx` has the paths of assistants that live in a terminal or an editor, each ending with a question that costs nothing; what people paste comes from
+  `agent-setup-commands.ts` (pure, tested). `Fantasmai.mcpb` stays under Advanced on Claude's own path with its warning explained, since Claude Desktop
   warns before installing any extension from a file. Buttons in other companies' apps are named in English, as those apps show them; check their docs before changing a step. The example sentences under it
   (`cloud.agents.promptPresets`) are plain requests, the same in the tutorial.
   `agent-plugins/fantasmai/` is one plugin for Claude, Codex and ChatGPT: `plugin.json` (the only manifest written by hand; its version is everyone's) and eight skills with examples. `pnpm agents:skills` writes
@@ -390,7 +395,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `GET /v1/agent-guide`, the site's `/llms.txt`). Tests check it names every tool, so a new tool or app feature needs a line there.
   Local agent (`apps/local-agent`): a stdio MCP server the user's assistant starts on their computer, built into one file
   (`pnpm --filter @fantasmai/local-agent build` → `dist/fantasmai-local.mjs`) that the web build serves at `/fantasmai-local.mjs`
-  (`apps/web/vite.config.ts`) and Agents & API → On this computer explains. It notes the user's files where they are (`library.ts`, media only, by
+  (`apps/web/vite.config.ts`) and Assistants → On this computer explains. It notes the user's files where they are (`library.ts`, media only, by
   their bytes; `~/Fantasmai` or `FANTASMAI_HOME` holds the list, downloads and videos), downloads direct public links (`download.ts`, the API's address
   checks in `apps/api/src/public-address.ts`), and renders with `renderMedia` in the computer's Chrome or Edge, headless with an empty profile
   (`browser.ts`, page in `host/`, served on 127.0.0.1 under a random path). `plan.ts` (pure, tested) turns an agent's edit into a render request.
@@ -409,7 +414,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Without one (`own-videos.ts`, ids `v_…`, plans in `~/Fantasmai/video-plans`) an assistant writes shots of local files, `find` (Wikimedia Commons) or `html`. A search that wasn't answered (`SearchUnavailable`) is never reported as nothing found.
   The app link (part 4 of `AGENT_PLATFORM_PLAN.md`): assistants work in the user's open web app, on canvases, Shorts, Stories and clips (ids `canvas/…`, `short/…`, `story/…`, `clips/…`, files `file/…`). Shapes, limits and addresses in contracts `app-link.ts`; on the server `app-link.ts` (tables `app_links`,
   `app_commands`) and `mcp-app.ts` (`list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `edit_short`, `edit_clips`, `run_app_project`; MCP only). A tool call is a command: the tab holding the Web Lock claims it from the session-only stream `GET /v1/app-link/events`
-  and answers it, or the tool answers `not_open` with a link (at the address of the user's last tab, else `WEB_URL`, else the first of `CORS_ORIGINS`). Off until "Let my assistants use this browser" is on (Agents & API, per browser and account; `/?assistants=link` opens it), never in own-key mode.
+  and answers it, or the tool answers `not_open` with a link (at the address of the user's last tab, else `WEB_URL`, else the first of `CORS_ORIGINS`). Off until "Work on my projects here" is on (Assistants, per browser and account; `/assistants#this-browser` opens it), never in own-key mode.
   Web: `apps/web/src/cloud/app-link/`: `board.ts` (pure, tested: edits to canvas operations, reading, undo, `boardProblems`), `work.ts` (does a command, through the open canvas's session or a temporary one), `index.ts` (lock, stream; the tab looked at last takes over and reads other tabs' changes first, `catchUp`),
   `bar.tsx` (Undo, Stop, Continue, Open). Each `edit_canvas` is one undo step that keeps what the user did since. Generating needs the canvas's page: the tab goes there by itself only when that takes the user away from nothing, else the bar offers "Open". `run_app_project` starts nothing without a
   `maxCredits` that covers the price, and its jobs name their command (`X-App-Command`), so they count for the assistant's key. No tool deletes a canvas. A generator's shape is the nearest its model makes, so results fit their place. The local app adds `open_app` (`open-app.ts`; only our own address:
@@ -488,7 +493,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `packages/transcribe/src/project.ts` (`editClips`, `readLines`, `viewClip`, `mergedProject`) and contracts `undo.ts`. `read_app_project` and `edit_clips` use the account's copy when the web app is closed or lacks the project (`askOrAccount` in `mcp-app.ts`); seeing and making clips needs the browser with the video. The phone: `apps/mobile/src/app/clips/[id].tsx`,
   `src/clipLines.ts`, listed under Projects. A new field of a clip goes into `clippingContentSchema`, or the account drops it.
   `find_reactions` answers clips around reactions, and `make_clips` works without a transcript (exact times, no captions) and takes `cutaways`. Files may be of any size: the agent puts them in a file field of its page over DevTools (`localFiles` in transcribe), and only a browser that may not open them gets them over HTTP. Downloads stop at 10 GB (`MAX_DOWNLOAD_BYTES`) or when the disk is nearly full.
-  Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
+  Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Put videos together on this computer" on (Assistants; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the
   place, and on the story render and animatic routes too: `auto` (default for keys and apps: a connected tab, else the server), `device`

@@ -5,7 +5,7 @@ import { i18n, t } from "@workbench/lib/i18n";
 import { getThumbnailDimensions } from "@workbench/lib/image-thumbnail";
 import { setHostFeatures, type HostFeatures, type HostHomeMode, type HostModelConstraints, type HostModelOptionMeta } from "@workbench/services/host-features";
 import { decodeGroupModel } from "@workbench/stores/use-config-store";
-import { CloudExternalAgentPanel, SidebarAgentSpotlight } from "./agents";
+import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
@@ -127,7 +127,6 @@ export function registerCloudHostFeatures() {
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
         readMediaInfo,
-        sidebarTopAction: SidebarAgentSpotlight,
         sidebarSection: SidebarStoriesSection,
         rightSidebar: GlobalNewsSidebar,
         homeHero: cloudHomeHero,

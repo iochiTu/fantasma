@@ -342,7 +342,7 @@ test("an agent makes media over MCP with an API key", async () => {
     const capped = await client.callTool({ name: "generate_image", arguments: { prompt: "another", count: 2 } }) as Structured<never> & { content: { text: string }[] };
     assert.equal(capped.isError, true);
     assert.equal(JSON.parse(capped.content[0].text).error.code, "API_KEY_LIMIT_REACHED");
-    assert.match(JSON.parse(capped.content[0].text).hint, /Agents & API/, "errors say what to do about them");
+    assert.match(JSON.parse(capped.content[0].text).hint, /Assistants/, "errors say what to do about them");
 
     const waiting = client.callTool({ name: "get_generation", arguments: { id: picture.id, waitSeconds: 20 } });
     await s.advance();

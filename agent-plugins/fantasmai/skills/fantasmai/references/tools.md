@@ -46,7 +46,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 - `plan_video`: Start here for any new video up to 20 minutes: a short, ad, explainer, drama, documentary or the next episode.
 - `start_video`: Makes a planned video from start to finish: characters, pictures, voices, clips, captions, music and the finished file.
-- `get_video`: How far a video is, what it cost, warnings, and the finished file with its link.
+- `get_video`: How far a video is, what it cost, warnings, notes the user left on it for you, and the finished file with its link.
 - `show_video`: Shows the user one of their videos in the chat, where the assistant's app can: the finished video in a player with your post text to copy, or how far it is.
 - `change_video`: Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed.
 - `stop_video`: Stops making a video.

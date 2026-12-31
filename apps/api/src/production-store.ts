@@ -125,6 +125,17 @@ export class ProductionStore {
             WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'stopped') AND state ? 'writing' RETURNING *`, id, userId, this.at());
     }
 
+    /** The videos being made or written that a key or app pays for. */
+    async openOfKey(userId: string, apiKeyId: string): Promise<ProductionRow[]> {
+        return (await this.db.query("SELECT * FROM productions WHERE user_id = $1 AND api_key_id = $2 AND status IN ('running', 'writing')", [userId, apiKeyId])).rows.map(toProduction);
+    }
+
+    /** How many videos were asked for through each key or app. */
+    async countsByKey(userId: string): Promise<Map<string, number>> {
+        const { rows } = await this.db.query("SELECT made_by_key_id AS key, count(*) AS n FROM productions WHERE user_id = $1 AND made_by_key_id IS NOT NULL GROUP BY made_by_key_id", [userId]);
+        return new Map(rows.map((row) => [String(row.key), Number(row.n)]));
+    }
+
     /** What the user noted about it. It isn't work on the video: its state stays. */
     async mark(userId: string, id: string, marks: VideoMarks): Promise<ProductionRow | undefined> {
         return this.one(this.db, "UPDATE productions SET marks = marks || $3::jsonb, updated_at = $4 WHERE id = $1 AND user_id = $2 RETURNING *", id, userId, JSON.stringify(marks), this.at());

@@ -30,7 +30,7 @@ export type ToolResult = { content: Content[]; structuredContent?: Record<string
 /** What an agent should do about an error, beside the message its user reads. */
 const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can add credits, in Fantasmai itself (account menu). Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
-    API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, account menu, Agents & API.",
+    API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, Assistants.",
     VIDEO_LIMIT_REACHED: "This would cost more than the user agreed to for this video, so nothing started. Ask them for a higher maxCredits, or choose a cheaper version (version \"pictures\" costs the least).",
     MODERATION_BLOCKED: "The safety check refused this. Change what it asks for, or ask the user; don't reword it to get around the check.",
     MODEL_UNAVAILABLE: "No such model, or it is switched off now. Leave modelId out, or take an id from list_models.",
@@ -46,7 +46,7 @@ const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
 };
 
 /** Who makes a video that is too large for our server. */
-export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips is joined on the user's computer: by their open web app (Chrome, Edge or Safari) with "Render agents' videos in this browser" on (account menu, Agents & API), or by the local Fantasmai app.`;
+export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips is joined on the user's computer: by their open web app (Chrome, Edge or Safari) with "Put videos together on this computer" on (Assistants), or by the local Fantasmai app.`;
 
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
@@ -72,7 +72,7 @@ const ISSUE_HINTS: Record<string, string> = {
     invalid_format: "It isn't written the way this field needs.",
     unrecognized_keys: "There is no such field; check the names.",
     END_BEFORE_START: "The end has to be after the start.",
-    no_renderer: "This isn't about a model: this server can't join videos now. Everything already made is safe in the account. Try again later; or, if the user turns on \"Render agents' videos in this browser\" (web app, account menu, Agents & API) and keeps it open, use renderOn \"device\"; or the local agent joins it on their computer for free.",
+    no_renderer: "This isn't about a model: this server can't join videos now. Everything already made is safe in the account. Try again later; or, if the user turns on \"Put videos together on this computer\" (web app, Assistants) and keeps it open, use renderOn \"device\"; or the local agent joins it on their computer for free.",
     story_not_file: "That is a story, not a file. Only the user can delete one: phone app, Stories, open it, Delete story.",
     url_or_data_required: "Give either url or data, not both.",
     unsupported_type: "The file isn't a type this tool takes. The link must lead to the file itself, not to a page about it.",

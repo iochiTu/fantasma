@@ -27,7 +27,7 @@ const RETRY_MS = { first: 1_000, most: 60_000 };
 /** How often to look for agents' new files besides when a job ends: another API server's jobs send no event here. */
 const FILES_MS = 5 * 60_000;
 
-/** Renders for the user's agents, and copies the files they make, while this page is open and the setting is on (Agents & API). */
+/** Renders for the user's agents, and copies the files they make, while this page is open and the setting is on (Assistants). */
 export function startAgentRenders(userId: string) {
     let listening: AbortController | undefined;
     watchAgentRenderSetting(userId, (on) => {

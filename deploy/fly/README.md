@@ -264,7 +264,7 @@ Both reviews look at the privacy policy (`/legal/privacy`, "Posting to TikTok an
 ### ChatGPT's directory (optional)
 
 Without a listing, people can add the server to ChatGPT by hand, where their plan allows it. A listing puts it in ChatGPT's own directory.
-Claude's directory doesn't take plugins that make pictures or videos with AI, so there it stays with the steps in Agents & API.
+Claude's directory doesn't take plugins that make pictures or videos with AI, so there it stays with the steps in Assistants.
 
 1. At OpenAI, verify the person or company that publishes (platform settings). Only the owner of the organization can send a plugin.
 2. Deploy the API and the web app. They need their final addresses, with `PUBLIC_BASE_URL`: people's sign-ins belong to them.

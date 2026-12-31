@@ -391,7 +391,7 @@ test("one too long for the server is joined in the user's web app, and waits for
     assert.match(started.next, /open web app or by the local app/);
     const waits = await settle(plan.video.id, 400);
     assert.deepEqual([waits.video.status, waits.video.step], ["waiting", "render"], JSON.stringify(waits.video));
-    assert.match(waits.next, /safe in the account.*Render agents' videos.*start_video/s);
+    assert.match(waits.next, /safe in the account.*Put videos together on this computer.*start_video/s);
     const before = await spent();
 
     // The user opens it, and the assistant goes on.

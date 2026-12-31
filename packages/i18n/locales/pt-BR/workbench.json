@@ -1540,23 +1540,9 @@
       "checkFailed": "Ainda não conseguimos confirmar seu pagamento. Se você pagou, os créditos vão aparecer em breve."
     },
     "agents": {
-      "title": "Agentes e API",
-      "intro": "Diga ao Claude, ao ChatGPT, ao Gemini ou a outro assistente o que você quer em uma frase, e ele faz o vídeo com o Fantasmai.",
-      "pillLabel": "Agentes IA",
-      "pillTooltip": "Use Codex, Claude, ChatGPT ou Gemini para gerar vídeos",
-      "spotlight": {
-        "badge": "MCP · Piloto Automático de IA",
-        "title": "Automatize TikTok, Reels e YouTube Shorts com seu Agente de IA",
-        "subtitle": "Pule cliques manuais — copie um prompt pronto para Codex, Claude, ChatGPT ou Gemini criar roteiro, narração, legendas e MP4 vertical.",
-        "sidebarTitle": "MCP · Agentes IA",
-        "sidebarSubtitle": "Claude · ChatGPT · Gemini"
-      },
-      "copyPromptAction": "Copiar prompt do agente",
-      "connectAction": "Conectar agente IA",
+      "title": "Assistentes",
+      "copyPromptAction": "Copiar",
       "promptCardTitle": "O que você pode pedir",
-      "promptCardHint": "Copie um, troque o assunto e envie ao seu assistente.",
-      "promptCopied": "Prompt copiado, com o endereço de que seu assistente precisa.",
-      "promptLink": "Use o Fantasmai para isto. Se ele ainda não estiver conectado, o endereço MCP é {{mcpUrl}}. Como conectar: {{siteUrl}}, menu da conta, Agentes e API.",
       "needsComputer": "Usa arquivos do seu computador. No navegador ou no celular, os assistentes não conseguem fazer isto.",
       "promptPresets": {
         "drama": {
@@ -1596,7 +1582,7 @@
       "noKeys": "Nenhuma chave ainda. Crie uma para cada agente que você conectar.",
       "name": "Nome",
       "namePlaceholder": "ex.: Claude Desktop",
-      "cap": "Limite de créditos",
+      "cap": "Limite de gasto",
       "capPlaceholder": "Sem limite",
       "capHint": "O máximo que esta chave pode gastar no total. Deixe em branco para não limitar além do seu saldo.",
       "expiry": "Expira",
@@ -1659,7 +1645,7 @@
         "chatgpt": {
           "add": "No site do ChatGPT, clique no botão de mais na página de plugins, escolha Add custom MCP server e cole este endereço:",
           "open": "Abrir os plugins do ChatGPT",
-          "missing": "Se o botão não aparecer, seu plano ou espaço de trabalho não permite isso.",
+          "missing": "Se o botão não aparecer, seu espaço de trabalho não permite. Fale com o administrador.",
           "create": "Escolha OAuth, confirme o aviso e selecione Create as a plugin. Depois instale-o, entre no Fantasmai e aprove.",
           "chat": "Em uma conversa nova, digite @ e escolha Fantasmai."
         },
@@ -1732,14 +1718,13 @@
         "tryPrompt": "O que você consegue fazer com o Fantasmai?",
         "tryAction": "Copiar a pergunta"
       },
-      "apps": "Apps conectados",
-      "noApps": "Nenhum app conectado. Quando você adicionar o Fantasmai ao Claude, ao ChatGPT, ao Gemini ou ao Grok como mostrado acima, aprova uma vez e ele aparece aqui. Não precisa de chave.",
+      "apps": "Seus assistentes",
       "disconnect": "Desconectar",
       "disconnectNamed": "Desconectar {{name}}",
       "confirmDisconnect": "Desconectar app",
       "render": {
-        "title": "Renderizar os vídeos dos agentes neste navegador",
-        "hint": "Enquanto o Fantasmai estiver aberto aqui, mesmo em segundo plano, este navegador cria os vídeos que seus agentes montam com clipes e histórias. Eles são salvos em Recursos neste navegador e não são enviados, então os agentes não recebem um link. Os clipes, as imagens e as falas que seus agentes criarem a partir de agora também são copiados para Recursos. As renderizações custam os mesmos créditos. Se este navegador não conseguir criar uma, ou tiver suspendido esta aba para economizar memória, normalmente o servidor cria.",
+        "title": "Juntar os vídeos neste computador",
+        "hint": "Assim, juntar um vídeo custa a metade. Deixe esta aba aberta. Os vídeos ficam salvos neste navegador e não são enviados; as imagens e os clipes que seus assistentes fizerem a partir de agora também são copiados para cá.",
         "full": "Este navegador está sem espaço, então os novos arquivos dos seus agentes não estão sendo copiados para cá. Eles continuam na sua conta. Libere espaço e recarregue a página.",
         "source": "Agentes",
         "untitled": "Vídeo do agente",
@@ -1750,8 +1735,8 @@
     },
     "assistants": {
       "setting": {
-        "title": "Permitir que meus assistentes usem este navegador",
-        "hint": "Enquanto o Fantasmai estiver aberto aqui, os assistentes que você conectou podem ler e alterar suas telas, Shorts, histórias e clipes, usar seus arquivos em Recursos e gerar até o limite de créditos que você aceitar. Você vê o que eles fazem na parte inferior da página e pode desfazer ou parar. Eles não podem excluir seu trabalho."
+        "title": "Trabalhar nos meus projetos aqui",
+        "hint": "Eles podem mudar Shorts, histórias, clipes e quadros neste navegador e usar seus arquivos. Você vê cada mudança e pode desfazer. Eles não podem apagar seu trabalho nem gastar mais créditos do que você aceitar."
       },
       "label": "O que seu assistente está fazendo",
       "someone": "Seu assistente",
@@ -1782,33 +1767,31 @@
       "undoFailed": "Não foi possível desfazer. Abra o projeto e tente de novo."
     },
     "consent": {
-      "title": "Conectar {{app}}",
-      "intro": "{{app}} quer usar sua conta do Fantasmai.",
+      "title": "Permitir que {{app}} use sua conta do Fantasmai?",
       "unnamedApp": "Um app",
       "signedInAs": "Conectado como {{email}}",
       "switchAccount": "Usar outra conta",
-      "canTitle": "{{app}} poderá:",
+      "canTitle": "Pode",
       "can": {
-        "generate": "Criar imagens e vídeos, pagos com seus créditos",
-        "assets": "Enviar imagens de referência e ver as imagens e vídeos que você criou",
-        "credits": "Ver seu saldo de créditos"
+        "make": "planejar e fazer vídeos com seus créditos",
+        "see": "ver seus vídeos, imagens e sons",
+        "add": "adicionar arquivos"
       },
-      "cannot": "Ele não pode comprar créditos, alterar sua conta, gerenciar chaves de API nem abrir suas telas.",
-      "cap": "Limite de créditos",
-      "capHint": "O máximo que este app pode gastar no total. Deixe vazio para não ter limite além do seu saldo.",
+      "cannot": "comprar créditos, postar, apagar suas histórias nem mudar sua conta",
       "returnTo": "Depois de escolher, você volta para {{host}}.",
       "allow": "Permitir",
       "allowing": "Conectando…",
-      "deny": "Negar",
+      "deny": "Não permitir",
       "denying": "Recusando…",
-      "revokeNote": "Você pode desconectá-lo a qualquer momento no menu da conta → Agentes e API.",
+      "revokeNote": "Você pode mudar isso ou desconectar a qualquer momento em Assistentes.",
       "redirecting": "Voltando para o app…",
       "problemTitle": "Não foi possível conectar este app",
       "problems": {
         "missing": "Este link está incompleto. Comece a conexão de novo pelo app.",
         "expired": "Esta solicitação expirou ou já foi respondida. Comece a conexão de novo pelo app.",
         "unknown": "Algo deu errado. Tente novamente."
-      }
+      },
+      "cannotTitle": "Não pode"
     },
     "cloudSync": {
       "sectionTitle": "Nuvem: Celular e Agentes IA",
@@ -3617,7 +3600,8 @@
         "done": "Já postei",
         "posted": "Postado no {{platform}}, {{time}}",
         "rules": "Cada plataforma tem suas regras sobre vídeos com IA. Não podemos prometer visualizações nem renda.",
-        "notShared": "Não deu para compartilhar, então o vídeo foi salvo."
+        "notShared": "Não deu para compartilhar, então o vídeo foi salvo.",
+        "by": "Texto do {{name}}"
       },
       "done": {
         "title": "Seu vídeo está pronto",
@@ -3684,7 +3668,19 @@
         }
       },
       "fromPhotos": "Desenhamos imagens novas a partir das suas fotos. Pode haver diferenças, então confira antes de postar.",
-      "photosCheck": "Antes de postar: está parecido com as suas fotos?"
+      "photosCheck": "Antes de postar: está parecido com as suas fotos?",
+      "notes": {
+        "leave": "Deixar para o {{name}}",
+        "label": "O que o {{name}} deve mudar?",
+        "example": "ex.: um começo mais engraçado e luz mais quente no plano 3",
+        "shot": "Plano {{number}}: {{what}}",
+        "save": "Salvar as notas",
+        "title": "Suas notas para o {{name}}",
+        "saved": "Elas ficam salvas com o vídeo. O {{name}} não percebe sozinho. Diga a ele:",
+        "say": "Com o Fantasmai, faça o que está nas minhas notas de “{{title}}”.",
+        "edit": "Mudar as notas",
+        "remove": "Remover as notas"
+      }
     },
     "box": {
       "title": "Sobre o que deve ser o vídeo?",
@@ -3723,7 +3719,6 @@
       "privacy": "Política de Privacidade",
       "agreeWrite": "Aceitar e escrever o plano",
       "write": "Escrever o plano",
-      "own": "Usar meu próprio assistente",
       "cost": "Escrever o plano custa cerca de {{credits}}. Depois você vê o preço do vídeo, e nada é criado até você aceitar.",
       "enough_one": "Você tem {{credits}}, o bastante para cerca de {{count}} vídeo curto com imagens paradas que se movem devagar.",
       "enough_other": "Você tem {{credits}}, o bastante para cerca de {{count}} vídeos curtos com imagens paradas que se movem devagar.",
@@ -3774,7 +3769,8 @@
         "back": "Voltar",
         "free": "Sem custo de escrita: o seu texto é usado como está.",
         "request": "Escreva o roteiro de um vídeo curto, de cerca de {{seconds}}, em {{language}}. É sobre:\n{{about}}\n\nResponda exatamente nesta forma, sem nada antes nem depois:\n\nTítulo: o título\n\nPlano 1\nImagem: o que a imagem mostra\nDiz: o que é dito, uma ou duas frases curtas\n\nPlano 2\nImagem: o que a imagem mostra\nDiz: o que é dito\n\nContinue assim. Um plano dura cerca de 5 segundos, e tudo o que é dito deve caber em {{seconds}} lido em voz alta."
-      }
+      },
+      "own": "Usar meu próprio assistente"
     },
     "recipes": {
       "title": "Receitas",
@@ -3822,8 +3818,8 @@
         "account": "Uma conta do Fantasmai",
         "accountBody": "Ela guarda a receita, as imagens e o vídeo pronto.",
         "computer": "Um computador",
-        "computerBody": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Agentes e API mostra como configurar.",
-        "computerOwnKey": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Agentes e API, no Fantasmai Cloud, mostra como configurar.",
+        "computerBody": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Assistentes mostra como configurar.",
+        "computerOwnKey": "O vídeo é feito nele pelo programa local gratuito, que seu assistente inicia. Assistentes, no Fantasmai Cloud, mostra como configurar.",
         "computerClipping": "Com Chrome, Edge ou Safari. Seu vídeo não sai dele.",
         "reference": "O vídeo de que você gosta, em um arquivo MP4",
         "referenceBody": "Só a forma como ele é construído é usada, nunca as palavras, as imagens ou as pessoas.",
@@ -3922,6 +3918,191 @@
         "browser": "Só neste navegador",
         "both": "Excluir em todos os lugares"
       }
+    },
+    "connect": {
+      "title": "Use o Fantasmai pelo seu próprio assistente",
+      "intro": "Peça ao Claude, ao ChatGPT ou a outro assistente com suas palavras. Ele escreve o plano com você, o Fantasmai faz o vídeo e você o vê aqui.",
+      "which": "Qual você usa?",
+      "other": "Codex, Claude Code ou outro",
+      "none": "Não usa nenhum? Não precisa. Aqui você tem o mesmo vídeo, o mesmo preço e os mesmos controles.",
+      "here": "Escrever o plano aqui",
+      "back": "Escolher outro",
+      "heading": "Conectar o {{name}}",
+      "headingOther": "Conectar outro assistente",
+      "waiting": "Esperando o {{name}} dar um oi. Esta página muda sozinha.",
+      "waitingOther": "Esperando seu assistente dar um oi. Esta página muda sozinha.",
+      "consent": "O {{name}} leva você à nossa página. Escolha quanto ele pode gastar e aperte Permitir.",
+      "address": "O endereço do Fantasmai",
+      "claude": {
+        "plans": "Funciona em todos os planos. O plano gratuito permite uma conexão desse tipo.",
+        "open": "Abrir o formulário do Claude",
+        "filled": "Nosso endereço já está preenchido. Aperte Add lá e depois Connect.",
+        "empty": "O formulário está vazio?",
+        "team": "No Claude Team ou Enterprise, um proprietário da sua organização o adiciona uma vez. Depois você só aperta Connect.",
+        "better": "Ensine o Claude a fazer vídeos melhores"
+      },
+      "chatgpt": {
+        "plan": "Qual é o seu plano?",
+        "personal": "Free, Go, Plus ou Pro",
+        "work": "Business, Enterprise ou Edu",
+        "unsure": "A OpenAI não diz que o seu plano pode adicionar o Fantasmai. Duas formas que funcionam hoje:",
+        "admin": "No Business, só um administrador ou proprietário pode adicionar. No Enterprise e no Edu, também quem os administradores autorizarem."
+      },
+      "gemini": {
+        "where": "Você tem 18 anos ou mais, está nos EUA e usa o Gemini em inglês?",
+        "not": "O Google só oferece isso a adultos nos EUA que usam o Gemini em inglês, com uma conta pessoal. Duas formas que funcionam hoje:"
+      },
+      "yes": "Sim",
+      "no": "Não",
+      "makeHere": "Fazer aqui",
+      "letWrite": "O {{name}} escreve, você faz aqui",
+      "anyway": "Mostrar os passos mesmo assim",
+      "allowed": "O {{name}} pode usar sua conta, mas ainda não fez nada. Experimente uma pergunta que não custa nada:",
+      "connected": "O {{name}} está conectado.",
+      "yoursIntro": "Peça no chat e veja aqui: cada plano, preço e vídeo tem sua própria página.",
+      "lastActive": "Última atividade: {{time}}",
+      "notYet": "Permitido, ainda não usado",
+      "expired": "A chave expirou. Prorrogue em Para desenvolvedores.",
+      "spent": "{{used}} de {{limit}} usados",
+      "spentNoLimit": "{{used}} usados, sem limite",
+      "videos_one": "{{count}} vídeo",
+      "videos_other": "{{count}} vídeos",
+      "changeLimit": "Mudar o limite",
+      "disconnect": "Desconectar",
+      "disconnectAsk": "Os vídeos que o {{name}} está fazendo agora vão parar. O que está pronto continua seu.",
+      "keep": "Manter conectado",
+      "add": "Adicionar outro assistente",
+      "browser": "O que os assistentes podem fazer neste navegador",
+      "developers": "Para desenvolvedores",
+      "developersIntro": "Comandos, arquivos, chaves e a API HTTP.",
+      "account": "Os assistentes trabalham com sua conta do Fantasmai. Agora você está usando suas próprias chaves de API.",
+      "limit": {
+        "question": "Quanto o {{name}} pode gastar?",
+        "other": "Outro valor",
+        "none": "Sem limite",
+        "amount": "Créditos",
+        "counts": "Conta tudo o que ele já gastou: {{used}}.",
+        "total": "Vale para tudo o que ele fizer, não para cada vídeo.",
+        "have": "Você tem {{have}}. Um vídeo curto de imagens custa cerca de {{usual}}."
+      },
+      "ideas": "O que você pode pedir",
+      "panel": "Assistentes como Claude e ChatGPT se conectam à sua conta e, se você permitir, trabalham neste navegador.",
+      "open": "Abrir Assistentes"
+    },
+    "askIn": {
+      "button": "Pedir no {{name}}",
+      "choose": "Escolher o assistente",
+      "another": "Outro assistente",
+      "text": "Com o Fantasmai, faça este vídeo: {{about}}",
+      "settings": "{{kind}}, {{shape}}, com cerca de {{length}}, falado em {{language}}.",
+      "photos": "Use as fotos da minha conta do Fantasmai: {{ids}}.",
+      "price": "Mostre primeiro o plano e o preço.",
+      "photosNote": "Suas fotos são salvas primeiro na sua conta, para o {{name}} encontrá-las.",
+      "sends": "Isto é o que você envia:",
+      "open": "Copiar e abrir o {{name}}",
+      "copy": "Copiar",
+      "paste": "Cole lá e envie. O plano do {{name}} aparece aqui.",
+      "close": "Fechar",
+      "slip": "Pedido no {{name}}, {{time}}. Esperando o plano.",
+      "again": "Copiar de novo",
+      "here": "Deixar com o Fantasmai",
+      "remove": "Remover"
+    },
+    "lessons": {
+      "first-video": {
+        "title": "Seu primeiro vídeo",
+        "steps": {
+          "1": "Diga em uma frase sobre o que é o vídeo e aperte “$t(workbench:cloud.box.write)”.",
+          "2": "Leia o plano. Você vê o preço primeiro, e nada é feito até você aceitar.",
+          "3": "Acompanhe a criação ou feche a página e volte depois. Então salve o vídeo."
+        },
+        "sentence": "Por que as abelhas dançam para contar umas às outras onde estão as flores"
+      },
+      "read-plan": {
+        "title": "Ler um plano e o preço",
+        "steps": {
+          "1": "Cada quadro é um plano: o que se vê e o que se diz.",
+          "2": "Aperte uma fala ou uma ideia de imagem para reescrevê-la. É grátis.",
+          "3": "Escolha quanto deve se mexer. O preço no botão é o máximo que pode custar."
+        }
+      },
+      "change-shot": {
+        "title": "Mudar um plano",
+        "steps": {
+          "1": "Aperte o plano que está errado e diga o que deve mudar.",
+          "2": "Aperte “$t(workbench:cloud.video.change.price)”. Você só paga pelo que for refeito.",
+          "3": "Vira uma nova versão. A anterior continua como está."
+        }
+      },
+      "post": {
+        "title": "Salvar e postar",
+        "steps": {
+          "1": "Salve o vídeo no celular ou no computador.",
+          "2": "Confira o texto e copie. Deixe “$t(workbench:cloud.video.post.sayAi)” ligado: as plataformas pedem isso.",
+          "3": "Abra a plataforma, escolha o vídeo e poste lá. Isso é sempre você quem faz."
+        }
+      },
+      "connect-claude": {
+        "title": "Conectar o Claude",
+        "steps": {
+          "1": "Aperte “$t(workbench:cloud.connect.claude.open)”. Nosso endereço já está preenchido: aperte Add lá e depois Connect.",
+          "2": "Na nossa página, escolha quanto o Claude pode gastar e aperte “$t(workbench:cloud.consent.allow)”.",
+          "3": "Pergunte ao Claude: “$t(workbench:cloud.agents.connect.tryPrompt)” A resposta não custa nada."
+        }
+      },
+      "ask-and-watch": {
+        "title": "Peça no Claude, veja aqui",
+        "steps": {
+          "1": "Diga ao Claude, com suas palavras, sobre o que é o vídeo.",
+          "2": "O Claude mostra o plano e o preço. Diga que sim, ou o que deve mudar.",
+          "3": "O mesmo vídeo também está aqui, com as imagens à medida que ficam prontas."
+        }
+      },
+      "chatgpt-writes": {
+        "title": "O ChatGPT escreve, você faz aqui",
+        "steps": {
+          "1": "Diga sobre o que é o vídeo, copie o pedido e envie ao ChatGPT.",
+          "2": "Cole a resposta aqui. Não precisa de nenhuma conexão.",
+          "3": "As palavras viram seu plano como estão, e escrevê-lo não custa nada."
+        }
+      },
+      "connect-chatgpt": {
+        "title": "Conectar o ChatGPT no trabalho",
+        "steps": {
+          "1": "No site do ChatGPT, adicione um servidor MCP personalizado e cole nosso endereço.",
+          "2": "Entre aqui, escolha quanto ele pode gastar e aperte “$t(workbench:cloud.consent.allow)”.",
+          "3": "Em um novo chat, digite @, escolha Fantasmai e peça."
+        }
+      },
+      "long-video": {
+        "title": "Clipes de um vídeo longo",
+        "steps": {
+          "1": "Escolha seu vídeo. Ele fica neste computador.",
+          "2": "Aperte “$t(workbench:cloud.clipping.make)” ou escolha os momentos você mesmo. Cada clipe ganha legendas que você pode corrigir.",
+          "3": "Os clipes prontos ficam na sua biblioteca. Salve e poste."
+        }
+      },
+      "where-work-is": {
+        "title": "Onde seu trabalho fica guardado",
+        "steps": {
+          "1": "“$t(workbench:cloud.projects.title)” lista tudo o que você fez, de qualquer jeito.",
+          "2": "Cada um diz onde está: na sua conta ou só neste navegador.",
+          "3": "O que está só neste navegador some se você limpar os dados. Faça backup em um único arquivo."
+        }
+      }
+    },
+    "learn": {
+      "title": "Aprender",
+      "intro": "Lições curtas, na ordem em que você precisa delas.",
+      "show_one": "Mostre como · {{count}} passo",
+      "show_other": "Mostre como · {{count}} passos",
+      "watch": "Ver como · {{length}}",
+      "step": "Passo {{number}}",
+      "english": "Falado em inglês",
+      "use": "Usar esta frase",
+      "go": "Ir para esta página",
+      "guide": "O guia completo",
+      "news": "Novidades"
     }
   },
   "agent": {

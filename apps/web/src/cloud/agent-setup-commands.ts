@@ -1,6 +1,6 @@
 import { MCP_PATH } from "@fantasmai/contracts";
 
-/** What Agents & API gives people to paste, for each assistant. Commands and settings are the same in every language. */
+/** What Assistants gives people to paste, for each assistant. Commands and settings are the same in every language. */
 
 export const LOCAL_AGENT_FILE = "fantasmai-local.mjs";
 export const DESKTOP_FILE = "Fantasmai.mcpb";

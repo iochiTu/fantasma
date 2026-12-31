@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { BackupDialog } from "../backup";
+import { LessonSlot } from "../learn/lesson";
 import { AskDialog, type Question } from "../shorts/components/ask-dialog";
 import { useFile } from "../stories/files";
 import "../video/fm.css";
@@ -48,7 +49,7 @@ export function ProjectsRoute() {
     };
 
     return <div className="h-full overflow-y-auto"><div className="fm fm-page"><div>
-        <h1>{t("cloud.projects.title")}</h1>
+        <div className="fm-title"><h1>{t("cloud.projects.title")}</h1><LessonSlot screen="projects" /></div>
         {projects?.length ? <div className="fm-stack">
             <input type="search" className="fm-field" value={words} placeholder={t("cloud.projects.search")} aria-label={t("cloud.projects.search")} onChange={({ target }) => setWords(target.value)} />
             <div className="fm-row" role="group" aria-label={t("cloud.projects.show")}>

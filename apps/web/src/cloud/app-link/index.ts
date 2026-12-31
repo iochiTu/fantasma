@@ -6,7 +6,7 @@ import { appLinkId, appLinkOn, appLinkPaused, setActivity, watchAppLink } from "
 import { catchUp, doCommand, isBusy, problemOf, stopMaking } from "./work";
 
 /**
- * Assistants working in this browser (AGENT_PLATFORM_PLAN.md, part 4). While the switch in Agents & API is on, one tab keeps a stream open
+ * Assistants working in this browser (AGENT_PLATFORM_PLAN.md, part 4). While the switch in Assistants is on, one tab keeps a stream open
  * that tells the server so, claims what assistants ask, does it (work.ts) and answers. That tab is the one the user looked at last.
  */
 

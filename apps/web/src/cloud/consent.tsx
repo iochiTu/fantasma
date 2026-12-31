@@ -1,23 +1,23 @@
 import "@infinite-canvas/workbench/styles/app.css";
-import { apiKeyListSchema, apiKeyResponseSchema } from "@fantasmai/contracts";
+import { apiKeyListSchema, apiKeyResponseSchema, creditsResponseSchema, videosResponseSchema } from "@fantasmai/contracts";
 import type { Session } from "@supabase/supabase-js";
 import { Check, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
-import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
-import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { LanguageSwitcher } from "@workbench/components/layout/language-switcher";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { CloudApiError, cloudJson } from "./api";
+import { LimitPicker } from "./assistants/limit";
+import { limitFrom, limitOf } from "./assistants/state";
 import { supabase } from "./auth";
 import { isSafeRedirect } from "./redirect";
+import "./video/fm.css";
 
 /**
  * The OAuth consent screen (/oauth/consent?authorization_id=…). Supabase Auth's OAuth 2.1 server sends the user
  * here when an MCP client (a claude.ai or ChatGPT connector, the MCP Inspector) asks to use their account. The
- * user is signed in first (start.ts); approving names the app and sets its credit cap on the API, then sends
+ * user is signed in first (start.ts); approving names the app and sets how much it may spend on the API, then sends
  * the user back to the app with an authorization code. Docs: supabase.com/docs/guides/auth/oauth-server.
  */
 
@@ -50,7 +50,9 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
     const [problem, setProblem] = useState<Problem | undefined>(authorizationId ? undefined : "missing");
     const [leaving, setLeaving] = useState(false);
     const [busy, setBusy] = useState<"allow" | "deny">();
-    const [cap, setCap] = useState("");
+    const [limit, setLimit] = useState(() => limitFrom(undefined));
+    /** What the account has, and what a short video of pictures costs, so that a limit means something. */
+    const [money, setMoney] = useState<{ have: number; usual?: number }>();
     const [actionProblem, setActionProblem] = useState<string>();
 
     useEffect(() => {
@@ -76,26 +78,33 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
             });
             // Connecting the same app again: start from the cap it has now.
             const existing = await cloudJson("/v1/api-keys", apiKeyListSchema).then((list) => list.keys.find((key) => key.clientId === clientId)).catch(() => undefined);
-            if (!cancelled && existing?.creditLimit) setCap(String(existing.creditLimit));
+            if (!cancelled && existing) setLimit(limitFrom(existing.creditLimit));
         })().catch((error: unknown) => { if (!cancelled) setProblem(problemOf(error)); });
         return () => { cancelled = true; };
     }, [authorizationId, session.user.email, attempt]);
 
-    const capValue = cap.trim() ? Number(cap) : null;
-    const capInvalid = capValue !== null && !(Number.isInteger(capValue) && capValue > 0 && capValue <= 10_000_000);
+    useEffect(() => {
+        const controller = new AbortController(), { signal } = controller;
+        void Promise.all([
+            cloudJson("/v1/credits?limit=1", creditsResponseSchema, { signal }), cloudJson("/v1/videos?limit=1", videosResponseSchema, { signal }).catch(() => undefined),
+        ]).then(([{ credits }, videos]) => setMoney({ have: credits.available, usual: videos?.usual.pictures }), () => undefined);
+        return () => controller.abort();
+    }, []);
+
+    const creditLimit = limitOf(limit), credits = (count: number) => t("common:credits.amount", { count });
     const appName = request?.appName || t("cloud.consent.unnamedApp");
 
     const decide = async (allow: boolean) => {
-        if (!request || busy || (allow && capInvalid)) return;
+        if (!request || busy || (allow && creditLimit === undefined)) return;
         setBusy(allow ? "allow" : "deny");
         setActionProblem(undefined);
         try {
             if (allow) {
-                // Before approving, so the cap holds from the app's very first request.
+                // Before approving, so the limit holds from the app's very first request.
                 await cloudJson(`/v1/oauth/apps/${encodeURIComponent(request.clientId)}`, apiKeyResponseSchema, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name: request.appName.slice(0, 64), creditLimit: capValue }),
+                    body: JSON.stringify({ name: request.appName.slice(0, 64), creditLimit }),
                 });
             }
             const { data, error } = allow
@@ -127,66 +136,49 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
         document.documentElement.style.colorScheme = next;
     };
 
-    const can = ["generate", "assets", "credits"] as const;
-    return <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
-        <div className="absolute top-3 right-3 flex items-center gap-1">
+    return <div className="fm fm-page min-h-dvh">
+        <div className="absolute top-3 right-3 z-10 flex items-center gap-1" style={{ padding: 0, margin: 0, maxWidth: "none" }}>
             <button type="button" className={iconButton} onClick={toggleTheme} aria-label={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")} title={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")}>
                 {baseTheme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
             </button>
             <LanguageSwitcher className={iconButton} />
         </div>
-        <main className="w-full max-w-md">
-            <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
+        <div style={{ maxWidth: 608 }}>
+            <div className="flex items-center gap-2 font-medium">
                 <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
             </div>
             {problem ? <>
-                <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.consent.problemTitle")}</h1>
-                <p role="alert" className="mt-2 text-sm text-muted-foreground">{problem === "network" ? t("errors:NETWORK") : t(`cloud.consent.problems.${problem}`)}</p>
-                {(problem === "network" || problem === "unknown") && (
-                    <Button type="button" className="mt-4" variant="outline" onClick={() => setAttempt((value) => value + 1)}>{t("common:actions.retry")}</Button>
-                )}
-            </> : leaving ? <p role="status" className="text-sm text-muted-foreground">{t("cloud.consent.redirecting")}</p>
-                : !request ? <p role="status" className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
+                <h1>{t("cloud.consent.problemTitle")}</h1>
+                <p role="alert">{problem === "network" ? t("errors:NETWORK") : t(`cloud.consent.problems.${problem}`)}</p>
+                {(problem === "network" || problem === "unknown") && <div><button type="button" className="fm-b" onClick={() => setAttempt((value) => value + 1)}>{t("common:actions.retry")}</button></div>}
+            </> : leaving ? <p role="status" className="fm-quiet">{t("cloud.consent.redirecting")}</p>
+                : !request ? <p role="status" className="fm-quiet">{t("common:status.loading")}</p>
                     : <>
-                        <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.consent.title", { app: appName })}</h1>
-                        <p className="mt-2 text-sm text-muted-foreground">{t("cloud.consent.intro", { app: appName })}</p>
-                        <div className="mt-4 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
-                            <span className="min-w-0 truncate">{t("cloud.consent.signedInAs", { email: request.email })}</span>
-                            <Button type="button" variant="link" className="h-auto shrink-0 px-0" disabled={Boolean(busy)} onClick={() => void switchAccount()}>
-                                {t("cloud.consent.switchAccount")}
-                            </Button>
-                        </div>
-                        <h2 className="mt-6 text-sm font-medium">{t("cloud.consent.canTitle", { app: appName })}</h2>
-                        <ul className="mt-2 flex flex-col gap-1.5 text-sm">
-                            {can.map((item) => <li key={item} className="flex items-start gap-2">
-                                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />{t(`cloud.consent.can.${item}`)}
-                            </li>)}
-                            <li className="flex items-start gap-2 text-muted-foreground">
-                                <X className="mt-0.5 size-4 shrink-0" aria-hidden />{t("cloud.consent.cannot")}
-                            </li>
-                        </ul>
-                        <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void decide(true); }}>
-                            <div className="flex flex-col gap-1">
-                                <Label htmlFor="cloud-consent-cap">{t("cloud.consent.cap")}</Label>
-                                <Input id="cloud-consent-cap" inputMode="numeric" autoComplete="off" value={cap} placeholder={t("cloud.agents.capPlaceholder")}
-                                    aria-invalid={capInvalid} aria-describedby="cloud-consent-cap-hint" disabled={Boolean(busy)}
-                                    onChange={(event) => setCap(event.target.value.replace(/[^\d]/g, ""))} />
-                                <p id="cloud-consent-cap-hint" className="text-xs text-muted-foreground">{t("cloud.consent.capHint")}</p>
+                        <header className="fm-stack">
+                            <h1>{t("cloud.consent.title", { app: appName })}</h1>
+                            <div className="fm-row fm-quiet fm-small" style={{ gap: "0 18px" }}>
+                                <span className="min-w-0 break-words">{t("cloud.consent.signedInAs", { email: request.email })}</span>
+                                <button type="button" className="fm-link" disabled={Boolean(busy)} onClick={() => void switchAccount()}>{t("cloud.consent.switchAccount")}</button>
                             </div>
-                            <p className="text-xs text-muted-foreground">{t("cloud.consent.returnTo", { host: request.redirectHost })}</p>
-                            <div className="flex gap-2">
-                                <Button type="button" variant="outline" className="flex-1" disabled={Boolean(busy)} onClick={() => void decide(false)}>
-                                    {busy === "deny" ? t("cloud.consent.denying") : t("cloud.consent.deny")}
-                                </Button>
-                                <Button type="submit" className="flex-1" disabled={Boolean(busy) || capInvalid}>
-                                    {busy === "allow" ? t("cloud.consent.allowing") : t("cloud.consent.allow")}
-                                </Button>
+                        </header>
+                        <dl className="fm-facts">
+                            <dt>{t("cloud.consent.canTitle")}</dt>
+                            <dd><ul>{(["make", "see", "add"] as const).map((item) => <li key={item} className="flex items-start gap-2"><Check className="mt-1 size-4 shrink-0" aria-hidden />{t(`cloud.consent.can.${item}`)}</li>)}</ul></dd>
+                            <dt>{t("cloud.consent.cannotTitle")}</dt>
+                            <dd className="flex items-start gap-2"><X className="mt-1 size-4 shrink-0" aria-hidden />{t("cloud.consent.cannot")}</dd>
+                        </dl>
+                        <form className="fm-stack" style={{ gap: 20 }} onSubmit={(event) => { event.preventDefault(); void decide(true); }}>
+                            <LimitPicker name={appName} value={limit} onChange={setLimit} disabled={Boolean(busy)} />
+                            {money ? <p>{money.usual ? t("cloud.connect.limit.have", { have: credits(money.have), usual: credits(money.usual) }) : t("common:credits.available", { credits: credits(money.have) })}</p> : null}
+                            <div className="fm-row">
+                                <button type="submit" className="fm-b" data-main disabled={Boolean(busy) || creditLimit === undefined}>{busy === "allow" ? t("cloud.consent.allowing") : t("cloud.consent.allow")}</button>
+                                <button type="button" className="fm-b" disabled={Boolean(busy)} onClick={() => void decide(false)}>{busy === "deny" ? t("cloud.consent.denying") : t("cloud.consent.deny")}</button>
                             </div>
-                            {actionProblem ? <p role="alert" className="text-sm text-destructive">{actionProblem}</p> : null}
+                            {actionProblem ? <p role="alert" className="fm-bad">{actionProblem}</p> : null}
                         </form>
-                        <p className="mt-8 text-xs text-muted-foreground">{t("cloud.consent.revokeNote")}</p>
+                        <p className="fm-quiet fm-small">{t("cloud.consent.revokeNote")} {t("cloud.consent.returnTo", { host: request.redirectHost })}</p>
                     </>}
-        </main>
+        </div>
     </div>;
 }
 

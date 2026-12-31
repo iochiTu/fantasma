@@ -10,7 +10,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { AgentSpotlightCard } from "../agents";
 import { CreateBox, YourVideos } from "../create/box";
 import { importCloudStoryAsShort, pullStoryFromCloud, useCloudStories } from "../stories/cloud-sync";
 import { useVideos } from "../video/api";
@@ -56,7 +55,6 @@ export function HomeShortsTab() {
         {!ownKey ? <>
             <CreateBox known={videos.data} problem={videos.problem} onRetry={videos.again} />
             <YourVideos videos={videos.data?.videos ?? []} />
-            <AgentSpotlightCard />
         </> : <>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>

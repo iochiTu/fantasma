@@ -22,14 +22,21 @@ export const videoPostSchema = z.object({
     tags: z.string().trim().max(200),
     /** "Made with AI" stands at the end of the text. */
     sayAi: z.boolean(),
+    /** The name of the key or app whose assistant wrote it. Gone once the user changes the words. */
+    by: z.string().max(64).optional(),
 }).strict();
 export type VideoPost = z.infer<typeof videoPostSchema>;
+
+export const MAX_NOTES_CHARS = 2000;
+/** What an assistant should change in a video, in the user's words. It is kept until the assistant says it is done, or the user removes it. */
+export const videoNotesSchema = z.object({ text: z.string().trim().min(1).max(MAX_NOTES_CHARS), at: z.string().datetime() }).strict();
 
 /** What the user noted about a video. */
 export const videoMarksSchema = z.object({
     /** Where they say they posted it, by hand. */
     posted: z.array(z.object({ platform: z.enum(VIDEO_PLATFORMS), at: z.string().datetime() })).max(40).optional(),
     post: videoPostSchema.optional(),
+    notes: videoNotesSchema.nullish(),
 }).strict();
 export type VideoMarks = z.infer<typeof videoMarksSchema>;
 

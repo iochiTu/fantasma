@@ -744,7 +744,8 @@ export class Store {
     /** Whether a key's cap leaves room for this many more credits. Call with the user locked. */
     private async keyAllows(tx: Sql, apiKeyId: string | undefined, credits: number): Promise<boolean> {
         if (!apiKeyId) return true;
-        const key = await this.one(tx, "SELECT credit_limit FROM api_keys WHERE id = $1", apiKeyId);
+        const key = await this.one(tx, "SELECT credit_limit FROM api_keys WHERE id = $1 AND revoked_at IS NULL", apiKeyId);
+        // Disconnected: nothing more is paid for in its name, whatever was still being made.
         if (!key) return false;
         if (key.credit_limit === null || key.credit_limit === undefined) return true;
         return (await this.keyUsage(tx, apiKeyId)) + credits <= Number(key.credit_limit);

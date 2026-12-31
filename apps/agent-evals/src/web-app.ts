@@ -30,7 +30,7 @@ const FILES = "/src/cloud/stories/files.ts", LIBRARY = "/src/cloud/stories/local
 
 /**
  * The user's side of a prompt about their canvas: the real web app, open in a browser without a window, signed in as the practice
- * account, with "Let my assistants use this browser" on.
+ * account, with "Work on my projects here" on.
  */
 export async function openWebApp({ port, apiUrl, user }: { port: number; apiUrl: string; user: string }): Promise<WebApp> {
     const address = `http://localhost:${port}`, web = join(ROOT, "apps/web"), profile = await mkdtemp(join(tmpdir(), "fantasmai-tab-"));

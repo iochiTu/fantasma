@@ -349,3 +349,65 @@ test("photos of a product are followed by every picture it is in", async () => {
     assert.deepEqual((await errorOf(await ask(off, "off", { ...WISH, photos }))).fields?.photos, ["not_offered"]);
     assert.equal(videosResponseSchema.parse(await (await off.call("/v1/videos")).json()).photos, false);
 });
+
+test("notes left for an assistant reach it, and are gone once it says they are done", async () => {
+    const { s, call, settle } = await agent();
+    const plan = await call("plan_video", short), { id } = plan.video;
+    await call("start_video", { id, maxCredits: plan.price!.total });
+    await settle(id);
+    const notes = { text: "Shot 2: darker, at night", at: "2026-01-05T12:00:00.000Z" };
+    assert.deepEqual((await video(await s.call(`/v1/videos/${id}`, { method: "PATCH", body: JSON.stringify({ marks: { notes } }) }))).marks.notes, notes);
+
+    type Noted = { userNotes?: string; notesNext?: string; video: { id: string } };
+    const list = await call<{ videos: Noted[]; next: string }>("get_video");
+    assert.equal(list.videos[0]!.userNotes, notes.text, "so an assistant that is only told to do the notes finds the video");
+    assert.match(list.next, /userNotes/);
+    const found = await call<Noted>("get_video", { id });
+    assert.equal(found.userNotes, notes.text);
+    assert.match(found.notesNext!, /change_video with notesDone true/);
+
+    // Another change leaves them; the one that does them takes them off the video they were on, though it is made as a copy.
+    await call("change_video", { id, copy: true, shots: [{ shot: 1, note: "wider" }] });
+    assert.ok((await read(s, id)).marks.notes);
+    const done = await call<Noted>("change_video", { id, copy: true, shots: [{ shot: 2, note: "darker, at night" }], notesDone: true });
+    assert.notEqual(done.video.id, id);
+    assert.equal(done.userNotes, undefined);
+    assert.equal((await read(s, id)).marks.notes, null);
+    assert.equal((await call<Noted>("get_video", { id })).userNotes, undefined);
+});
+
+test("the post text an assistant shows is kept with the video, but never over the user's own words", async () => {
+    const { s, call } = await agent();
+    const { video: { id } } = await call("plan_video", short);
+    await call("show_video", { id });
+    assert.equal((await read(s, id)).marks.post, undefined, "nothing was written");
+    await call("show_video", { id, caption: "Every sip is a mountain.", hashtags: ["sea", "#salt"] });
+    assert.deepEqual((await read(s, id)).marks.post, { title: "Salt", description: "Every sip is a mountain.", tags: "#sea #salt", sayAi: true, by: "Claude" });
+    await call("show_video", { id, caption: "Salt, explained.", hashtags: Array.from({ length: 15 }, (_, index) => `averylongtagnumber${index}`) });
+    const again = (await read(s, id)).marks.post!;
+    assert.equal(again.description, "Salt, explained.");
+    assert.ok(again.tags.length <= 200 && again.tags.split(" ").every((tag) => /^#averylongtagnumber\d+$/.test(tag)), "whole tags only");
+
+    const mine = { title: "Salt", description: "My own words", tags: "", sayAi: false };
+    await s.call(`/v1/videos/${id}`, { method: "PATCH", body: JSON.stringify({ marks: { post: mine } }) });
+    await call("show_video", { id, caption: "Something else" });
+    assert.deepEqual((await read(s, id)).marks.post, mine);
+});
+
+test("disconnecting an assistant stops the videos it is making, and nothing more is charged", async () => {
+    const { s, call, key, spent } = await agent();
+    const plan = await call("plan_video", short), { id } = plan.video, waits = (await call("plan_video", { ...short, brief: "Another one about salt" })).video.id;
+    await call("start_video", { id, maxCredits: plan.price!.total });
+    const listed = async () => (await (await s.call("/v1/api-keys")).json() as { keys: { id: string; videos: number }[] }).keys.find((one) => one.id === key.id);
+    assert.equal((await listed())!.videos, 2);
+    assert.equal((await s.call(`/v1/api-keys/${key.id}`, { method: "DELETE" })).status, 204);
+    assert.equal((await read(s, id)).status, "stopped");
+    assert.equal((await read(s, waits)).status, "planned", "a plan costs nothing and stays");
+    for (let pass = 0; pass < 10; pass++) await s.advance(3000);
+    assert.equal(await spent(), 0);
+    // The user can have it made after all, now as their own.
+    const now = await read(s, id);
+    assert.equal(now.askedIn, "Claude");
+    await video(await s.post(`/v1/videos/${id}/start`, { maxCredits: now.goOn!.maxCredits }));
+    assert.equal((await until(s, id, ({ status }) => status !== "running")).status, "done");
+});

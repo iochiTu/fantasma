@@ -1,14 +1,17 @@
-import { PRODUCTION_KINDS, STORY_LIMITS, languageName, type CreateVideo, type ProductionKind, type VideoSummary, type VideosResponse } from "@fantasmai/contracts";
+import { PRODUCTION_KINDS, STORY_LIMITS, languageName, type CreateVideo, type ProductionKind, type ApiKey, type VideoSummary, type VideosResponse } from "@fantasmai/contracts";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, formatList, formatNumber, formatRelativeTime, isLocale } from "@fantasmai/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
-import { openAgentsDialog } from "../agents";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CloudApiError } from "../api";
+import { AskButton, AskPanel, SlipNote, useSlip } from "../assistants/ask";
+import { useUsableAssistants } from "../assistants/keys";
+import { chosenAssistant, type Slip } from "../assistants/state";
 import { openBuyCredits } from "../billing";
 import { legalUrl } from "../config";
 import { refreshCredits, useCredits } from "../credits";
 import { pendingIdea, setPendingIdea } from "../landing/idea";
+import { LessonSlot } from "../learn/lesson";
 import { REFUSED } from "../shorts/paid-jobs";
 import { videosApi } from "../video/api";
 import "../video/fm.css";
@@ -30,7 +33,8 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
     const [kind, setKind] = useState<ProductionKind>("short"), [shape, setShape] = useState<WishShape>("upright"), [targetSec, setTargetSec] = useState<number>(30);
     const [language, setLanguage] = useState(() => i18n.language);
     const [busy, setBusy] = useState(false), [tooShort, setTooShort] = useState(false), [failure, setFailure] = useState<{ text: string; credits?: boolean }>();
-    const [pasting, setPasting] = useState(false), photos = usePhotos();
+    const [params, setParams] = useSearchParams(), pasting = params.get("write") === "paste", setPasting = (on: boolean) => setParams(on ? { write: "paste" } : {}, { replace: true });
+    const photos = usePhotos(), assistants = useUsableAssistants(), [asking, setAsking] = useState<ApiKey>(), [slip, setSlip] = useSlip(known?.videos);
     // Agreed to for words, photos are asked about once more.
     const sentTo = known ? [...known.companies, ...(photos.list.length ? ["photos"] : [])] : [], consent = Boolean(known && needsConsent(sentTo));
     const credits = (count: number) => t("common:credits.amount", { count });
@@ -48,8 +52,10 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
         void send({ brief: brief.trim() });
     };
     const send = async (said: Pick<CreateVideo, "brief" | "script">) => {
+        await make({ ...said, kind, targetSec, language, aspectRatio: WISH_SHAPES[shape], ...(photos.ids.length ? { photos: photos.ids } : {}) });
+    };
+    const make = async (wish: CreateVideo) => {
         if (busy || !known || photos.adding) return;
-        const wish = { ...said, kind, targetSec, language, aspectRatio: WISH_SHAPES[shape], ...(photos.ids.length ? { photos: photos.ids } : {}) };
         setBusy(true);
         setFailure(undefined);
         agreeTo(sentTo);
@@ -66,6 +72,27 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
         }
     };
     const seconds = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "long" });
+    // The user's own words with what is chosen beside them, as a sentence an assistant understands.
+    const request = [
+        t("cloud.askIn.text", { about: brief.trim() }), t("cloud.askIn.settings", { kind: t(`cloud.box.kind.${kind}`), shape: t(`cloud.box.shape.${shape}`), length: seconds(targetSec), language: languageName(language) }),
+        ...(photos.ids.length ? [t("cloud.askIn.photos", { ids: photos.ids.join(", ") })] : []), t("cloud.askIn.price"),
+    ].join("\n");
+    const askIn = (assistant: ApiKey) => {
+        if (saysTooLittle(brief, STARTERS.map(fills))) { setTooShort(true); box.current?.focus(); return; }
+        setAsking(assistant);
+    };
+    const makeHere = ({ wish }: Slip) => {
+        setSlip(undefined);
+        setAsking(undefined);
+        setBrief(wish.brief);
+        setKind(wish.kind as ProductionKind);
+        setShape(wish.shape);
+        setTargetSec(wish.targetSec);
+        setLanguage(wish.language);
+        // Whom the words are sent to is agreed to with the box's own button.
+        if (consent || !known) return void box.current?.focus();
+        void make({ brief: wish.brief, kind: wish.kind as ProductionKind, targetSec: wish.targetSec, language: wish.language, aspectRatio: WISH_SHAPES[wish.shape], ...(wish.photos.length ? { photos: wish.photos } : {}) });
+    };
     const picks = <div className="fm-picks">
         {known?.photos ? <PhotoRow photos={photos} disabled={busy} /> : null}
         <select aria-label={t("cloud.box.kind.label")} value={kind} disabled={busy} onChange={({ target }) => setKind(target.value as ProductionKind)}>{PRODUCTION_KINDS.map((item) => <option key={item} value={item}>{t(`cloud.box.kind.${item}`)}</option>)}</select>
@@ -87,7 +114,7 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
         writing={known ? credits(known.usual.writing) : undefined} onSend={(said) => void send(said)} onBack={() => setPasting(false)} />;
 
     return <section className="fm fm-create" aria-labelledby={`${hint}-title`}>
-        <h2 id={`${hint}-title`} className="fm-ask">{t("cloud.box.title")}</h2>
+        <div className="fm-title"><h2 id={`${hint}-title`} className="fm-ask">{t("cloud.box.title")}</h2><LessonSlot screen="create" onUse={(sentence) => { setBrief(sentence); setTooShort(false); requestAnimationFrame(() => box.current?.focus()); }} /></div>
         {arrived ? <p>{t("cloud.box.arrived")}</p> : null}
         <div className="fm-box">
             <textarea ref={box} rows={3} maxLength={STORY_LIMITS.ideaChars} value={brief} disabled={busy} placeholder={t("cloud.box.placeholder")} aria-labelledby={`${hint}-title`} aria-describedby={hint} aria-invalid={tooShort || undefined}
@@ -99,8 +126,11 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
         {notes}
         <div className="fm-row">
             <button type="button" className="fm-b" data-main disabled={busy || !known || photos.adding} onClick={write}>{t(busy ? "cloud.box.starting" : consent ? "cloud.box.agreeWrite" : "cloud.box.write")}</button>
-            <button type="button" className="fm-b" onClick={() => openAgentsDialog()}>{t("cloud.box.own")}</button>
+            <AskButton assistants={assistants} chosen={chosenAssistant(assistants)} disabled={busy || photos.adding} onAsk={askIn} />
         </div>
+        {asking ? <AskPanel assistant={asking} text={request} photos={photos.ids.length > 0} onClose={() => setAsking(undefined)}
+            onCopied={() => setSlip({ name: asking.name, at: new Date().toISOString(), text: request, wish: { brief: brief.trim(), kind, shape, targetSec, language, photos: photos.ids } })} /> : null}
+        {slip ? <SlipNote slip={slip} disabled={busy} onHere={() => makeHere(slip)} onRemove={() => setSlip(undefined)} /> : null}
         <div id={hint} className="fm-quiet fm-small">
             {known ? <p>{t("cloud.box.cost", { credits: credits(known.usual.writing) })}</p> : null}
             {enough >= 1 ? <p>{t("cloud.box.enough", { count: enough, credits: credits(balance!.available) })}</p> : null}

@@ -5,7 +5,7 @@ description: Works on Fantasmai's infinite canvas in the user's open web app, an
 
 # Boards and the canvas
 
-The canvas lives in the user's browser. You work on it there, in front of them, when the Fantasmai web app is open and "Let my assistants use this browser" is on (account menu, **Agents & API**).
+The canvas lives in the user's browser. You work on it there, in front of them, when the Fantasmai web app is open and "Work on my projects here" is on (**Assistants**).
 
 ## Steps
 

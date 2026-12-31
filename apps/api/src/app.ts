@@ -266,7 +266,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     // ── Agents: API keys and MCP ─────────────────────────────────────────────
     // Keys are managed from the user's own session only (apiKeyMayUse refuses these routes to keys).
 
-    app.get("/v1/api-keys", async (c) => c.json({ keys: (await store.listApiKeys(c.get("user").id)).map(apiKeyToContract) }));
+    app.get("/v1/api-keys", async (c) => {
+        const userId = c.get("user").id, [keys, videos] = await Promise.all([store.listApiKeys(userId), services.productions.db.countsByKey(userId)]);
+        return c.json({ keys: keys.map((key) => ({ ...apiKeyToContract(key), videos: videos.get(key.id) ?? 0 })) });
+    });
 
     /** Makes a key. The response is the only time the secret is shown. */
     app.post("/v1/api-keys", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
@@ -301,10 +304,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     /**
      * Revokes a key, or disconnects an app, at once: tokens the app holds stop working here even before the web
-     * app revokes its grant at Supabase Auth. Jobs already started keep running.
+     * app revokes its grant at Supabase Auth. The videos it is making stop, and what is made of them stays; single jobs already started finish.
      */
     app.delete("/v1/api-keys/:id", async (c) => {
-        if (!(await store.revokeApiKey(c.req.param("id"), c.get("user").id))) throw new ApiError("NOT_FOUND");
+        const user = c.get("user"), id = c.req.param("id"), { productions } = services;
+        if (!(await store.revokeApiKey(id, user.id))) throw new ApiError("NOT_FOUND");
+        for (const video of await productions.db.openOfKey(user.id, id)) await productions.stop(user, video.id);
         return c.body(null, 204);
     });
 

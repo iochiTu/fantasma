@@ -10,7 +10,7 @@ declare const __WEB_URL__: string;
 export const BUILT_FOR = typeof __WEB_URL__ === "string" ? __WEB_URL__ : "";
 
 export const openAppInput = {
-    page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work in their browser (\"Let my assistants use this browser\"). library: Assets."),
+    page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work in their browser (\"Work on my projects here\"). library: Assets."),
     project: appProjectIdSchema.optional().describe("Or one project: canvas/…, short/…, story/… or clips/… from list_app_projects"),
     file: z.string().regex(/^m_[0-9a-f]+$/).optional().describe("Or a finished video, picture or sound on this computer (m_…): it opens in the user's own player, not in the web app."),
 };
@@ -62,7 +62,7 @@ export async function openApp({ page, project, file, made }: What, cloud: Pick<C
     if (!await open(link)) return { opened: false, link, next: "The browser couldn't be opened from here. Give the user the link." };
     return {
         opened: true, link,
-        next: made ? "It is open in the user's browser; they may have to sign in first. Ask what they think of it." : page === "assistants" ? "Ask the user to sign in if they aren't, and to turn on \"Let my assistants use this browser\". Then repeat the call that needed it."
+        next: made ? "It is open in the user's browser; they may have to sign in first. Ask what they think of it." : page === "assistants" ? "Ask the user to sign in if they aren't, and to turn on \"Work on my projects here\". Then repeat the call that needed it."
             : cloud ? "The page needs a few seconds. If you work on something there, call list_app_projects now; an answer \"not_open\" with reason \"switched_off\" means page \"assistants\" is needed." : "It is open in the user's browser. They work in it themselves.",
     };
 }

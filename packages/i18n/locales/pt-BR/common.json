@@ -214,7 +214,7 @@
     "description": "Faça vídeos prontos neste computador: curtos, cortes de vídeos longos e edições das suas próprias gravações.",
     "longDescription": "Diga o que você quer em uma frase e o Claude faz o vídeo: olha seus arquivos, transcreve o que é dito, corta, adiciona legendas, títulos e música, e confere o resultado. Tudo roda neste computador, de graça, e nada é enviado. Com uma chave do Fantasmai ele também cria imagens, clipes com IA e vozes novas, que usam seus créditos do Fantasmai.\n\nPrecisa do Google Chrome ou do Microsoft Edge.",
     "keyTitle": "Chave do Fantasmai (opcional)",
-    "keyDescription": "Só para imagens, clipes e vozes novas com IA. Crie uma no app web do Fantasmai: menu da conta, Agentes e API. Deixe em branco para trabalhar de graça com seus próprios vídeos."
+    "keyDescription": "Só para imagens, clipes e vozes novas com IA. Crie uma no app web do Fantasmai: menu, Assistentes. Deixe em branco para trabalhar de graça com seus próprios vídeos."
   },
   "card": {
     "label": "Vídeo do Fantasmai",

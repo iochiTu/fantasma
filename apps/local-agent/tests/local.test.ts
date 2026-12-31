@@ -368,8 +368,8 @@ test("the web app is opened in the user's browser, and no other address", async 
     const opened: string[] = [], open = (works: boolean) => (url: string) => { opened.push(url); return Promise.resolve(works); };
     const canvas = await openApp({ project: "canvas/abc" }, account("https://app.example"), open(true));
     assert.deepEqual([canvas.opened, canvas.link], [true, "https://app.example/canvas/abc"]);
-    assert.match((await openApp({ page: "assistants" }, account("https://app.example"), open(true))).next, /Let my assistants use this browser/);
-    assert.deepEqual(opened, ["https://app.example/canvas/abc", "https://app.example/?assistants=link"]);
+    assert.match((await openApp({ page: "assistants" }, account("https://app.example"), open(true))).next, /Work on my projects here/);
+    assert.deepEqual(opened, ["https://app.example/canvas/abc", "https://app.example/assistants#this-browser"]);
     assert.match((await openApp({}, account("https://app.example"), open(false))).next, /Give the user the link/);
     await assert.rejects(openApp({ page: "home", project: "canvas/abc" }, account("https://app.example"), open(true)), /not several/);
     await assert.rejects(openApp({ project: "../evil" }, account("https://app.example"), open(true)));
@@ -387,7 +387,7 @@ test("the web app is opened in the user's browser, and no other address", async 
     for (const platform of ["darwin", "win32", "linux"] as const) assert.equal(openCommand("https://app.example/?a=1&b=2", platform)[1].at(-1), "https://app.example/?a=1&b=2", "one argument, no shell");
 
     // The server's answer says to give the user a link; here the assistant can open it.
-    assert.match(mayOpenHere({ status: "not_open", reason: "switched_off", link: "https://app.example/?assistants=link", next: "Then repeat." })!, /open_app \{ "page": "assistants" \}.*Then repeat\./);
+    assert.match(mayOpenHere({ status: "not_open", reason: "switched_off", link: "https://app.example/assistants#this-browser", next: "Then repeat." })!, /open_app \{ "page": "assistants" \}.*Then repeat\./);
     assert.match(mayOpenHere({ status: "not_open", reason: "closed", link: "https://app.example/canvas/a-1" })!, /"project": "canvas\/a-1"/);
     assert.equal(mayOpenHere({ status: "not_open", reason: "paused" }), undefined, "the user pressed Stop");
     assert.equal(mayOpenHere({ id: "canvas/a" }), undefined);

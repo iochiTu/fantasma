@@ -1,6 +1,6 @@
 # Redesign: assistants first, tools second
 
-**Approved on 2026-12-30. Releases 1 and 2 are built on `feat/redesign-one-sentence-video`; releases 3 to 5 are not started.**
+**Approved on 2026-12-30. Releases 1 to 3 are built on `feat/redesign-one-sentence-video`; releases 4 and 5 are not started. No lesson has a film yet.**
 Decided: videos from the box are kept in the account, the landing page says "You press post.", and the owner applies for direct posting to
 TikTok and YouTube now. Not in release 1 as built: timing 20 real plans on staging, the Schibsted Grotesk typeface (the system's is used),
 direct posting from the new page, "Add photos" and "See an example" in the box.

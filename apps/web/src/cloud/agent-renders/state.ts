@@ -4,7 +4,7 @@ import type { AgentFilesProgress } from "./files";
 import type { ActiveAgentRender } from "./renderer";
 
 /**
- * "Render agents' videos in this browser": off until the user turns it on, per browser and account, which of their agents'
+ * "Put videos together on this computer": off until the user turns it on, per browser and account, which of their agents'
  * files this browser has (files.ts), and what is being rendered now. Apart from index.ts so screens can show it without loading the renderer.
  */
 
