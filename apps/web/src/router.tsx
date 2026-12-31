@@ -36,6 +36,7 @@ export const router = createBrowserRouter([
             ...(cloudEnabled ? [
                 { path: "/stories/:id?", lazy: async () => ({ Component: (await import("@/cloud/stories/page")).StoriesRoute }) },
                 { path: "/recipes/:id?", lazy: async () => ({ Component: (await import("@/cloud/recipes/page")).RecipesRoute }) },
+                { path: "/projects", lazy: async () => ({ Component: (await import("@/cloud/projects/page")).ProjectsRoute }) },
                 { path: "/made/:id", lazy: async () => ({ Component: (await import("@/cloud/made/page")).MadeRoute }) },
             ] : []),
             { path: "*", element: <NotFound /> },

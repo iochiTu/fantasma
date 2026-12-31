@@ -1204,18 +1204,18 @@ export class Store {
     }
 
     async storyForJob(jobId: string): Promise<string | undefined> {
-        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? String(row.story_id) : undefined;
     }
 
     /** What a story's job was made for: a sheet of a character, say, or a shot's clip. */
     async storyTargetOfJob(jobId: string): Promise<{ storyId: string; target: string; targetId: string } | undefined> {
-        const row = await this.one(this.db, "SELECT story_id, target_kind, target_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT story_id, target_kind, target_id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? { storyId: String(row.story_id), target: String(row.target_kind), targetId: String(row.target_id) } : undefined;
     }
 
     async storyTakeForJob(jobId: string): Promise<string | undefined> {
-        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? String(row.id) : undefined;
     }
 
@@ -1783,14 +1783,14 @@ export class Store {
         const refs = [...storyRefIds(row), ...shots.flatMap((shot) => [shot.keyframe_asset_id, shot.clip_asset_id].filter((id): id is string => typeof id === "string"))];
         const live = refs.length ? new Map((await this.all(sql, "SELECT id, duration_sec FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => [String(asset.id), opt<number>(asset.duration_sec)] as const)) : undefined;
         // on_device: a web app claimed it (device-jobs.ts). A phone's render has the same provider, but a take only once its file is uploaded.
-        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
+        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, t.copied, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
                 j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec,
                 j.provider = $3 AND EXISTS (SELECT 1 FROM job_tasks k WHERE k.job_id = j.id AND k.handle->>'device' IS NOT NULL) AS on_device
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
             LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId, BROWSER_RENDER_PROVIDER);
         // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
-        const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
+        const spent = takes.reduce((sum, take) => sum + (take.copied ? 0 : Number(take.charged_credits ?? 0)), 0);
         const batchRows = await this.all(sql, "SELECT * FROM story_batches WHERE story_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 6", storyId, userId);
         return toStory(row, scenes, shots, live, takesByTarget(takes), spent, batchRows.map((batch) => storyBatchToContract(toStoryBatchRow(batch))));
     }
@@ -1909,6 +1909,15 @@ export class Store {
         await this.run(this.db, "INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
             id, storyId, target, targetId, jobId, iso(this.now()));
         return id;
+    }
+
+    /** Notes finished takes of one story for parts of another one too, which then shows the same files. Nothing is charged for them. */
+    async copyStoryTakes(from: string, to: string, takes: { id: string; targetId: string }[]): Promise<void> {
+        if (!takes.length) return;
+        await this.run(this.db, `INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at, copied)
+            SELECT 'tk_' || gen_random_uuid(), $2, t.target_kind, given.target_id, t.job_id, t.created_at, true
+            FROM unnest($3::text[], $4::text[]) AS given(id, target_id) JOIN story_takes t ON t.id = given.id AND t.story_id = $1`,
+        from, to, takes.map(({ id }) => id), takes.map(({ targetId }) => targetId));
     }
 
     /** The user's stories, the most recently changed first, with their size. */

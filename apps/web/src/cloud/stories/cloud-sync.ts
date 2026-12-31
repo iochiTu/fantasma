@@ -53,6 +53,12 @@ export async function uploadAssetToCloud(localAssetId: string, signal?: AbortSig
     return serverAsset.id;
 }
 
+/** A photo from the user's device, put in the account as it is given (the box's "Add photos"). */
+export async function uploadPhoto(file: Blob): Promise<string> {
+    const blob = await uploadableImage(file);
+    return (await cloudJson("/v1/assets", uploadResponseSchema, { method: "POST", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } })).asset.id;
+}
+
 async function uploadImagesToCloud(localIds: readonly string[], signal?: AbortSignal): Promise<string[]> {
     const out: string[] = [];
     for (const id of localIds) {

@@ -359,5 +359,9 @@
       "title": "Cut-out meme",
       "description": "Characters cut out and put together in one room, with name tags and a “POV” line."
     }
+  },
+  "videoPhotos": {
+    "product": "The product",
+    "subject": "The one in the photos"
   }
 }

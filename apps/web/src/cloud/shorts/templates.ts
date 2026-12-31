@@ -1,5 +1,4 @@
-import { STILL_BEATS, VIDEO_TEMPLATES } from "@fantasmai/contracts";
-import labels from "./script-labels.json";
+import { STILL_BEATS, VIDEO_TEMPLATES, scriptLabels } from "@fantasmai/contracts";
 import { makeShortProject, newShortShot, type ShortCharacter, type ShortProject } from "./store";
 
 /** What each looks and sounds like is shared with the assistants' plan_video (contracts video-templates.ts); the example texts are ours. */
@@ -60,7 +59,7 @@ export function composeTemplate(id: TemplateId, draft: ReturnType<typeof templat
             },
         };
     });
-    const words = labels[project.contentLocale as keyof typeof labels] ?? labels.en;
+    const words = scriptLabels(project.contentLocale);
     const scriptText = shots.map((shot, i) => [
         `${words.heading[0]} ${i + 1}`,
         `${words.visual[0]}: ${shot.prompt}`,

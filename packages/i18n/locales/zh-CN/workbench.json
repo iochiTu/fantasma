@@ -2099,25 +2099,36 @@
     },
     "backup": {
       "title": "备份与恢复",
-      "intro": "你的画布、故事及其文件只保存在这个浏览器中。清除网站数据或丢失这台电脑都会导致它们丢失，请定期导出。",
+      "intro": "你在编辑器里做的内容只保存在此浏览器中：短片、故事、剪辑、文字稿、画布、图片对话及其文件。清除网站数据或丢失这台电脑就会失去它们，所以请不时备份。在输入框里要求制作的视频保存在你的账户中。",
       "storageTitle": "这个浏览器",
       "usage": "已用 {{used}}，可用 {{quota}}",
       "persisted": "即使空间不足，浏览器也会保留你的作品。",
       "notPersisted": "空间不足时，浏览器可能会清除你的作品。",
-      "exportTitle": "导出",
+      "exportTitle": "备份",
       "exportCanvases": "导出画布",
       "exportLibrary": "导出资产",
       "exportStories": "导出故事",
-      "exportHint": "每次导出都会下载一个 .zip 文件，请保存在安全的地方，例如另一块硬盘。",
+      "exportHint": "每一项会下载单独的 .zip 文件。",
       "exportFailed": "导出失败，请重试。",
       "restoreTitle": "恢复",
       "restore": "选择备份文件…",
       "restoring": "正在恢复…",
-      "restoreHint": "打开在这里或在画布、资产页面导出的 .zip 文件（画布、资产或故事）。",
+      "restoreHint": "恢复缺少的内容。已有的内容保持不变。",
       "restoredFiles_other": "已恢复 {{count}} 个文件。",
       "restoredCanvases_other": "已恢复 {{count}} 个画布。",
       "restoredStories_other": "已恢复 {{count}} 个故事。",
-      "restoreFailed": "这个文件不是本应用能读取的备份。"
+      "restoreFailed": "这个文件不是本应用能读取的备份。",
+      "exportEverything": "备份全部",
+      "packing": "正在打包…",
+      "everythingHint": "一个包含全部内容的 .zip 文件。请保存在安全的地方，例如另一块硬盘。",
+      "onlyPart": "或只导出一部分：",
+      "saved": "备份已保存到下载文件夹。",
+      "missing_other": "备份已保存到下载文件夹，但有 {{count}} 项无法读取，未包含在内。",
+      "restoredAll": "已恢复：{{projects}}，{{files}}。",
+      "countProjects_other": "{{count}} 个项目",
+      "countFiles_other": "素材库中的 {{count}} 个文件",
+      "nothingMissing": "没有缺少的内容：全部都已在这里。",
+      "lost_other": "备份中有 {{count}} 项无法读取。"
     },
     "otherAccount": {
       "title": "这个浏览器中有其他账户的作品",
@@ -3483,7 +3494,6 @@
       "saving": "正在保存…",
       "postIt": "去发布",
       "changed": "我们不得不改动的地方",
-      "changeHow": "要修改已完成的视频，可以告诉你的助手，或打开副本自己编辑。",
       "who": {
         "title": "谁做了什么",
         "idea": "创意",
@@ -3493,7 +3503,8 @@
         "cost": "已用积分",
         "you": "你",
         "youIn": "你，在 {{where}} 中",
-        "costOf": "{{credits}}，其中编写方案 {{writing}}"
+        "costOf": "{{credits}}，其中编写方案 {{writing}}",
+        "pasted": "你粘贴的"
       },
       "more": {
         "title": "更多",
@@ -3536,7 +3547,68 @@
       "done": {
         "title": "视频做好了",
         "needs": "你的视频需要你确认"
-      }
+      },
+      "change": {
+        "title": "改一改",
+        "press": "点一下想改的镜头。",
+        "selected": "已选",
+        "what": "镜头 {{number}} 要改什么？",
+        "how": {
+          "picture": "换一张画面",
+          "words": "换一句话",
+          "move": "让它动起来",
+          "leave": "去掉这个镜头"
+        },
+        "note": "想要哪里不一样？",
+        "noteExample": "更暗一些，改成夜晚。也可以不填。",
+        "whole": "整个视频",
+        "wholeNote": "换声音会重新朗读每一句，换风格会重新画每一张画面。",
+        "asIs": "保持不变",
+        "voice": {
+          "label": "声音"
+        },
+        "music": {
+          "label": "音乐",
+          "none": "不要音乐"
+        },
+        "captions": {
+          "label": "字幕",
+          "off": "不要字幕",
+          "viral": "又大又粗",
+          "karaoke": "逐词亮起",
+          "drama": "电影感",
+          "minimal": "小而安静"
+        },
+        "look": {
+          "label": "画面风格",
+          "cinematic": "电影",
+          "documentary": "纪录片",
+          "bright": "明亮干净",
+          "anime": "动漫",
+          "cartoon": "3D 卡通",
+          "watercolor": "水彩"
+        },
+        "price": "看看价格",
+        "oneStays": "至少要留一个镜头。",
+        "aPicture": "改一张画面",
+        "failed": "改这些镜头",
+        "more": "再改别的",
+        "versions": "这个视频的版本",
+        "version": "版本 {{version}}",
+        "stays": "版本 {{version}} 保持不变。",
+        "changes_other": "版本 {{version}}：改动 {{count}} 个镜头，其余不变。",
+        "together": "版本 {{version}}：不重做任何镜头，只是重新合成。",
+        "most": "最多 {{credits}}。",
+        "make": "制作版本 {{version}} · {{credits}}",
+        "notNow": "先不做",
+        "todo": {
+          "picture": "新画面",
+          "voice": "新配音",
+          "clip": "新 AI 片段"
+        }
+      },
+      "fromPhotos": "我们会根据你的照片画新的画面。细节可能有出入，发布前请检查。",
+      "photosCheck": "发布前看看：和你的照片像吗？"
     },
     "box": {
       "title": "视频要讲什么？",
@@ -3571,7 +3643,7 @@
         "tip": "三个小技巧："
       },
       "tooShort": "再多说一点：讲什么，给谁看？",
-      "consent": "你输入的文字会发送给制作视频的 AI 公司：{{companies}}。它们只用来为你生成结果。",
+      "consent": "你写的内容和添加的照片会发给制作视频的 AI 公司：{{companies}}。它们只用来生成你的结果。",
       "privacy": "隐私政策",
       "agreeWrite": "同意并编写方案",
       "write": "编写方案",
@@ -3597,7 +3669,32 @@
         "plan": "查看方案",
         "pictures": "查看"
       },
-      "editors": "或者自己一步步制作"
+      "editors": "或者自己一步步制作",
+      "photos": {
+        "add": "添加照片",
+        "photo": "照片 {{number}}",
+        "remove": "移除照片 {{number}}",
+        "tooMany_other": "最多添加 {{count}} 张照片。"
+      },
+      "paste": {
+        "link": "粘贴别的聊天写的脚本",
+        "title": "让 ChatGPT 写，在这里制作",
+        "intro": "由你自己的聊天助手来写，在这里不收费。",
+        "copy": "复制请求并打开 ChatGPT",
+        "anyChat": "Claude、Gemini 或其他聊天也可以：把请求粘贴过去就行。",
+        "copied": "已复制。粘贴到聊天里，再把回答带回来。",
+        "answer": "把回答粘贴到这里",
+        "found_other": "找到 {{count}} 个镜头。",
+        "none": "没有找到镜头。每个镜头都需要一行写明要说的话。",
+        "tooMany_other": "最多 {{count}} 个镜头，请缩短脚本。",
+        "byHand": "自己修改",
+        "writeIt": "让 Fantasmai 根据它来写 · 约 {{credits}}",
+        "make": "就用这个做计划",
+        "agreeMake": "同意并用这个做计划",
+        "back": "返回",
+        "free": "没有撰写费用：你的文字会原样使用。",
+        "request": "请用{{language}}写一个约{{seconds}}的短视频脚本。内容：\n{{about}}\n\n请严格按下面的格式回答，前后不要加任何内容：\n\n标题：视频标题\n\n镜头1\n画面：画面里有什么\n旁白：要说的话，一两句短句\n\n镜头2\n画面：画面里有什么\n旁白：要说的话\n\n后面以此类推。每个镜头约 5 秒，所有要说的话朗读出来不能超过{{seconds}}。"
+      }
     },
     "recipes": {
       "title": "配方",
@@ -3671,6 +3768,75 @@
         "3d-explainer": "用 Fantasmai 做一条简短的 3D 讲解视频：钥匙是怎样打开锁的，把锁剖开，让我们看到里面的弹子。按它指南里的 3D 配方来做。",
         "ranking": "用 Fantasmai 做一个最搞笑的五只山羊排行榜，用可以自由使用的真实视频。按它指南里的排行榜配方来做。",
         "cut-out-meme": "用 Fantasmai 做一条抠图表情包视频：“POV：打开一包薯片”，一个厨房里有四只动物。按它指南里的抠图配方来做。"
+      }
+    },
+    "projects": {
+      "title": "项目",
+      "all": "所有项目",
+      "search": "搜索你的项目",
+      "show": "显示",
+      "filter": {
+        "all": "全部",
+        "needs": "等你回答",
+        "making": "制作中",
+        "finished": "已完成",
+        "posted": "已发布"
+      },
+      "kindLabel": "项目类型",
+      "everything": "所有类型",
+      "kinds": {
+        "video": "视频",
+        "short": "短片",
+        "story": "故事",
+        "clips": "长视频剪辑",
+        "transcript": "文字稿",
+        "canvas": "画布",
+        "pictures": "图片对话"
+      },
+      "kind": {
+        "video": "视频",
+        "short": "短片",
+        "story": "故事",
+        "clips": "剪辑",
+        "transcript": "文字稿",
+        "canvas": "画布",
+        "pictures": "图片对话"
+      },
+      "state": {
+        "plan": "计划已就绪",
+        "making": "制作中",
+        "needs": "等你回答",
+        "finished": "已完成",
+        "posted": "已发布",
+        "unfinished": "未完成",
+        "stopped": "已停止"
+      },
+      "place": {
+        "account": "在你的账户中",
+        "browser": "仅在此浏览器中",
+        "both": "在你的账户和此浏览器中"
+      },
+      "versions_other": "{{count}} 个版本",
+      "onlyHere_other": "有 {{count}} 个项目只存在于此浏览器中。清除浏览器数据后就没有了。",
+      "backUp_other": "备份它们",
+      "accountUnread": "无法读取你的账户，因此只显示此浏览器中的项目。",
+      "loading": "正在查找你的项目",
+      "empty": "这里还什么都没有。你的第一个视频从一句话开始。",
+      "write": "写下来",
+      "noneFound": "没有符合的项目。",
+      "untitled": "未命名",
+      "more": "{{title}} 的更多操作",
+      "name": "名称",
+      "open": "打开",
+      "openCopy": "打开此浏览器中的副本",
+      "copy": "复制到我的账户",
+      "copied": "已复制到你的账户。",
+      "delete": {
+        "title": "删除“{{title}}”？",
+        "body": "此操作无法撤销。",
+        "versions_other": "全部 {{count}} 个版本都会被删除。",
+        "browser": "仅从此浏览器删除",
+        "both": "全部删除"
       }
     }
   },

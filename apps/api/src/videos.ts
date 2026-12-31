@@ -1,5 +1,5 @@
 import {
-    MAX_WAIT_SEC, chooseClips, clipsToMake, createVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
+    MAX_WAIT_SEC, VIDEO_LOOKS, changeVideoRequestSchema, chooseClips, clipsToMake, createVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
     storyImageModel, storySpeechModel, storyVideoModel, updateVideoSchema, voicesToMake,
     type ModelCatalogEntry, type ProductionPlan, type Shot, type StoryRecord, type Video, type VideoShot, type VideosResponse,
 } from "@fantasmai/contracts";
@@ -18,7 +18,7 @@ import type { StoryEdits } from "./story-edits";
  * whoever started them. The work is ProductionService's, the same as for assistants; here it is said in facts, not in sentences.
  */
 
-type Deps = { store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; productions: ProductionService; brands: Pick<BrandService, "get"> };
+type Deps = { store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; productions: ProductionService; brands: Pick<BrandService, "get">; photos: boolean };
 
 /** Until enough scripts were written to know better. */
 const USUAL_WRITING_CREDITS = 5;
@@ -45,6 +45,9 @@ function playsAs(shot: Shot, plan: ProductionPlan, clips: ReadonlySet<string>): 
     return shot.clipAssetId || plan.ownShotIds.includes(shot.id) ? "own" : "picture";
 }
 
+/** Where a shot's words are: said by somebody in it, or by the narrator. */
+const lineField = (shot: Shot | undefined) => shot?.dialogue?.trim() && !shot.voiceover?.trim() ? "dialogue" : "voiceover";
+
 export class VideoService {
     constructor(private readonly deps: Deps) {}
 
@@ -58,9 +61,31 @@ export class VideoService {
 
     async create(user: UserRow, input: unknown, { locale, requestKey }: { locale: string; requestKey?: string }): Promise<ProductionRow> {
         if (!requestKey) throw new ApiError("VALIDATION_FAILED", { "Idempotency-Key": ["required"] });
-        const request = createVideoSchema.parse(input);
-        // The cheapest version first: the user sees what the others cost, and chooses.
-        return this.deps.productions.plan(user, { ...request, version: "pictures" }, { locale, requestKey });
+        const { script, ...request } = createVideoSchema.parse(input);
+        if (request.photos?.length && !this.deps.photos) throw new ApiError("VALIDATION_FAILED", { photos: ["not_offered"] });
+        // The cheapest version first: the user sees what the others cost, and chooses. A pasted script is used as it is, so nothing is written or charged.
+        return this.deps.productions.plan(user, {
+            ...request, photos: request.photos?.length ? request.photos : undefined, version: "pictures",
+            ...(script ? { script: { title: script.title || undefined, scenes: [{ shots: script.shots.map(({ shows, line }) => ({ description: shows || line, voiceover: line || undefined })) }] } } : {}),
+        }, { locale, requestKey, ...(script ? { pasted: true as const } : {}) });
+    }
+
+    /**
+     * What the user pointed at. A finished video stays as it is, and a new version of it is planned; another one is planned again itself.
+     * Nothing is made before that is started, so the answer says what it costs (goOn).
+     */
+    async change(user: UserRow, id: string, input: unknown, { locale, requestKey }: { locale: string; requestKey?: string }): Promise<ProductionRow> {
+        if (!requestKey) throw new ApiError("VALIDATION_FAILED", { "Idempotency-Key": ["required"] });
+        const { shots, look, ...settings } = changeVideoRequestSchema.parse(input), { productions, stories } = this.deps;
+        const row = await this.row(user.id, id), known = videoShots(await stories.get(user.id, row.storyId));
+        if (shots && known.every((shot) => shots.some((item) => item.id === shot.id && item.leaveOut))) throw new ApiError("VALIDATION_FAILED", { shots: ["none_left"] });
+        return productions.change(user, {
+            id: row.id, ...settings, ...(row.status === "done" ? { copy: true } : {}), ...(look ? { look: { preset: VIDEO_LOOKS[look] } } : {}),
+            shots: shots?.map(({ id: shot, redraw, line, move, leaveOut }) => leaveOut ? { shot, remove: true } : {
+                shot, ...(redraw === undefined ? {} : { redo: "picture", ...(redraw ? { note: redraw } : {}) }), ...(move ? { animate: true } : {}),
+                ...(line === undefined ? {} : { [lineField(known.find((item) => item.id === shot))]: line }),
+            }),
+        }, { locale, requestKey });
     }
 
     async start(user: UserRow, id: string, input: unknown, locale: string): Promise<ProductionRow> {
@@ -81,10 +106,10 @@ export class VideoService {
         if (shots?.length) {
             // Once parts are made, a change has a price: that is agreed to first (change_video).
             if (row.status !== "planned") throw new ApiError("VALIDATION_FAILED", { shots: ["not_a_plan"] });
-            const known = new Map(storyShots(await stories.get(user.id, row.storyId)).map((shot) => [shot.id, shot]));
+            const known = storyShots(await stories.get(user.id, row.storyId));
             row = await productions.change(user, {
                 id: row.id,
-                shots: shots.map(({ id: shot, shows, line }) => ({ shot, description: shows, ...(line === undefined ? {} : { [known.get(shot)?.dialogue?.trim() && !known.get(shot)?.voiceover?.trim() ? "dialogue" : "voiceover"]: line }) })),
+                shots: shots.map(({ id: shot, shows, line }) => ({ shot, description: shows, ...(line === undefined ? {} : { [lineField(known.find((item) => item.id === shot))]: line }) })),
             }, { locale });
         }
         if (title) await edits.updateSettings(user, row.storyId, { title });
@@ -116,9 +141,10 @@ export class VideoService {
         const { plan, state } = row, models = catalog.publicEntries();
         const story = await stories.get(user.id, row.storyId), shots = videoShots(story);
         const last = finishedVideo(state);
-        const [usage, balance, names, brand, pictures, finished] = await Promise.all([
-            store.productionUsage(row.id), store.balance(user.id), productions.db.keyNames(user.id, [row.madeByKeyId, state.agreed?.keyId]), brands.get(user.id),
+        const [usage, balance, names, brand, pictures, finished, copies] = await Promise.all([
+            store.productionUsage(row.id), store.balance(user.id), productions.db.keyNames(user.id, [row.madeByKeyId, state.agreed?.keyId, plan.scriptKeyId]), brands.get(user.id),
             store.assetsByIds(user.id, shots.flatMap((shot) => shot.keyframeAssetId ?? [])), last?.jobId ? store.assetsForJobs([last.jobId]) : Promise.resolve([] as AssetRow[]),
+            productions.db.versions(user.id, plan.versionOf ?? row.id),
         ]);
         const signed = new Map(await Promise.all(pictures.map(async (asset) => [asset.id, await assetToContract(asset, sign)] as const)));
         const file = finished[0] ? await assetToContract(finished[0], sign) : undefined;
@@ -128,6 +154,8 @@ export class VideoService {
         const written = !state.writing && shots.length > 0, open = written && row.status !== "running" && row.status !== "done";
         const price = (of: ProductionPlan) => { const found = open ? productionPrice(story, of, models) : null; return found && { credits: found.total, maxCredits: Math.max(1, spent + found.total) }; };
         const goOn = price(plan), stills = price({ ...plan, clipShotIds: [] });
+        const todo = open ? [["picture", picturesToMake(story, plan)], ["voice", voicesToMake(story)], ["clip", clipsToMake(story, plan)]] as const : [];
+        const missing = (shot: Shot) => { const kinds = todo.flatMap(([kind, list]) => list.some((item) => item.id === shot.id) ? kind : []); return kinds.length ? { todo: kinds } : {}; };
         const gaveUp = (shot: Shot) => {
             const code = (["picture", "clip"] as const).map((kind) => state.parts[`${kind}:${shot.id}`]?.gaveUp).find(Boolean);
             return code ? { failed: code === "MODERATION_BLOCKED" ? "refused" as const : "failed" as const } : {};
@@ -142,7 +170,7 @@ export class VideoService {
                 return {
                     id: shot.id, seconds: Math.round(lengths[index]! * 10) / 10, shows: shot.description, ...(line ? { line } : {}), ...(!shot.voiceover?.trim() && shot.dialogue?.trim() ? { dialogue: true } : {}),
                     as: playsAs(shot, plan, clips),
-                    ...(picture ? { picture } : {}), ...gaveUp(shot),
+                    ...(picture ? { picture } : {}), ...gaveUp(shot), ...missing(shot),
                 };
             }),
             made: {
@@ -153,6 +181,11 @@ export class VideoService {
             spent, writingCredits: state.draftCredits,
             ...(state.agreed ? { agreed: { credits: state.agreed.credits, at: state.agreed.at, ...(state.agreed.keyId ? { where: names.get(state.agreed.keyId) ?? "" } : {}) } } : {}),
             ...(row.madeByKeyId ? { askedIn: names.get(row.madeByKeyId) ?? "" } : {}),
+            ...(plan.pasted ? { pasted: true } : {}), ...(plan.scriptKeyId ? { scriptIn: names.get(plan.scriptKeyId) ?? "" } : {}), ...(plan.fromPhotos ? { fromPhotos: true } : {}),
+            number: plan.versionNumber ?? 1,
+            copies: copies.length < 2 ? [] : copies.map((copy) => ({
+                id: copy.id, storyId: copy.storyId, number: copy.plan.versionNumber ?? 1, status: copy.status, finished: Boolean(finishedVideo(copy.state)), ...(copy.plan.inLanguage ? { language: copy.plan.inLanguage } : {}),
+            })),
             writtenHere: Boolean(plan.writtenHere), long: written && !serverCanJoin(story, plan, models),
             // Videos from before there were codes have sentences in English, which say nothing to most people.
             warnings: state.warnings.filter((warning) => typeof warning !== "string"),
@@ -196,9 +229,10 @@ export class VideoService {
                     id: row.id, storyId: row.storyId, title: story?.title || story?.idea.slice(0, 80) || "", status: row.status, step: row.step, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}),
                     ...(row.madeByKeyId ? { askedIn: names.get(row.madeByKeyId) ?? "" } : {}), marks: row.marks, createdAt: row.createdAt, updatedAt: row.updatedAt,
                     ...(key ? { coverUrl: (await sign(key)).url } : {}), finished: Boolean(finishedVideo(row.state)),
+                    number: row.plan.versionNumber ?? 1, ...(row.plan.versionOf ? { versionOf: row.plan.versionOf } : {}),
                 };
             })),
-            companies: this.companies(models), usual: { writing: writing ?? USUAL_WRITING_CREDITS, ...(usualPictures ? { pictures: usualPictures } : {}) },
+            photos: this.deps.photos, companies: this.companies(models), usual: { writing: writing ?? USUAL_WRITING_CREDITS, ...(usualPictures ? { pictures: usualPictures } : {}) },
         };
     }
 

@@ -2150,28 +2150,43 @@
     },
     "backup": {
       "title": "Back up and restore",
-      "intro": "Your canvases, stories and their files are kept only in this browser. Clearing site data or losing this computer loses them, so export them now and then.",
+      "intro": "What you make in the editors is kept only in this browser: Shorts, stories, clips, transcripts, canvases, picture conversations and their files. Clearing site data or losing this computer loses them, so back them up now and then. Videos you ask for in the box are in your account.",
       "storageTitle": "This browser",
       "usage": "{{used}} used, {{quota}} available",
       "persisted": "The browser keeps your work even when space runs low.",
       "notPersisted": "The browser may clear your work when space runs low.",
-      "exportTitle": "Export",
+      "exportTitle": "Back up",
       "exportCanvases": "Export canvases",
       "exportLibrary": "Export assets",
       "exportStories": "Export stories",
-      "exportHint": "Each export downloads a .zip file. Keep it somewhere safe, such as another drive.",
+      "exportHint": "Each of these downloads its own .zip file.",
       "exportFailed": "Export failed. Try again.",
       "restoreTitle": "Restore",
       "restore": "Choose a backup file…",
       "restoring": "Restoring…",
-      "restoreHint": "Opens a canvases, assets or stories .zip exported here, or from the Canvases or Assets page.",
+      "restoreHint": "Puts back what is missing. What is here already stays as it is.",
       "restoredFiles_one": "Restored {{count}} file.",
       "restoredFiles_other": "Restored {{count}} files.",
       "restoredCanvases_one": "Restored {{count}} canvas.",
       "restoredCanvases_other": "Restored {{count}} canvases.",
       "restoredStories_one": "Restored {{count}} story.",
       "restoredStories_other": "Restored {{count}} stories.",
-      "restoreFailed": "That file isn't a backup this app can read."
+      "restoreFailed": "That file isn't a backup this app can read.",
+      "exportEverything": "Back up everything",
+      "packing": "Putting it together…",
+      "everythingHint": "One .zip file with all of it. Keep it somewhere safe, such as another drive.",
+      "onlyPart": "Or only a part:",
+      "saved": "The backup is in your downloads.",
+      "missing_one": "The backup is in your downloads, but {{count}} item couldn't be read and isn't in it.",
+      "missing_other": "The backup is in your downloads, but {{count}} items couldn't be read and aren't in it.",
+      "restoredAll": "Restored: {{projects}}, {{files}}.",
+      "countProjects_one": "{{count}} project",
+      "countProjects_other": "{{count}} projects",
+      "countFiles_one": "{{count}} file in the Library",
+      "countFiles_other": "{{count}} files in the Library",
+      "nothingMissing": "Nothing was missing: all of it is here already.",
+      "lost_one": "{{count}} item in the backup couldn't be read.",
+      "lost_other": "{{count}} items in the backup couldn't be read."
     },
     "otherAccount": {
       "title": "This browser has another account's work",
@@ -3552,7 +3567,6 @@
       "saving": "Saving…",
       "postIt": "Post it",
       "changed": "What we had to change",
-      "changeHow": "To change a finished video, tell your assistant, or open a copy to edit yourself.",
       "who": {
         "title": "Who did what",
         "idea": "Idea",
@@ -3562,7 +3576,8 @@
         "cost": "Credits used",
         "you": "You",
         "youIn": "You, in {{where}}",
-        "costOf": "{{credits}}, of which {{writing}} for writing the plan"
+        "costOf": "{{credits}}, of which {{writing}} for writing the plan",
+        "pasted": "Pasted by you"
       },
       "more": {
         "title": "More",
@@ -3605,7 +3620,69 @@
       "done": {
         "title": "Your video is ready",
         "needs": "Your video needs your answer"
-      }
+      },
+      "change": {
+        "title": "Change something",
+        "press": "Press the shots you want to change.",
+        "selected": "Selected",
+        "what": "What should change in shot {{number}}?",
+        "how": {
+          "picture": "Another picture",
+          "words": "Other words",
+          "move": "Make it move",
+          "leave": "Leave it out"
+        },
+        "note": "What should be different?",
+        "noteExample": "Darker, at night. You can leave this empty.",
+        "whole": "The whole video",
+        "wholeNote": "Another voice reads every line again. Another look draws every picture again.",
+        "asIs": "As it is",
+        "voice": {
+          "label": "Voice"
+        },
+        "music": {
+          "label": "Music",
+          "none": "No music"
+        },
+        "captions": {
+          "label": "Captions",
+          "off": "No captions",
+          "viral": "Big and bold",
+          "karaoke": "Word by word",
+          "drama": "Like a film",
+          "minimal": "Small and quiet"
+        },
+        "look": {
+          "label": "Look",
+          "cinematic": "Film",
+          "documentary": "Documentary",
+          "bright": "Bright and clean",
+          "anime": "Anime",
+          "cartoon": "3D cartoon",
+          "watercolor": "Watercolor"
+        },
+        "price": "See the price",
+        "oneStays": "One shot has to stay.",
+        "aPicture": "Change a picture",
+        "failed": "Change those shots",
+        "more": "Change something else",
+        "versions": "Versions of this video",
+        "version": "Version {{version}}",
+        "stays": "Version {{version}} stays as it is.",
+        "changes_one": "Version {{version}}: {{count}} shot changes, the rest stays.",
+        "changes_other": "Version {{version}}: {{count}} shots change, the rest stays.",
+        "together": "Version {{version}}: no shot is made again. It is only put together anew.",
+        "most": "{{credits}} at most.",
+        "make": "Make version {{version}} · {{credits}}",
+        "notNow": "Not now",
+        "todo": {
+          "picture": "New picture",
+          "voice": "New voice line",
+          "clip": "New AI clip"
+        }
+      },
+      "fromPhotos": "We draw new pictures from your photos. Details can differ, so check them before you post.",
+      "photosCheck": "Before you post: does it look like your photos?"
     },
     "box": {
       "title": "What should the video be about?",
@@ -3640,7 +3717,7 @@
         "tip": "Three tips for "
       },
       "tooShort": "Tell me a little more: what is it about, and who is it for?",
-      "consent": "Your words go to the AI companies that make the video: {{companies}}. They use them only to make your result.",
+      "consent": "What you write and add goes to the AI companies that make the video: {{companies}}. They use it only to make your result.",
       "privacy": "Privacy Policy",
       "agreeWrite": "Agree and write the plan",
       "write": "Write the plan",
@@ -3667,7 +3744,35 @@
         "plan": "Look at the plan",
         "pictures": "Look"
       },
-      "editors": "Or make it yourself, step by step"
+      "editors": "Or make it yourself, step by step",
+      "photos": {
+        "add": "Add photos",
+        "photo": "Photo {{number}}",
+        "remove": "Remove photo {{number}}",
+        "tooMany_one": "At most {{count}} photo fits.",
+        "tooMany_other": "At most {{count}} photos fit."
+      },
+      "paste": {
+        "link": "Paste a script from another chat",
+        "title": "Let ChatGPT write, make it here",
+        "intro": "Your own chat writes the words. They cost nothing here.",
+        "copy": "Copy the request and open ChatGPT",
+        "anyChat": "Claude, Gemini or any other chat works too: paste the request there.",
+        "copied": "Copied. Paste it into the chat, then come back with its answer.",
+        "answer": "Paste the answer here",
+        "found_one": "I found {{count}} shot.",
+        "found_other": "I found {{count}} shots.",
+        "none": "I found 0 shots. Each shot needs a line that says what is spoken.",
+        "tooMany_one": "At most {{count}} shot fits. Shorten the script.",
+        "tooMany_other": "At most {{count}} shots fit. Shorten the script.",
+        "byHand": "Fix it by hand",
+        "writeIt": "Let Fantasmai write it from this · about {{credits}}",
+        "make": "Make this my plan",
+        "agreeMake": "Agree and make this my plan",
+        "back": "Back",
+        "free": "No writing cost: your words are used as they are.",
+        "request": "Write the script of a short video, about {{seconds}} long, in {{language}}. It is about:\n{{about}}\n\nAnswer in exactly this form, with nothing before or after it:\n\nTitle: the title\n\nShot 1\nPicture: what the picture shows\nSays: what is spoken, one or two short sentences\n\nShot 2\nPicture: what the picture shows\nSays: what is spoken\n\nGo on like this. A shot lasts about 5 seconds, and everything that is spoken must fit into {{seconds}} when read aloud."
+      }
     },
     "recipes": {
       "title": "Recipes",
@@ -3742,6 +3847,79 @@
         "cut-out-meme": "With Fantasmai, make a cut-out meme: “POV: opening a bag of chips”, with four animals in one kitchen. Follow the cut-out recipe in its guide."
       },
       "shortened": "shortened and cropped"
+    },
+    "projects": {
+      "title": "Projects",
+      "all": "All projects",
+      "search": "Search your projects",
+      "show": "Show",
+      "filter": {
+        "all": "All",
+        "needs": "Needs your answer",
+        "making": "Being made",
+        "finished": "Finished",
+        "posted": "Posted"
+      },
+      "kindLabel": "Kind of project",
+      "everything": "Everything",
+      "kinds": {
+        "video": "Videos",
+        "short": "Shorts",
+        "story": "Stories",
+        "clips": "Clips from long videos",
+        "transcript": "Transcripts",
+        "canvas": "Canvases",
+        "pictures": "Picture conversations"
+      },
+      "kind": {
+        "video": "Video",
+        "short": "Short",
+        "story": "Story",
+        "clips": "Clips",
+        "transcript": "Transcript",
+        "canvas": "Canvas",
+        "pictures": "Picture conversation"
+      },
+      "state": {
+        "plan": "The plan is ready",
+        "making": "Being made",
+        "needs": "Needs your answer",
+        "finished": "Finished",
+        "posted": "Posted",
+        "unfinished": "Not finished",
+        "stopped": "Stopped"
+      },
+      "place": {
+        "account": "In your account",
+        "browser": "Only in this browser",
+        "both": "In your account and this browser"
+      },
+      "versions_one": "{{count}} version",
+      "versions_other": "{{count}} versions",
+      "onlyHere_one": "{{count}} project exists only in this browser. If you clear it, it is gone.",
+      "onlyHere_other": "{{count}} projects exist only in this browser. If you clear it, they are gone.",
+      "backUp_one": "Back it up",
+      "backUp_other": "Back them up",
+      "accountUnread": "Your account couldn't be read, so only this browser's projects are shown.",
+      "loading": "Looking for your projects",
+      "empty": "Nothing here yet. Your first video starts with one sentence.",
+      "write": "Write it",
+      "noneFound": "No project matches.",
+      "untitled": "Untitled",
+      "more": "More for {{title}}",
+      "name": "Name",
+      "open": "Open",
+      "openCopy": "Open the copy in this browser",
+      "copy": "Copy to my account",
+      "copied": "Copied to your account.",
+      "delete": {
+        "title": "Delete “{{title}}”?",
+        "body": "This can't be undone.",
+        "versions_one": "Its version is deleted too.",
+        "versions_other": "All {{count}} versions are deleted.",
+        "browser": "Only in this browser",
+        "both": "Delete everywhere"
+      }
     }
   },
   "agent": {

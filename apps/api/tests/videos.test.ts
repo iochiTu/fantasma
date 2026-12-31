@@ -7,6 +7,15 @@ import { setup, type Setup } from "./helpers.ts";
 
 /** The user's own pages for whole videos (/v1/videos, videos.ts): one sentence, one price, one video, whoever asked. */
 
+/** A PNG signature and IHDR header: enough to be recognized and measured. */
+const PNG = (() => {
+    const bytes = Buffer.alloc(64);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(bytes);
+    bytes.write("IHDR", 12, "ascii");
+    bytes.writeUInt32BE(400, 16);
+    bytes.writeUInt32BE(160, 20);
+    return new Uint8Array(bytes);
+})();
 const SCENES = ["The bees", "The smoke"];
 /** A text model that is paid for: an outline of two scenes, then two shots for each. `hold` keeps an answer back until it is let go. */
 function writer({ hold, fail }: { hold?: (n: number) => Promise<void> | undefined; fail?: (n: number) => boolean } = {}): ChatProvider & { requests: ChatRequest[] } {
@@ -239,4 +248,104 @@ test("the routes are the user's own: no key, and nobody else", async () => {
     for (const [method, path] of [["GET", ""], ["PATCH", ""], ["DELETE", ""], ["POST", "/start"], ["POST", "/stop"]] as const) {
         assert.equal((await s.call(`/v1/videos/${id}${path}`, { method, user: "mallory", ...(method === "GET" || method === "DELETE" ? {} : { body: "{}" }) })).status, 404, `${method} ${path}`);
     }
+});
+
+/** A finished video of pictures and lines, as an assistant had it made. */
+async function finished(options: Parameters<typeof agent>[0] = {}) {
+    const a = await agent(options);
+    const plan = await a.call("plan_video", { ...short, version: "pictures" });
+    await a.call("start_video", { id: plan.video.id, maxCredits: plan.price!.total });
+    await a.settle(plan.video.id);
+    a.media.tasks.length = 0;
+    return { ...a, first: await read(a.s, plan.video.id) };
+}
+const change = (s: Setup, id: string, body: unknown, key = "change") => s.call(`/v1/videos/${id}/change`, { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": key } });
+
+test("changing shot 2 of a finished video pays for that picture and the joining, and version 1 still plays", async () => {
+    const { s, me, first, spent, media } = await finished(), before = await spent();
+    const next = await video(await change(s, first.id, { shots: [{ id: first.shots[1]!.id, redraw: "darker, at night" }] }));
+    assert.deepEqual([next.status, next.number, next.title, next.askedIn, next.scriptIn], ["planned", 2, first.title, undefined, "Claude"]);
+    assert.deepEqual(next.shots.map(({ todo }) => todo), [undefined, ["picture"], undefined, undefined], "no line is read again");
+    assert.equal(next.goOn!.credits, 8 + 2 * Math.ceil(next.lengthSec / 10), "a picture, and the server's joining");
+    assert.deepEqual(next.copies.map(({ number, storyId, finished: made }) => [number, storyId, made]), [[1, first.storyId, true], [2, next.storyId, false]]);
+    assert.equal(await spent(), before, "nothing is charged before it is agreed to");
+    assert.equal((await s.services.stories.get(me.user.id, next.storyId)).spentCredits ?? 0, 0, "what the first one cost isn't counted again");
+
+    await video(await s.post(`/v1/videos/${next.id}/start`, { maxCredits: next.goOn!.maxCredits }));
+    const done = await until(s, next.id, ({ status }) => status !== "running");
+    assert.equal(done.status, "done", JSON.stringify(done));
+    assert.equal(media.tasks.length, 1);
+    assert.equal(await spent() - before, done.spent);
+    assert.ok(done.spent <= next.goOn!.credits);
+    const again = await read(s, first.id);
+    assert.deepEqual([again.status, again.file?.id, again.shots.map((item) => item.picture?.id)], ["done", first.file!.id, first.shots.map((item) => item.picture?.id)]);
+    assert.notEqual(done.file!.id, first.file!.id);
+    assert.deepEqual(done.shots.map((item, index) => item.picture!.id === first.shots[index]!.picture!.id), [true, false, true, true]);
+    const list = videosResponseSchema.parse(await (await s.call("/v1/videos")).json()).videos;
+    assert.deepEqual(list.map(({ id, number, versionOf }) => ({ id, number, versionOf })).sort((a, b) => a.number - b.number), [{ id: first.id, number: 1, versionOf: undefined }, { id: next.id, number: 2, versionOf: first.id }]);
+});
+
+test("a change asked for twice is one version; not wanted, it goes and the video stays", async () => {
+    const { s, first } = await finished();
+    const body = { shots: [{ id: first.shots[3]!.id, line: "The salt never leaves." }, { id: first.shots[2]!.id, leaveOut: true }], captions: "karaoke", music: "none" };
+    const next = await video(await change(s, first.id, body, "same")), again = await video(await change(s, first.id, body, "same"));
+    assert.equal(again.id, next.id);
+    assert.deepEqual([next.shots.length, next.shots.map(({ todo }) => todo ?? [])], [3, [[], [], ["voice"]]]);
+    assert.equal(next.shots[2]!.line, "The salt never leaves.");
+    // Another change before it is made is a change of that version, not a third one.
+    const more = await video(await change(s, next.id, { shots: [{ id: next.shots[0]!.id, move: true }] }, "more"));
+    assert.deepEqual([more.id, more.number, more.shots[0]!.todo, more.shots[0]!.as], [next.id, 2, ["clip"], "clip"]);
+    assert.ok(more.goOn!.credits > next.goOn!.credits);
+    assert.equal((await s.call(`/v1/videos/${next.id}`, { method: "DELETE" })).status, 204);
+    const left = await read(s, first.id);
+    assert.deepEqual([left.copies, left.file?.id], [[], first.file!.id]);
+    for (const [bad, field] of [[{}, undefined], [{ shots: [{ id: first.shots[0]!.id }] }, undefined], [{ shots: first.shots.map(({ id }) => ({ id, leaveOut: true })) }, "shots"]] as const) {
+        const error = await errorOf(await change(s, first.id, bad, `bad-${Object.keys(bad).length}-${field ?? ""}`));
+        assert.equal(error.code, "VALIDATION_FAILED");
+        if (field) assert.deepEqual(error.fields?.[field], ["none_left"]);
+    }
+    assert.equal((await errorOf(await s.post(`/v1/videos/${first.id}/change`, { captions: "off" }))).code, "VALIDATION_FAILED", "a key is needed");
+});
+
+test("another look or voice in a version of a version makes everything drawn or read again", async () => {
+    const { s, first } = await finished();
+    const second = await video(await change(s, first.id, { captions: "off" }, "a"));
+    assert.ok(second.shots.every(({ todo }) => !todo), "captions cost no more than the joining");
+    await video(await s.post(`/v1/videos/${second.id}/start`, { maxCredits: second.goOn!.maxCredits }));
+    assert.equal((await until(s, second.id, ({ status }) => status !== "running")).status, "done");
+    const third = await video(await change(s, second.id, { look: "watercolor", voice: "deep-man" }, "b"));
+    assert.deepEqual([third.number, third.copies.length], [3, 3]);
+    assert.ok(third.shots.every(({ todo }) => todo?.join() === "picture,voice"), JSON.stringify(third.shots));
+});
+
+test("a pasted script is used as it is: nothing is written, and nothing charged for it", async () => {
+    const { s, chat } = paid();
+    const plan = await video(await ask(s, "pasted", { brief: "Shot 1: hives in low sun", script: { title: "Smoke", shots: [{ shows: "Hives in low sun", line: "They know the smoke." }, { line: "Then they know her." }, { shows: "Only a picture" }] } }));
+    assert.deepEqual([plan.status, plan.title, plan.pasted, plan.writtenHere, plan.writingCredits, plan.spent], ["planned", "Smoke", true, false, 0, 0]);
+    assert.deepEqual(plan.shots.map(({ shows, line }) => [shows, line]), [["Hives in low sun", "They know the smoke."], ["Then they know her.", "Then they know her."], ["Only a picture", undefined]]);
+    assert.deepEqual([chat.requests.length, await spentOf(s)], [0, 0]);
+    assert.ok(plan.versions[0]!.credits > 0);
+    assert.equal((await video(await ask(s, "pasted", WISH))).id, plan.id, "the same key finds it");
+});
+
+test("photos of a product are followed by every picture it is in", async () => {
+    const { s, media } = paid();
+    const upload = async (user?: string) => (await (await s.call("/v1/assets", { method: "POST", body: Buffer.from(PNG), headers: { "Content-Type": "image/png" }, user })).json() as { asset: { id: string } }).asset.id;
+    const photos = [await upload()];
+    const plan = await planOf(s, (await video(await ask(s, "ad", { ...WISH, kind: "ad", photos }))).id);
+    assert.deepEqual([plan.status, plan.fromPhotos], ["planned", true]);
+    await video(await s.post(`/v1/videos/${plan.id}/start`, { maxCredits: plan.versions[0]!.maxCredits, version: "pictures" }));
+    assert.equal((await until(s, plan.id, ({ status }) => status !== "running")).status, "done");
+    const drawn = media.tasks.filter((task) => task.kind === "image");
+    assert.equal(drawn.length, 4, "no sheet is drawn of what the photos show");
+    assert.ok(drawn.every((task) => task.kind === "image" && task.references?.length), JSON.stringify(drawn.map((task) => Object.keys(task))));
+    // The same with a script of one's own.
+    const own = await video(await ask(s, "own", { brief: "My new bottle", photos, script: { shots: [{ shows: "The bottle", line: "Look." }] } }));
+    const [person] = (await s.services.stories.get(meResponseSchema.parse(await (await s.call("/v1/me")).json()).user.id, own.storyId)).cast;
+    assert.deepEqual(person!.refAssetIds, photos);
+    const theirs = await upload("bobbob02");
+    assert.deepEqual((await errorOf(await ask(s, "theirs", { ...WISH, photos: [theirs] }))).code, "VALIDATION_FAILED");
+    const off = paid({}, { config: { videoPhotos: false } }).s;
+    assert.deepEqual((await errorOf(await ask(off, "off", { ...WISH, photos }))).fields?.photos, ["not_offered"]);
+    assert.equal(videosResponseSchema.parse(await (await off.call("/v1/videos")).json()).photos, false);
 });

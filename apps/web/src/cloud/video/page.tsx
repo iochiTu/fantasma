@@ -1,12 +1,11 @@
-import { billingResponseSchema, type CreditPack, type Video, type VideoShot } from "@fantasmai/contracts";
-import { formatDate, formatList, formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
+import { languageName, type Video, type VideoShot } from "@fantasmai/contracts";
+import { formatDate, formatList, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { setAgentRenders } from "../agent-renders/state";
-import { cloudJson } from "../api";
 import { openBuyCredits } from "../billing";
 import { copyText } from "../clipboard";
 import { refreshCredits, useCredits } from "../credits";
@@ -14,7 +13,9 @@ import { ReportContentButton } from "../report";
 import { importCloudStoryAsShort, pullStoryFromCloud } from "../stories/cloud-sync";
 import { readStories } from "../stories/local-store";
 import { useVideo, videosApi } from "./api";
+import { Changeable, VersionPlan } from "./change";
 import "./fm.css";
+import { AddCredits, Ask, type Act, type Credits, type Part } from "./parts";
 import { PostPanel, SaveVideo } from "./post";
 import { chosenVersion, lookOf, makingPart, newsOf, versionName, warningGroups } from "./state";
 import { EmptyStrip, Strip, shapeOf, type ShotPart } from "./strip";
@@ -38,14 +39,12 @@ export function VideoPage({ id, fallback }: { id: string; fallback: ReactNode })
     </div></div>;
 }
 
-type Act = (work: () => Promise<Video | void>) => Promise<boolean>;
-
 function Shown({ video, show, again }: { video: Video; show: (video: Video) => void; again: () => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [params, setParams] = useSearchParams();
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string>();
-    const look = lookOf(video), posting = params.get("do") === "post" && Boolean(video.file);
+    const look = lookOf(video), version = look === "plan" && video.number > 1, posting = params.get("do") === "post" && Boolean(video.file);
     const credits = (count: number) => t("common:credits.amount", { count });
     const time = (at: string) => formatDate(i18n.language, at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const where = video.askedIn === undefined ? undefined : video.askedIn || t("cloud.video.yourAssistant");
@@ -79,6 +78,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
             <p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
             <h1>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
             {look === "writing" || look === "unwritten" ? <p className="fm-quiet">{video.brief}</p> : null}
+            {video.copies.length ? <Versions video={video} /> : null}
             {look === "waiting" ? null : <p className="fm-state" role="status"><State video={video} credits={credits} /></p>}
         </header>
         {video.file ? <video className="fm-player" data-shape={shapeOf(video.aspectRatio)} src={video.file.url} poster={video.file.thumbnailUrl} controls playsInline preload="metadata" aria-label={video.title} onError={renew} /> : null}
@@ -89,22 +89,25 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
                 <SaveVideo video={video} />
             </div>}
             {video.kind === "ad" ? <p>{t("cloud.video.adCheck")}</p> : null}
+            {video.fromPhotos && video.kind !== "ad" ? <p>{t("cloud.video.photosCheck")}</p> : null}
         </> : null}
         {posting ? <PostPanel video={video} onChanged={show} /> : null}
         {video.onDevice ? <div className="fm-row"><p>{t("cloud.video.onDevice")}</p><CopyLink /></div> : null}
         {look === "waiting" ? <Waiting video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
-        {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" ? <EditableStrip key={video.id} video={video} act={act} busy={busy} onBroken={renew} /> : <Strip video={video} onBroken={renew} />}
+        {look === "writing" || look === "unwritten" ? <EmptyStrip writing={video.writing} /> : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} onBroken={renew} />
+            : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
+                : <Strip video={video} onBroken={renew} />}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
         {look === "writing" ? <div className="fm-row"><button type="button" className="fm-b" disabled={busy} onClick={() => void act(() => videosApi.stop(video.id))}>{t("cloud.video.stop")}</button></div> : null}
         {look === "unwritten" ? <>
             {video.errorCode ? <p>{t(`errors:${video.errorCode}`)}</p> : null}
             <div className="fm-row"><button type="button" className="fm-b" data-main disabled={busy} onClick={() => void act(() => videosApi.start(video.id, {}))}>{t("cloud.video.tryAgain")}</button></div>
         </> : null}
-        {look === "plan" ? <Plan video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
+        {version ? <VersionPlan video={video} busy={busy} act={act} credits={credits} /> : null}
+        {look === "plan" && !version ? <Plan video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
         {look === "making" ? <Making video={video} busy={busy} act={act} /> : null}
         {look === "failed" || look === "stopped" ? <GoOn video={video} busy={busy} act={act} credits={credits} /> : null}
         {look !== "plan" && look !== "making" ? <Changed video={video} /> : null}
-        {look === "finished" ? <p className="fm-quiet">{t("cloud.video.changeHow")}</p> : null}
         <div>
             {video.shots.length ? <WhoDidWhat video={video} credits={credits} time={time} where={where} /> : null}
             <More video={video} busy={busy} act={act} />
@@ -112,8 +115,14 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
     </>;
 }
 
-type Credits = (count: number) => string;
-type Part = { video: Video; busy: boolean; act: Act };
+/** The versions of a video, to look at another one. */
+function Versions({ video }: { video: Video }) {
+    const { t, i18n } = useTranslation(["workbench"]);
+    const navigate = useNavigate();
+    return <div><select className="fm-pick" aria-label={t("cloud.video.change.versions")} value={video.storyId} onChange={({ target }) => navigate(`/made/${encodeURIComponent(target.value)}`)}>
+        {video.copies.map((copy) => <option key={copy.id} value={copy.storyId}>{[t("cloud.video.change.version", { version: formatNumber(i18n.language, copy.number) }), ...(copy.language ? [languageName(copy.language)] : []), ...(copy.finished ? [] : [t(`cloud.box.row.${copy.status}`)])].join(" · ")}</option>)}
+    </select></div>;
+}
 
 function State({ video, credits }: { video: Video; credits: Credits }) {
     const { t, i18n } = useTranslation(["workbench"]);
@@ -126,27 +135,13 @@ function State({ video, credits }: { video: Video; credits: Credits }) {
     switch (look) {
         case "writing": return t(long ? "cloud.video.state.stillWriting" : "cloud.video.state.writing");
         case "unwritten": return t(video.status === "stopped" ? "cloud.video.state.writingStopped" : "cloud.video.state.notWritten", { credits: credits(video.spent) });
-        case "plan": return t(video.file ? "cloud.video.state.planAgain" : "cloud.video.state.plan");
+        case "plan": return video.number > 1 ? t("cloud.video.change.stays", { version: formatNumber(i18n.language, video.copies[0]?.number ?? 1) }) : t(video.file ? "cloud.video.state.planAgain" : "cloud.video.state.plan");
         case "making": { const { part, done, all } = makingPart(video); return t(`cloud.video.state.${part}`, { done, all }); }
         case "finished": return t("cloud.video.state.finished", { length: formatNumber(i18n.language, Math.round(video.lengthSec), { style: "unit", unit: "second", unitDisplay: "long" }), credits: credits(video.spent) });
         case "failed": { const count = video.shots.filter(({ failed }) => failed).length; return count ? t("cloud.video.state.failed", { count }) : t("cloud.video.state.failedOther"); }
         case "stopped": return t("cloud.video.state.stopped", { credits: credits(video.spent) });
         default: return null;
     }
-}
-
-/** Two presses for what can't be taken back: the first one says what happens. */
-function Ask({ label, question, yes, no, disabled, onYes }: { label: string; question: string; yes: string; no: string; disabled?: boolean; onYes: () => void }) {
-    const [asking, setAsking] = useState(false), first = useRef<HTMLButtonElement>(null);
-    useEffect(() => { if (asking) first.current?.focus(); }, [asking]);
-    if (!asking) return <button type="button" className="fm-b" data-plain disabled={disabled} onClick={() => setAsking(true)}>{label}</button>;
-    return <div className="fm-stack" role="group" aria-label={label}>
-        <p>{question}</p>
-        <div className="fm-row">
-            <button ref={first} type="button" className="fm-b" onClick={() => setAsking(false)}>{no}</button>
-            <button type="button" className="fm-b" disabled={disabled} onClick={() => { setAsking(false); onYes(); }}>{yes}</button>
-        </div>
-    </div>;
 }
 
 function EditableStrip({ video, act, busy, onBroken }: Part & { onBroken: () => void }) {
@@ -183,7 +178,9 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
     // By its name: the prices move when words are changed.
     const [name, setName] = useState<string>(), nameOf = ({ version, clips }: Video["versions"][number]) => `${version}:${clips}`;
     const [picturesFirst, setPicturesFirst] = useState(true);
-    const chosen = chosenVersion(video.versions, video.versions.findIndex((version) => nameOf(version) === name));
+    // Changed after its pictures were made: what was agreed to before is what is offered first.
+    const before = video.made.pictures[0] ? video.versions.findIndex(({ version }) => version === video.version) : -1, picked = video.versions.findIndex((version) => nameOf(version) === name);
+    const chosen = chosenVersion(video.versions, picked < 0 ? before : picked);
     const missing = chosen && balance ? chosen.credits - balance.available : 0;
     return <section className="fm-stack" style={{ gap: 20 }}>
         {video.versions.length > 1 ? <fieldset className="fm-stack">
@@ -197,6 +194,7 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
         {chosen?.clips ? <label className="fm-tick"><input type="checkbox" checked={picturesFirst} onChange={({ target }) => setPicturesFirst(target.checked)} />{t("cloud.video.picturesFirst")}</label> : null}
         {video.look ? <p>{t("cloud.video.look", { handle: video.look })}</p> : null}
         {where ? <p>{t("cloud.video.suggested", { where })}</p> : null}
+        {video.fromPhotos ? <p>{t("cloud.video.fromPhotos")}</p> : null}
         {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
         {video.kind === "ad" ? <p><strong>{t("cloud.video.adTrue")}</strong></p> : null}
         {!chosen ? <p>{t("cloud.video.noPrice")}</p> : balance ? <p className="fm-quiet">{t("cloud.video.money", { have: credits(balance.available), cost: credits(chosen.credits) })}</p> : null}
@@ -210,24 +208,6 @@ function Plan({ video, busy, act, credits, where }: Part & { credits: Credits; w
                 onYes={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate("/"); })} />}
         </div>
     </section>;
-}
-
-/** Offers credits with what the smallest pack costs in money. */
-function AddCredits({ missing, credits }: { missing: number; credits: Credits }) {
-    const { t, i18n } = useTranslation(["workbench"]);
-    const [pack, setPack] = useState<CreditPack>();
-    useEffect(() => {
-        const controller = new AbortController();
-        void cloudJson("/v1/billing", billingResponseSchema, { signal: controller.signal }).then(({ packs }) => setPack([...packs].sort((a, b) => a.price.amount - b.price.amount)[0]), () => undefined);
-        // The user comes back from paying, in this tab or another.
-        const back = () => { if (!document.hidden) void refreshCredits(); };
-        document.addEventListener("visibilitychange", back);
-        return () => { controller.abort(); document.removeEventListener("visibilitychange", back); };
-    }, []);
-    return <>
-        <button type="button" className="fm-b" data-main onClick={() => openBuyCredits()}>{t("cloud.video.addCredits", { credits: credits(missing) })}</button>
-        {pack ? <span className="fm-small">{t("cloud.video.pack", { credits: credits(pack.credits), price: formatMoney(i18n.language, pack.price.amount, pack.price.currency) })}</span> : null}
-    </>;
 }
 
 function Making({ video, busy, act }: Part) {
@@ -320,7 +300,7 @@ function WhoDidWhat({ video, credits, time, where }: { video: Video; credits: Cr
     const { t } = useTranslation(["workbench"]);
     const { agreed } = video;
     const rows = [
-        ["idea", where ? t("cloud.video.who.youIn", { where }) : t("cloud.video.who.you")], ["script", video.writtenHere || !where ? "Fantasmai" : where], ["making", "Fantasmai"], ["posting", t("cloud.video.who.you")],
+        ["idea", where ? t("cloud.video.who.youIn", { where }) : t("cloud.video.who.you")], ["script", video.pasted ? t("cloud.video.who.pasted") : video.scriptIn !== undefined ? video.scriptIn || t("cloud.video.yourAssistant") : video.writtenHere || !where ? "Fantasmai" : where], ["making", "Fantasmai"], ["posting", t("cloud.video.who.you")],
         ["cost", video.writingCredits ? t("cloud.video.who.costOf", { credits: credits(video.spent), writing: credits(video.writingCredits) }) : credits(video.spent)],
     ] as const;
     return <details>

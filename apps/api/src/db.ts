@@ -972,4 +972,9 @@ export const MIGRATIONS = [
     DROP INDEX IF EXISTS productions_running;
     CREATE INDEX productions_running ON productions(updated_at) WHERE status IN ('running', 'writing');
     `,
+    `
+    -- Another version of a video shows the pictures, lines and clips of the first one: their takes, noted again for its own shots.
+    -- copied: made and charged for the other story, so it isn't what this one cost.
+    ALTER TABLE story_takes ADD COLUMN copied BOOLEAN NOT NULL DEFAULT false;
+    `,
 ];

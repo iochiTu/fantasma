@@ -1,4 +1,4 @@
-import { videoResponseSchema, videosResponseSchema, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse } from "@fantasmai/contracts";
+import { videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse } from "@fantasmai/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudApiError, cloudFetch, cloudJson } from "../api";
 import { refreshCredits } from "../credits";
@@ -11,13 +11,15 @@ const send = async (method: string, path: string, body: unknown, headers: Record
     (await cloudJson(path, videoResponseSchema, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } })).video;
 
 export const videosApi = {
-    list: (signal?: AbortSignal): Promise<VideosResponse> => cloudJson("/v1/videos?limit=12", videosResponseSchema, { signal }),
+    list: (signal?: AbortSignal, limit = 12): Promise<VideosResponse> => cloudJson(`/v1/videos?limit=${limit}`, videosResponseSchema, { signal }),
     create: (wish: CreateVideo, key: string) => send("POST", "/v1/videos", wish, { "Idempotency-Key": key }),
     get: async (id: string, { since, waitSec, signal }: { since?: string; waitSec?: number; signal?: AbortSignal } = {}): Promise<Video> => {
         const query = since && waitSec ? `?${new URLSearchParams({ since, wait: String(waitSec) })}` : "";
         return (await cloudJson(at(id, query), videoResponseSchema, { signal })).video;
     },
     start: (id: string, agreed: StartVideo) => send("POST", at(id, "/start"), agreed),
+    /** What the user pointed at. Answers a new version of a finished video, else the video itself, with its price; nothing is made yet. */
+    change: (id: string, changes: ChangeVideoRequest, key: string) => send("POST", at(id, "/change"), changes, { "Idempotency-Key": key }),
     stop: (id: string) => send("POST", at(id, "/stop"), {}),
     update: (id: string, changes: UpdateVideo) => send("PATCH", at(id), changes),
     remove: async (id: string) => { await cloudFetch(at(id), { method: "DELETE" }); },

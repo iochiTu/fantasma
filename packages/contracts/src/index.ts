@@ -32,6 +32,7 @@ export * from "./render";
 export * from "./retention";
 export * from "./safety";
 export * from "./seasons";
+export * from "./script-split";
 export * from "./shorts";
 export * from "./story";
 export * from "./story-prompts";

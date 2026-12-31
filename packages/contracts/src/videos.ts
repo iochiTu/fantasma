@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { speechVoiceSchema } from "./catalog";
+import { BUILTIN_BGM_IDS } from "./builtin-audio";
 import { PRODUCTION_KINDS, PRODUCTION_STATUSES, PRODUCTION_STEPS, PRODUCTION_VERSIONS, PRODUCTION_WAITS, PRODUCTION_WARNINGS } from "./productions";
 import { assetSchema } from "./assets";
 import { apiErrorCodeSchema } from "./errors";
@@ -33,6 +35,8 @@ export type VideoMarks = z.infer<typeof videoMarksSchema>;
 
 /** At most this many plans are written at the same time for one account. */
 export const MAX_PLANS_AT_ONCE = 3;
+/** Photos of the thing a video is about, given with the wish. */
+export const MAX_VIDEO_PHOTOS = 4;
 /** Shorter than this, a wish says too little to write anything from. */
 export const MIN_BRIEF_CHARS = 10;
 
@@ -43,6 +47,14 @@ export const createVideoSchema = z.object({
     targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional(),
     language: z.string().min(2).max(35).optional(),
     aspectRatio: aspectRatioSchema.optional(),
+    /** The user's photos (image assets) of the one thing it is about: pictures are drawn after them. */
+    photos: z.array(z.string().min(1).max(100)).max(MAX_VIDEO_PHOTOS).optional(),
+    /** A script the user pasted, used as it is: nothing is written, so nothing is charged. `brief` is then what they pasted. */
+    script: z.object({
+        title: z.string().trim().max(STORY_LIMITS.titleChars).optional(),
+        shots: z.array(z.object({ shows: z.string().trim().max(1000).optional(), line: z.string().trim().max(1000).optional() }).strict()
+            .refine(({ shows, line }) => Boolean(shows || line), "empty_shot")).min(1).max(STORY_LIMITS.maxShotsPerScene),
+    }).strict().optional(),
 }).strict();
 export type CreateVideo = z.input<typeof createVideoSchema>;
 
@@ -66,6 +78,33 @@ export const updateVideoSchema = z.object({
 }).strict();
 export type UpdateVideo = z.input<typeof updateVideoSchema>;
 
+/** The caption looks a video can be changed to. */
+export const VIDEO_CAPTIONS = ["off", "viral", "karaoke", "drama", "minimal"] as const;
+/** Looks to choose from by name; the names are what the image model reads. */
+export const VIDEO_LOOKS = { cinematic: "cinematic", documentary: "documentary", bright: "bright, clean commercial photography", anime: "anime", cartoon: "3d animation", watercolor: "watercolor illustration" } as const;
+export type VideoLookName = keyof typeof VIDEO_LOOKS;
+
+/**
+ * POST /v1/videos/:id/change, with an Idempotency-Key: what the user pointed at. A finished video stays as it is and the change is planned in
+ * a new version; one that isn't finished is planned again itself. Nothing is made or charged until that is started.
+ */
+export const changeVideoRequestSchema = z.object({
+    shots: z.array(z.object({
+        id: z.string().min(1).max(100),
+        /** Another picture; in words what should be different, if the user said. */
+        redraw: z.string().trim().max(STORY_LIMITS.noteChars).optional(),
+        line: z.string().trim().max(1000).optional(),
+        /** A still becomes an AI clip. */
+        move: z.literal(true).optional(),
+        leaveOut: z.literal(true).optional(),
+    }).strict().refine(({ redraw, line, move, leaveOut }) => redraw !== undefined || line !== undefined || move || leaveOut, "no_change")).max(STORY_LIMITS.maxShots).optional(),
+    voice: speechVoiceSchema.optional(),
+    music: z.enum(["none", ...BUILTIN_BGM_IDS]).optional(),
+    captions: z.enum(VIDEO_CAPTIONS).optional(),
+    look: z.enum(Object.keys(VIDEO_LOOKS) as [VideoLookName, ...VideoLookName[]]).optional(),
+}).strict().refine((change) => Boolean(change.shots?.length || change.voice || change.music || change.captions || change.look), "no_change");
+export type ChangeVideoRequest = z.input<typeof changeVideoRequestSchema>;
+
 const warningSchema = z.object({
     code: z.enum(PRODUCTION_WARNINGS), shot: z.number().int().positive().optional(), value: z.string().optional(), refused: z.boolean().optional(),
     seconds: z.number().optional(), asked: z.number().optional(),
@@ -85,6 +124,8 @@ export const videoShotSchema = z.object({
     picture: assetSchema.optional(),
     /** Its picture or clip couldn't be made in this run. */
     failed: z.enum(["refused", "failed"]).optional(),
+    /** What is still to be made for it, as it is planned now. */
+    todo: z.array(z.enum(["picture", "voice", "clip"])).optional(),
 });
 export type VideoShot = z.infer<typeof videoShotSchema>;
 
@@ -121,6 +162,15 @@ export const videoSchema = z.object({
     askedIn: z.string().optional(),
     /** Fantasmai's text model wrote the script, not the assistant. */
     writtenHere: z.boolean(),
+    /** The user pasted the script. */
+    pasted: z.boolean().optional(),
+    /** The name of the key or app whose assistant wrote the script, in a version that was asked for here. */
+    scriptIn: z.string().optional(),
+    /** Its pictures were drawn after the user's photos. */
+    fromPhotos: z.boolean().optional(),
+    /** Which version of the video it is, and all of them, this one too, once there are several. */
+    number: z.number().int().positive(),
+    copies: z.array(z.object({ id: z.string(), storyId: z.string(), number: z.number().int().positive(), status: z.enum(PRODUCTION_STATUSES), finished: z.boolean(), language: z.string().optional() })),
     /** Too long for our server: the user's computer puts it together. */
     long: z.boolean(),
     warnings: z.array(warningSchema),
@@ -139,12 +189,18 @@ export type Video = z.infer<typeof videoSchema>;
 export const videoResponseSchema = z.object({ video: videoSchema });
 
 export const videoSummarySchema = videoSchema.pick({ id: true, storyId: true, title: true, status: true, step: true, waitingFor: true, askedIn: true, marks: true, createdAt: true, updatedAt: true })
-    .extend({ coverUrl: z.string().optional(), finished: z.boolean() });
+    .extend({
+        coverUrl: z.string().optional(), finished: z.boolean(), number: z.number().int().positive(),
+        /** The first version's id, on the others. */
+        versionOf: z.string().optional(),
+    });
 export type VideoSummary = z.infer<typeof videoSummarySchema>;
 
 /** GET /v1/videos: the newest first, and what the box says before anything is written. */
 export const videosResponseSchema = z.object({
     videos: z.array(videoSummarySchema),
+    /** Whether photos can be given with a wish on this server. */
+    photos: z.boolean(),
     /** The companies the user's words go to, with the providers set up now. */
     companies: z.array(z.string()),
     /** What writing a plan usually costs, and a 30-second short of slowly moving pictures. */

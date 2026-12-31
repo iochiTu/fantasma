@@ -126,6 +126,17 @@ export type ProductionPlan = {
     writtenHere?: true;
     /** Its story was started for it, and goes with it. */
     ownStory?: true;
+    /** The user pasted the script (the box's "Paste a script"). */
+    pasted?: true;
+    /** Its pictures are drawn after the user's photos, so details may differ from them. */
+    fromPhotos?: true;
+    /** Another version of the video with this id, the first one, which stays as it is. `versionNumber`: which one, from 2. */
+    versionOf?: string;
+    versionNumber?: number;
+    /** Set in a version in another language. */
+    inLanguage?: string;
+    /** The key or app whose assistant wrote the first version's script, in a version of it that somebody else asked for. */
+    scriptKeyId?: string;
 };
 
 /** One way to open a video: what shot 1 says, and what it shows if that differs from the script's. */

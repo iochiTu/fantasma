@@ -2151,28 +2151,43 @@
     },
     "backup": {
       "title": "Copia de seguridad y restauración",
-      "intro": "Tus lienzos, historias y sus archivos solo se guardan en este navegador. Si borras los datos del sitio o pierdes este equipo, se pierden, así que expórtalos de vez en cuando.",
+      "intro": "Lo que haces en los editores se guarda solo en este navegador: cortos, historias, recortes, transcripciones, lienzos, conversaciones de imágenes y sus archivos. Si borras los datos del sitio o pierdes este equipo, se pierden, así que haz una copia de vez en cuando. Los videos que pides en el cuadro están en tu cuenta.",
       "storageTitle": "Este navegador",
       "usage": "{{used}} usados, {{quota}} disponibles",
       "persisted": "El navegador conserva tu trabajo aunque se quede sin espacio.",
       "notPersisted": "El navegador puede borrar tu trabajo si se queda sin espacio.",
-      "exportTitle": "Exportar",
+      "exportTitle": "Hacer una copia",
       "exportCanvases": "Exportar lienzos",
       "exportLibrary": "Exportar recursos",
       "exportStories": "Exportar historias",
-      "exportHint": "Cada exportación descarga un archivo .zip. Guárdalo en un lugar seguro, como otro disco.",
+      "exportHint": "Cada una descarga su propio archivo .zip.",
       "exportFailed": "No se pudo exportar. Inténtalo de nuevo.",
       "restoreTitle": "Restaurar",
       "restore": "Elegir un archivo de copia…",
       "restoring": "Restaurando…",
-      "restoreHint": "Abre un .zip de lienzos, recursos o historias exportado aquí o desde la página de lienzos o de recursos.",
+      "restoreHint": "Devuelve lo que falta. Lo que ya está aquí se queda como está.",
       "restoredFiles_one": "Se restauró {{count}} archivo.",
       "restoredFiles_other": "Se restauraron {{count}} archivos.",
       "restoredCanvases_one": "Se restauró {{count}} lienzo.",
       "restoredCanvases_other": "Se restauraron {{count}} lienzos.",
       "restoredStories_one": "Se restauró {{count}} historia.",
       "restoredStories_other": "Se restauraron {{count}} historias.",
-      "restoreFailed": "Ese archivo no es una copia que esta app pueda leer."
+      "restoreFailed": "Ese archivo no es una copia que esta app pueda leer.",
+      "exportEverything": "Hacer una copia de todo",
+      "packing": "Preparando la copia…",
+      "everythingHint": "Un solo archivo .zip con todo. Guárdalo en un lugar seguro, como otro disco.",
+      "onlyPart": "O solo una parte:",
+      "saved": "La copia está en tus descargas.",
+      "missing_one": "La copia está en tus descargas, pero {{count}} elemento no se pudo leer y no está en ella.",
+      "missing_other": "La copia está en tus descargas, pero {{count}} elementos no se pudieron leer y no están en ella.",
+      "restoredAll": "Restaurado: {{projects}}, {{files}}.",
+      "countProjects_one": "{{count}} proyecto",
+      "countProjects_other": "{{count}} proyectos",
+      "countFiles_one": "{{count}} archivo en la biblioteca",
+      "countFiles_other": "{{count}} archivos en la biblioteca",
+      "nothingMissing": "No faltaba nada: ya está todo aquí.",
+      "lost_one": "{{count}} elemento de la copia no se pudo leer.",
+      "lost_other": "{{count}} elementos de la copia no se pudieron leer."
     },
     "otherAccount": {
       "title": "Este navegador tiene el trabajo de otra cuenta",
@@ -3554,7 +3569,6 @@
       "saving": "Guardando…",
       "postIt": "Publicar",
       "changed": "Lo que tuvimos que cambiar",
-      "changeHow": "Para cambiar un video terminado, díselo a tu asistente o abre una copia para editarla.",
       "who": {
         "title": "Quién hizo qué",
         "idea": "Idea",
@@ -3564,7 +3578,8 @@
         "cost": "Créditos usados",
         "you": "Tú",
         "youIn": "Tú, en {{where}}",
-        "costOf": "{{credits}}, de los cuales {{writing}} por escribir el plan"
+        "costOf": "{{credits}}, de los cuales {{writing}} por escribir el plan",
+        "pasted": "Pegado por ti"
       },
       "more": {
         "title": "Más",
@@ -3607,7 +3622,69 @@
       "done": {
         "title": "Tu video está listo",
         "needs": "Tu video necesita tu respuesta"
-      }
+      },
+      "change": {
+        "title": "Cambiar algo",
+        "press": "Pulsa los planos que quieras cambiar.",
+        "selected": "Elegido",
+        "what": "¿Qué debe cambiar en el plano {{number}}?",
+        "how": {
+          "picture": "Otra imagen",
+          "words": "Otras palabras",
+          "move": "Que se mueva",
+          "leave": "Quitarlo"
+        },
+        "note": "¿Qué debe ser diferente?",
+        "noteExample": "Más oscura, de noche. Puedes dejarlo vacío.",
+        "whole": "Todo el video",
+        "wholeNote": "Con otra voz se leen de nuevo todas las frases. Con otro estilo se dibujan de nuevo todas las imágenes.",
+        "asIs": "Como está",
+        "voice": {
+          "label": "Voz"
+        },
+        "music": {
+          "label": "Música",
+          "none": "Sin música"
+        },
+        "captions": {
+          "label": "Subtítulos",
+          "off": "Sin subtítulos",
+          "viral": "Grandes y llamativos",
+          "karaoke": "Palabra por palabra",
+          "drama": "Como en el cine",
+          "minimal": "Pequeños y discretos"
+        },
+        "look": {
+          "label": "Estilo",
+          "cinematic": "Cine",
+          "documentary": "Documental",
+          "bright": "Luminoso y limpio",
+          "anime": "Anime",
+          "cartoon": "Dibujos 3D",
+          "watercolor": "Acuarela"
+        },
+        "price": "Ver el precio",
+        "oneStays": "Tiene que quedar un plano.",
+        "aPicture": "Cambiar una imagen",
+        "failed": "Cambiar esos planos",
+        "more": "Cambiar otra cosa",
+        "versions": "Versiones de este video",
+        "version": "Versión {{version}}",
+        "stays": "La versión {{version}} se queda como está.",
+        "changes_one": "Versión {{version}}: cambia {{count}} plano, el resto se queda.",
+        "changes_other": "Versión {{version}}: cambian {{count}} planos, el resto se queda.",
+        "together": "Versión {{version}}: no se rehace ningún plano. Solo se monta de nuevo.",
+        "most": "{{credits}} como máximo.",
+        "make": "Hacer la versión {{version}} · {{credits}}",
+        "notNow": "Ahora no",
+        "todo": {
+          "picture": "Imagen nueva",
+          "voice": "Voz nueva",
+          "clip": "Clip de IA nuevo"
+        }
+      },
+      "fromPhotos": "Dibujamos imágenes nuevas a partir de tus fotos. Puede haber diferencias, así que revísalas antes de publicar.",
+      "photosCheck": "Antes de publicar: ¿se parece a tus fotos?"
     },
     "box": {
       "title": "¿De qué debe tratar el video?",
@@ -3642,7 +3719,7 @@
         "tip": "Tres consejos para "
       },
       "tooShort": "Cuéntame un poco más: ¿de qué trata y para quién es?",
-      "consent": "Tus palabras se envían a las empresas de IA que crean el video: {{companies}}. Solo las usan para crear tu resultado.",
+      "consent": "Lo que escribes y añades va a las empresas de IA que hacen el video: {{companies}}. Solo lo usan para crear tu resultado.",
       "privacy": "Política de privacidad",
       "agreeWrite": "Aceptar y escribir el plan",
       "write": "Escribir el plan",
@@ -3669,7 +3746,35 @@
         "plan": "Ver el plan",
         "pictures": "Ver"
       },
-      "editors": "O créalo tú, paso a paso"
+      "editors": "O créalo tú, paso a paso",
+      "photos": {
+        "add": "Añadir fotos",
+        "photo": "Foto {{number}}",
+        "remove": "Quitar la foto {{number}}",
+        "tooMany_one": "Cabe como máximo {{count}} foto.",
+        "tooMany_other": "Caben como máximo {{count}} fotos."
+      },
+      "paste": {
+        "link": "Pegar un guion de otro chat",
+        "title": "Que lo escriba ChatGPT y hazlo aquí",
+        "intro": "Tu propio chat escribe el texto. Aquí no cuesta nada.",
+        "copy": "Copiar la petición y abrir ChatGPT",
+        "anyChat": "También sirve Claude, Gemini u otro chat: pega allí la petición.",
+        "copied": "Copiado. Pégalo en el chat y vuelve con la respuesta.",
+        "answer": "Pega aquí la respuesta",
+        "found_one": "Encontré {{count}} plano.",
+        "found_other": "Encontré {{count}} planos.",
+        "none": "Encontré 0 planos. Cada plano necesita una línea con lo que se dice.",
+        "tooMany_one": "Cabe como máximo {{count}} plano. Acorta el guion.",
+        "tooMany_other": "Caben como máximo {{count}} planos. Acorta el guion.",
+        "byHand": "Corregirlo a mano",
+        "writeIt": "Que Fantasmai lo escriba a partir de esto · unos {{credits}}",
+        "make": "Usarlo como plan",
+        "agreeMake": "Aceptar y usarlo como plan",
+        "back": "Volver",
+        "free": "Sin coste de escritura: tu texto se usa tal cual.",
+        "request": "Escribe el guion de un video corto, de unos {{seconds}}, en {{language}}. Trata de:\n{{about}}\n\nResponde exactamente con esta forma, sin nada antes ni después:\n\nTítulo: el título\n\nPlano 1\nImagen: qué se ve en la imagen\nDice: lo que se dice, una o dos frases cortas\n\nPlano 2\nImagen: qué se ve en la imagen\nDice: lo que se dice\n\nSigue así. Un plano dura unos 5 segundos, y todo lo que se dice debe caber en {{seconds}} leído en voz alta."
+      }
     },
     "recipes": {
       "title": "Recetas",
@@ -3743,6 +3848,79 @@
         "3d-explainer": "Con Fantasmai, haz una explicación corta en 3D: cómo abre una llave una cerradura, con la cerradura cortada para ver los pernos. Sigue la receta 3D de su guía.",
         "ranking": "Con Fantasmai, haz un ranking de las cinco cabras más graciosas, con clips reales de uso libre. Sigue la receta de rankings de su guía.",
         "cut-out-meme": "Con Fantasmai, haz un meme de recortes: «POV: abres una bolsa de papas fritas», con cuatro animales en una cocina. Sigue la receta de recortes de su guía."
+      }
+    },
+    "projects": {
+      "title": "Proyectos",
+      "all": "Todos los proyectos",
+      "search": "Buscar en tus proyectos",
+      "show": "Mostrar",
+      "filter": {
+        "all": "Todos",
+        "needs": "Necesita tu respuesta",
+        "making": "En proceso",
+        "finished": "Terminados",
+        "posted": "Publicados"
+      },
+      "kindLabel": "Tipo de proyecto",
+      "everything": "De todo tipo",
+      "kinds": {
+        "video": "Videos",
+        "short": "Cortos",
+        "story": "Historias",
+        "clips": "Recortes de videos largos",
+        "transcript": "Transcripciones",
+        "canvas": "Lienzos",
+        "pictures": "Conversaciones de imágenes"
+      },
+      "kind": {
+        "video": "Video",
+        "short": "Corto",
+        "story": "Historia",
+        "clips": "Recortes",
+        "transcript": "Transcripción",
+        "canvas": "Lienzo",
+        "pictures": "Conversación de imágenes"
+      },
+      "state": {
+        "plan": "El plan está listo",
+        "making": "En proceso",
+        "needs": "Necesita tu respuesta",
+        "finished": "Terminado",
+        "posted": "Publicado",
+        "unfinished": "Sin terminar",
+        "stopped": "Detenido"
+      },
+      "place": {
+        "account": "En tu cuenta",
+        "browser": "Solo en este navegador",
+        "both": "En tu cuenta y en este navegador"
+      },
+      "versions_one": "{{count}} versión",
+      "versions_other": "{{count}} versiones",
+      "onlyHere_one": "{{count}} proyecto existe solo en este navegador. Si borras sus datos, se pierde.",
+      "onlyHere_other": "{{count}} proyectos existen solo en este navegador. Si borras sus datos, se pierden.",
+      "backUp_one": "Hacer una copia",
+      "backUp_other": "Hacer una copia",
+      "accountUnread": "No se pudo leer tu cuenta, así que solo se muestran los proyectos de este navegador.",
+      "loading": "Buscando tus proyectos",
+      "empty": "Aquí no hay nada todavía. Tu primer video empieza con una frase.",
+      "write": "Escribirla",
+      "noneFound": "Ningún proyecto coincide.",
+      "untitled": "Sin título",
+      "more": "Más opciones de {{title}}",
+      "name": "Nombre",
+      "open": "Abrir",
+      "openCopy": "Abrir la copia de este navegador",
+      "copy": "Copiar a mi cuenta",
+      "copied": "Copiado a tu cuenta.",
+      "delete": {
+        "title": "¿Eliminar «{{title}}»?",
+        "body": "No se puede deshacer.",
+        "versions_one": "También se elimina su versión.",
+        "versions_other": "Se eliminan las {{count}} versiones.",
+        "browser": "Solo en este navegador",
+        "both": "Eliminar en todas partes"
       }
     }
   },

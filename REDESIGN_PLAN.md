@@ -1,6 +1,6 @@
 # Redesign: assistants first, tools second
 
-**Approved on 2026-12-30. Release 1 is built on `feat/redesign-one-sentence-video`; releases 2 to 5 are not started.**
+**Approved on 2026-12-30. Releases 1 and 2 are built on `feat/redesign-one-sentence-video`; releases 3 to 5 are not started.**
 Decided: videos from the box are kept in the account, the landing page says "You press post.", and the owner applies for direct posting to
 TikTok and YouTube now. Not in release 1 as built: timing 20 real plans on staging, the Schibsted Grotesk typeface (the system's is used),
 direct posting from the new page, "Add photos" and "See an example" in the box.
@@ -556,6 +556,9 @@ Route answer: `{id, storyId, title, status, step, waitingFor, made: {pictures:[3
 - All states are screenshotted in five languages, light and dark, at 375, 640 and 1280 px.
 
 ### Release 2: Nothing lost, change by pointing (L)
+
+Built on 2026-12-31. What differs from the table: the backup is one file for everything (`cloud/backup-all.ts`), canvases, picture conversations and assets too, instead of one more export per kind.
+Photos are off in production until they were tried with real products (`VIDEO_PHOTOS=1`). The splitting of pasted scripts is tested on answers written the way chats write them; try real ones as well.
 
 | Part | Files | Size |
 |---|---|---|

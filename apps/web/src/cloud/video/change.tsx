@@ -1,0 +1,117 @@
+import { BUILTIN_BGM_IDS, SPEECH_VOICES, VIDEO_CAPTIONS, VIDEO_LOOKS, type VideoLookName } from "@fantasmai/contracts";
+import { formatNumber } from "@fantasmai/i18n";
+import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { refreshCredits, useCredits } from "../credits";
+import { bgmLabelKey } from "../shorts/components/builtin-audio-picker";
+import { VOICE_KEYS } from "../shorts/components/voice-profiles";
+import { videosApi } from "./api";
+import { AddCredits, type Credits, type Part } from "./parts";
+import { changeRequest, lookOf, waysToChange, type ShotChange, type WholeChange } from "./state";
+import { Strip } from "./strip";
+
+/**
+ * Changing a video by pointing at it (REDESIGN_PLAN.md): press shots, say what should be different, see the price. A finished video stays as it
+ * is and the change becomes a version of its own; one that isn't finished is planned again itself. Nothing is made here.
+ */
+export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: () => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
+    const navigate = useNavigate(), look = lookOf(video), finished = look === "finished";
+    const failed = video.shots.filter((shot) => shot.failed);
+    const [open, setOpen] = useState(finished);
+    const [picks, setPicks] = useState<ReadonlyMap<string, ShotChange>>(new Map()), [whole, setWhole] = useState<WholeChange>({});
+    // The same change sent again after a lost answer finds the version that is there.
+    const sent = useRef<{ said: string; key: string }>(undefined);
+    const put = (id: string, change?: ShotChange) => setPicks((now) => { const next = new Map(now); if (change) next.set(id, change); else next.delete(id); return next; });
+    const fresh = (line = ""): ShotChange => ({ note: "", line });
+    const close = () => { setPicks(new Map()); setWhole({}); setOpen(finished); };
+    const request = changeRequest(video.shots, picks, whole), choosing = picks.size > 0 || Object.values(whole).some(Boolean);
+    const none = video.shots.every(({ id }) => picks.get(id)?.how === "leave");
+    const ask = () => act(async () => {
+        const said = JSON.stringify([video.id, request]);
+        if (sent.current?.said !== said) sent.current = { said, key: crypto.randomUUID() };
+        const now = await videosApi.change(video.id, request!, sent.current.key);
+        if (now.id === video.id) { close(); return now; }
+        navigate(`/made/${encodeURIComponent(now.storyId)}`);
+    });
+    return <div className="fm-stack" style={{ gap: 20 }}>
+        {finished ? <div><h2>{t("cloud.video.change.title")}</h2><p className="fm-quiet">{t("cloud.video.change.press")}</p></div> : open ? <p>{t("cloud.video.change.press")}</p> : null}
+        <Strip video={video} onBroken={onBroken} todo={look === "plan"} picked={new Set(picks.keys())} onPick={open ? (shot) => put(shot.id, picks.has(shot.id) ? undefined : fresh(shot.line)) : undefined} />
+        {open ? <>
+            {video.shots.map((shot, index) => { const change = picks.get(shot.id); return change ? <ShotPanel key={shot.id} number={index + 1} line={shot.line} ways={waysToChange(shot, video.shots.length)} change={change} onChange={(next) => put(shot.id, next)} /> : null; })}
+            <Whole value={whole} onChange={setWhole} />
+            {choosing || !finished ? <div className="fm-row">
+                {/* On the plan of a version its own button is the filled one until something is chosen. */}
+                <button type="button" className="fm-b" data-main={request ? true : undefined} disabled={busy || !request || none} onClick={() => void ask()}>{t("cloud.video.change.price")}</button>
+                <button type="button" className="fm-b" data-plain disabled={busy} onClick={close}>{t("common:actions.cancel")}</button>
+                {none ? <span className="fm-quiet">{t("cloud.video.change.oneStays")}</span> : null}
+            </div> : null}
+        </> : <div><button type="button" className="fm-link" disabled={busy} onClick={() => { setOpen(true); if (look === "failed") setPicks(new Map(failed.map((shot) => [shot.id, { ...fresh(shot.line), how: "picture" as const }]))); }}>
+            {t(look === "waiting" ? "cloud.video.change.aPicture" : look === "failed" && failed.length ? "cloud.video.change.failed" : look === "plan" ? "cloud.video.change.more" : "cloud.video.change.title")}
+        </button></div>}
+    </div>;
+}
+
+function ShotPanel({ number, line, ways, change, onChange }: { number: number; line?: string; ways: ReturnType<typeof waysToChange>; change: ShotChange; onChange: (change: ShotChange) => void }) {
+    const { t } = useTranslation(["workbench"]);
+    const name = useId();
+    return <fieldset className="fm-panel">
+        <legend className="sr-only">{t("cloud.video.change.what", { number })}</legend>
+        <h2 aria-hidden>{t("cloud.video.change.what", { number })}</h2>
+        <div className="fm-options">{ways.map((how) => <label key={how}><input type="radio" name={name} checked={change.how === how} onChange={() => onChange({ ...change, how })} />{t(`cloud.video.change.how.${how}`)}</label>)}</div>
+        {change.how === "picture" ? <label className="fm-label">{t("cloud.video.change.note")}
+            <textarea className="fm-field" rows={2} maxLength={500} placeholder={t("cloud.video.change.noteExample")} value={change.note} onChange={({ target }) => onChange({ ...change, note: target.value })} />
+        </label> : null}
+        {change.how === "words" ? <label className="fm-label">{t("cloud.video.editLine", { number })}
+            <textarea className="fm-field" rows={2} maxLength={1000} value={change.line} placeholder={line} onChange={({ target }) => onChange({ ...change, line: target.value })} />
+        </label> : null}
+    </fieldset>;
+}
+
+const LOOKS = Object.keys(VIDEO_LOOKS) as VideoLookName[];
+
+/** What holds for every shot. */
+function Whole({ value, onChange }: { value: WholeChange; onChange: (value: WholeChange) => void }) {
+    const { t } = useTranslation(["workbench"]);
+    const pick = <K extends keyof WholeChange>(key: K, options: readonly (NonNullable<WholeChange[K]> & string)[], nameOf: (option: NonNullable<WholeChange[K]> & string) => string) => <label className="fm-label">{t(`cloud.video.change.${key as "voice" | "music" | "captions" | "look"}.label`)}
+        <select className="fm-pick" value={value[key] ?? ""} onChange={({ target }) => onChange({ ...value, [key]: target.value || undefined })}>
+            <option value="">{t("cloud.video.change.asIs")}</option>
+            {options.map((option) => <option key={option} value={option}>{nameOf(option)}</option>)}
+        </select>
+    </label>;
+    return <details>
+        <summary>{t("cloud.video.change.whole")}</summary>
+        <div className="fm-stack pb-4">
+            <div className="fm-picking">
+                {pick("voice", SPEECH_VOICES, (voice) => t(VOICE_KEYS[voice]))}
+                {pick("music", ["none", ...BUILTIN_BGM_IDS], (music) => music === "none" ? t("cloud.video.change.music.none") : t(bgmLabelKey(music)))}
+                {pick("captions", VIDEO_CAPTIONS, (captions) => t(`cloud.video.change.captions.${captions}`))}
+                {pick("look", LOOKS, (look) => t(`cloud.video.change.look.${look}`))}
+            </div>
+            <p className="fm-quiet fm-small">{t("cloud.video.change.wholeNote")}</p>
+        </div>
+    </details>;
+}
+
+/** Another version of a finished video, planned and not made: what it changes, what that costs, and the way back. */
+export function VersionPlan({ video, busy, act, credits }: Part & { credits: Credits }) {
+    const { t, i18n } = useTranslation(["workbench"]);
+    const navigate = useNavigate(), balance = useCredits(), { goOn } = video;
+    useEffect(() => { void refreshCredits(); }, []);
+    const changed = video.shots.filter(({ todo }) => todo?.length).length, missing = goOn && balance ? goOn.credits - balance.available : 0;
+    const version = formatNumber(i18n.language, video.number), before = video.copies.filter(({ id, finished }) => id !== video.id && finished).at(-1) ?? video.copies.find(({ id }) => id !== video.id);
+    return <section className="fm-stack" style={{ gap: 20 }}>
+        <p><strong>{changed ? t("cloud.video.change.changes", { version, count: changed }) : t("cloud.video.change.together", { version })}</strong> {goOn ? t("cloud.video.change.most", { credits: credits(goOn.credits) }) : t("cloud.video.noPrice")}</p>
+        {video.long ? <p>{t("cloud.video.longNote")}</p> : null}
+        {video.kind === "ad" ? <p><strong>{t("cloud.video.adTrue")}</strong></p> : null}
+        {goOn && balance ? <p className="fm-quiet">{t("cloud.video.money", { have: credits(balance.available), cost: credits(goOn.credits) })}</p> : null}
+        <div className="fm-row">
+            {!goOn ? null : missing > 0 ? <AddCredits missing={missing} credits={credits} /> : <button type="button" className="fm-b" data-main disabled={busy} onClick={() => void act(() => videosApi.start(video.id, { maxCredits: goOn.maxCredits }))}>
+                {t("cloud.video.change.make", { version, credits: credits(goOn.credits) })}
+            </button>}
+            {/* While nothing of it is made or paid for, it goes without a second question. */}
+            {video.agreed || video.spent ? null : <button type="button" className="fm-b" data-plain disabled={busy} onClick={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate(before ? `/made/${encodeURIComponent(before.storyId)}` : "/", { replace: true }); })}>{t("cloud.video.change.notNow")}</button>}
+        </div>
+    </section>;
+}

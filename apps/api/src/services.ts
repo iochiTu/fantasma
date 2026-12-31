@@ -177,7 +177,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const brands = new BrandService({ database, store, blobs, assets, jobs, stories, moderator, renderer, now });
     const clipping = new ClippingService({ database, now });
     const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, recipes, brands, devices: deviceJobs, push, now, log });
-    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands });
+    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands, photos: config.videoPhotos });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });

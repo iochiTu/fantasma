@@ -1,4 +1,4 @@
-import { MIN_BRIEF_CHARS, type CreateVideo, type ProductionKind } from "@fantasmai/contracts";
+import { MIN_BRIEF_CHARS, STORY_LIMITS, splitScript, type CreateVideo, type ProductionKind } from "@fantasmai/contracts";
 
 /** What the box on Home asks for (box.tsx). Pure but for this tab's storage; tested in tests/create-wish.test.ts. */
 
@@ -18,16 +18,39 @@ export function saysTooLittle(text: string, starters: readonly string[]): boolea
     return begun !== undefined && said.slice(begun.length).trim().length < 3;
 }
 
+/** How much of a line one shot has room for: what is read in about 14 seconds. Longer ones go on over another picture. */
+const LINE_ROOM = 210;
+export type PastedScript = { title: string; shots: { shows?: string; line?: string }[]; /** Somebody says something in it. */ said: boolean; tooMany: boolean };
+
+/** The shots of a script the user pasted. */
+export function pastedScript(text: string): PastedScript {
+    const { title, shots } = splitScript(text, { room: LINE_ROOM });
+    return {
+        title, shots: shots.map(({ prompt, caption }) => ({ ...(prompt ? { shows: prompt } : {}), ...(caption ? { line: caption } : {}) })),
+        said: text.trim().length >= MIN_BRIEF_CHARS && shots.some(({ caption }) => caption), tooMany: shots.length > STORY_LIMITS.maxShotsPerScene,
+    };
+}
+
+/** A pasted script as a wish: `brief` is what the user said it is about, else its own first words. */
+export function pastedWish({ title, shots }: PastedScript, about: string, text: string): Pick<CreateVideo, "brief" | "script"> {
+    const said = [about, title, text].map((words) => words.trim()).find((words) => words.length >= MIN_BRIEF_CHARS) ?? text;
+    return { brief: said.slice(0, STORY_LIMITS.ideaChars), script: { ...(title ? { title } : {}), shots } };
+}
+
 /** Whom the user agreed to send their words to, on this browser; asked again only when a company is new. */
 const CONSENT_KEY = "fantasmai:videoCompanies";
-export function needsConsent(companies: readonly string[]): boolean {
+function agreedTo(): string[] | undefined {
     try {
         const agreed: unknown = JSON.parse(localStorage.getItem(CONSENT_KEY) ?? "null");
-        return !Array.isArray(agreed) || companies.some((company) => !agreed.includes(company));
-    } catch { return true; }
+        return Array.isArray(agreed) ? agreed : undefined;
+    } catch { return undefined; }
+}
+export function needsConsent(companies: readonly string[]): boolean {
+    const agreed = agreedTo();
+    return !agreed || companies.some((company) => !agreed.includes(company));
 }
 export function agreeTo(companies: readonly string[]) {
-    try { localStorage.setItem(CONSENT_KEY, JSON.stringify(companies)); } catch { /* asked again next time */ }
+    try { localStorage.setItem(CONSENT_KEY, JSON.stringify([...new Set([...agreedTo() ?? [], ...companies])])); } catch { /* asked again next time */ }
 }
 
 /**

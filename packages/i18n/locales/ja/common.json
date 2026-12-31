@@ -351,5 +351,9 @@
       "title": "切り抜きミーム",
       "description": "切り抜いたキャラクターをひとつの部屋に集め、名札と「POV」の一言を付けます。"
     }
+  },
+  "videoPhotos": {
+    "product": "商品",
+    "subject": "写真の主役"
   }
 }

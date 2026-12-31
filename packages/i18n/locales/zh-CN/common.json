@@ -351,5 +351,9 @@
       "title": "抠图表情包视频",
       "description": "把抠出来的角色放进同一个房间，配上名牌和一句“POV”。"
     }
+  },
+  "videoPhotos": {
+    "product": "产品",
+    "subject": "照片里的主角"
   }
 }

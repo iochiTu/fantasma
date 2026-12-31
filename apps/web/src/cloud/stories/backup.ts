@@ -19,7 +19,7 @@ const fileSchema = z.object({
 }).strict();
 
 /** Enough of a story to restore it; the rest is kept as written. */
-const storySchema = z.object({
+export const storySchema = z.object({
     id: z.string().min(1), version: z.number().int(), title: z.string(), idea: z.string(),
     style: z.object({ refAssetIds: z.array(z.string()) }).passthrough(),
     cast: z.array(z.object({ id: z.string(), refAssetIds: z.array(z.string()) }).passthrough()),

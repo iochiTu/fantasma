@@ -1,4 +1,4 @@
-import { type Asset, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
+import { type Asset, type ChangeVideoRequest, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
 
 /** What the page of a whole video shows, worked out from what the server says about it (page.tsx). Pure, tested in tests/video-state.test.ts. */
 
@@ -24,6 +24,31 @@ export const chosenVersion = (versions: Video["versions"], picked: number): Vide
 /** Which words name a version: one with a clip in every shot that could have one says so. */
 export function versionName({ version, clips }: Video["versions"][number]): "pictures" | "some" | "all" {
     return !clips ? "pictures" : version === "all_clips" ? "all" : "some";
+}
+
+/** What should change in a shot the user pressed. Nothing chosen yet: `how` is missing. */
+export type ShotChange = { how?: "picture" | "words" | "move" | "leave"; note: string; line: string };
+export type WholeChange = Omit<ChangeVideoRequest, "shots">;
+
+/** What can be asked of a shot: the closing card and the user's own videos aren't drawn from words, and one shot has to stay. */
+export function waysToChange(shot: Pick<VideoShot, "as">, all: number): NonNullable<ShotChange["how"]>[] {
+    return [...(shot.as === "own" ? [] : ["picture" as const]), ...(shot.as === "card" ? [] : ["words" as const]), ...(shot.as === "picture" ? ["move" as const] : []), ...(all > 1 ? ["leave" as const] : [])];
+}
+
+/** The change as it is sent, or nothing while there is none. Shots the user pressed without saying what should change are left alone. */
+export function changeRequest(shots: readonly Pick<VideoShot, "id" | "line">[], picks: ReadonlyMap<string, ShotChange>, whole: WholeChange): ChangeVideoRequest | undefined {
+    const asked = shots.flatMap(({ id, line = "" }): NonNullable<ChangeVideoRequest["shots"]> => {
+        const pick = picks.get(id);
+        switch (pick?.how) {
+            case "picture": return [{ id, redraw: pick.note.trim() }];
+            case "words": return pick.line.trim() === line.trim() ? [] : [{ id, line: pick.line.trim() }];
+            case "move": return [{ id, move: true }];
+            case "leave": return [{ id, leaveOut: true }];
+            default: return [];
+        }
+    });
+    const settings = Object.fromEntries(Object.entries(whole).filter(([, value]) => value)) as WholeChange;
+    return asked.length || Object.keys(settings).length ? { ...(asked.length ? { shots: asked } : {}), ...settings } : undefined;
 }
 
 /** The same sentence about several shots is said once, with their numbers. */
@@ -64,6 +89,15 @@ export function newsOf(before: Video["status"] | undefined, now: Video["status"]
 }
 
 /** In a list, what the user should answer comes first; else the newest. A plan is waited for too. */
+/** The versions of a video as one: shown is the one that waits for an answer, else the newest. The list comes newest first and stays so. */
+export function asOne<V extends Pick<VideoSummary, "id" | "versionOf" | "status" | "createdAt">>(videos: readonly V[]): { shown: V; all: V[] }[] {
+    const groups = new Map<string, V[]>();
+    for (const video of videos) groups.set(video.versionOf ?? video.id, [...groups.get(video.versionOf ?? video.id) ?? [], video]);
+    return [...groups.values()].map((all) => {
+        const newest = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return { shown: newest.find(needsAnswer) ?? newest[0]!, all };
+    });
+}
 export const needsAnswer = ({ status }: Pick<VideoSummary, "status">): boolean => status === "planned" || status === "waiting";
 
 /** How many short videos of still pictures the credits are good for; rather too few than too many. */

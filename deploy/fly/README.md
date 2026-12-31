@@ -311,6 +311,7 @@ or the local agent change, or installed plugins don't update.
 - Deploy again with the same two commands. With one API machine, the API is unavailable for a few seconds while the
   new one starts; jobs in progress carry on afterwards.
 - `fly secrets set` restarts the app's machines; add `--stage` to batch changes until the next deploy.
+- `VIDEO_PHOTOS=1` (API secret) offers "Add photos" in the web's box. Try about ten real products on staging first.
 - Changing a `[build.args]` value in web.toml or admin.toml needs a deploy of that app.
 - A look at the database: `fly mpg connect` (psql through a proxy; the database is not on the public internet).
 - More API machines (`fly scale count 2 --app fantasmai-api-staging`) can share the database: each task runs on one

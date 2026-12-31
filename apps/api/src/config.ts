@@ -33,6 +33,11 @@ export type ApiConfig = {
     maxActiveTextPerUser: number;
     /** Browser origins allowed to call the API. Empty: any http://localhost or 127.0.0.1 port (development). */
     corsOrigins: string[];
+    /**
+     * VIDEO_PHOTOS=1 offers "Add photos" in the web's box; on in development. Off in production until it was tried with real products:
+     * AI redraws what is on the photos, and a seller's product has to look right (REDESIGN_PLAN.md, "Risks").
+     */
+    videoPhotos: boolean;
     /** The web app's address, for links assistants give their user. */
     webUrl: string;
     /** OPENAI_APPS_CHALLENGE: the token OpenAI asks this address to show before it lists the plugin in ChatGPT (deploy/fly/README.md). */
@@ -218,6 +223,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins,
+        videoPhotos: env.VIDEO_PHOTOS ? env.VIDEO_PHOTOS !== "0" : !production,
         webUrl: (env.WEB_URL || corsOrigins[0] || "http://localhost:3100").replace(/\/+$/, ""),
         ...(env.OPENAI_APPS_CHALLENGE?.trim() ? { openAiChallenge: env.OPENAI_APPS_CHALLENGE.trim() } : {}),
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
@@ -268,6 +274,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveJobsPerUser: 4,
         maxActiveTextPerUser: 4,
         corsOrigins: [],
+        videoPhotos: true,
         webUrl: "http://localhost:3100",
         syncQuotaBytes: 10 * 1024 * 1024,
         assetQuotaBytes: 50 * 1024 * 1024,

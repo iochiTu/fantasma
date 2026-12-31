@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { agreeTo, answered, keyFor, needsConsent, saysTooLittle } from "../src/cloud/create/wish";
+import { agreeTo, answered, keyFor, needsConsent, pastedScript, pastedWish, saysTooLittle } from "../src/cloud/create/wish";
 
 const stored = new Map<string, string>();
 const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) };
@@ -27,4 +27,20 @@ test("the user is asked once, and again when their words would go to another com
     agreeTo(["MiniMax", "OpenRouter"]);
     assert.ok(!needsConsent(["OpenRouter"]));
     assert.ok(needsConsent(["OpenRouter", "fal.ai"]));
+});
+
+test("agreeing for words doesn't forget what was agreed before", () => {
+    agreeTo(["OpenRouter", "photos"]);
+    agreeTo(["OpenRouter"]);
+    assert.ok(!needsConsent(["OpenRouter", "photos"]));
+});
+
+test("a script from another chat becomes the plan's shots, with the user's own words", () => {
+    const text = "Title: Three coffee mistakes\n\nShot 1\nPicture: a bitter espresso\nSays: Your coffee is bitter.\n\nShot 2\nPicture: a grinder\nSays: Grind it fresh.";
+    const script = pastedScript(text);
+    assert.ok(script.said && !script.tooMany);
+    assert.deepEqual(pastedWish(script, "", text), { brief: "Three coffee mistakes", script: { title: "Three coffee mistakes", shots: [{ shows: "a bitter espresso", line: "Your coffee is bitter." }, { shows: "a grinder", line: "Grind it fresh." }] } });
+    assert.equal(pastedWish(script, "Coffee for beginners", text).brief, "Coffee for beginners");
+    assert.ok(!pastedScript("").said);
+    assert.ok(pastedScript(Array.from({ length: 30 }, (_, i) => `Shot ${i + 1}\nPicture: a cup\nSays: Number ${i + 1} is here.`).join("\n\n")).tooMany);
 });

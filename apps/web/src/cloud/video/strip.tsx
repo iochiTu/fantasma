@@ -11,9 +11,10 @@ export type ShotPart = "shows" | "line";
 
 /**
  * The video as a strip of film: numbered frames with their plain facts on the edge. It is the plan (words in empty frames), the progress
- * (pictures arrive in them) and the result. `onEdit`: the words can be pressed, to change them.
+ * (pictures arrive in them) and the result. `onEdit`: the words can be pressed, to change them. `onPick`: the frames can be pressed, to say
+ * what should change in them; `picked` are ringed. `todo`: says what is made anew in each.
  */
-export function Strip({ video, onEdit, onBroken }: { video: Pick<Video, "shots" | "aspectRatio" | "status">; onEdit?: (shot: VideoShot, part: ShotPart) => void; onBroken?: () => void }) {
+export function Strip({ video, onEdit, onPick, picked, todo, onBroken }: { video: Pick<Video, "shots" | "aspectRatio" | "status">; onEdit?: (shot: VideoShot, part: ShotPart) => void; onPick?: (shot: VideoShot) => void; picked?: ReadonlySet<string>; todo?: boolean; onBroken?: () => void }) {
     const { t, i18n } = useTranslation(["workbench"]);
     const seconds = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "narrow", maximumFractionDigits: 1 });
     return <ol className="fm-film" data-big data-shape={shapeOf(video.aspectRatio)} aria-label={t("cloud.video.shot.of")} tabIndex={0}>
@@ -21,11 +22,16 @@ export function Strip({ video, onEdit, onBroken }: { video: Pick<Video, "shots" 
             const number = index + 1, name = t("cloud.video.shot.number", { number });
             // Going to be made again, or refused: said in the frame, over whatever stands in for it.
             const failed = shot.failed ? t(`cloud.video.shot.${shot.failed}`) : undefined;
+            const inside = shot.picture ? <img src={shot.picture.thumbnailUrl ?? shot.picture.url} alt="" draggable={false} onError={onBroken} />
+                : <span className="fm-words"><span className={failed ? "fm-failed" : undefined}>{failed ?? shot.shows}</span></span>;
             return <li key={shot.id} className="fm-shot">
-                {shot.picture ? <span className="fm-frame"><img src={shot.picture.thumbnailUrl ?? shot.picture.url} alt={`${name}: ${shot.shows}`} draggable={false} onError={onBroken} /></span>
+                {onPick ? <button type="button" className="fm-frame" data-empty={shot.picture ? undefined : true} aria-pressed={picked?.has(shot.id) ?? false} aria-label={`${name}: ${shot.shows}`} onClick={() => onPick(shot)}>
+                    {inside}{picked?.has(shot.id) ? <span className="fm-ring"><span>✓ {t("cloud.video.change.selected")}</span></span> : null}
+                </button> : shot.picture ? <span className="fm-frame"><img src={shot.picture.thumbnailUrl ?? shot.picture.url} alt={`${name}: ${shot.shows}`} draggable={false} onError={onBroken} /></span>
                     : onEdit ? <button type="button" className="fm-frame" data-empty aria-label={`${t("cloud.video.editShows", { number })}: ${shot.shows}`} onClick={() => onEdit(shot, "shows")}><span className="fm-words"><span>{shot.shows}</span></span></button>
                         : <span className="fm-frame" data-empty><span className="fm-words"><span className={failed ? "fm-failed" : undefined}>{failed ?? shot.shows}</span></span></span>}
                 <span className="fm-edge"><span>{number} · {seconds(shot.seconds)}</span><span>{t(`cloud.video.shot.${shot.as}`)}</span></span>
+                {todo && shot.todo?.length ? <span className="fm-new">{shot.todo.map((part) => t(`cloud.video.change.todo.${part}`)).join(" · ")}</span> : null}
                 {onEdit && shot.as !== "card" ? <button type="button" className="fm-says" aria-label={`${t("cloud.video.editLine", { number })}: ${shot.line ?? ""}`} onClick={() => onEdit(shot, "line")}>{shot.line || t("cloud.video.addLine")}</button>
                     : shot.line || (failed && shot.picture) ? <span className="fm-says">{shot.line}{failed && shot.picture ? <span className="fm-failed"> {failed}</span> : null}</span> : null}
             </li>;

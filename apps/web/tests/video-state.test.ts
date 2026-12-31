@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Asset, Video } from "@fantasmai/contracts";
 import { postText } from "../src/cloud/video/post-text";
-import { chosenVersion, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, warningGroups } from "../src/cloud/video/state";
+import { asOne, changeRequest, chosenVersion, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, warningGroups, waysToChange, type ShotChange } from "../src/cloud/video/state";
 
 const now = Date.parse("2026-12-30T12:00:00.000Z");
 const asset = (id: string, url: string, minutes: number): Asset => ({ id, kind: "image", contentType: "image/png", url, urlExpiresAt: new Date(now + minutes * 60_000).toISOString(), bytes: 1, source: "generated", parentAssetIds: [], createdAt: new Date(now).toISOString() });
@@ -66,4 +66,27 @@ test("how many videos the credits are good for is rather too few, and nothing wi
 test("the text to paste leaves out what is empty, and says it was made with AI when asked to", () => {
     assert.equal(postText({ title: "Salt", description: " ", tags: "#sea", sayAi: true }, "Made with AI"), "Salt\n\n#sea\n\nMade with AI");
     assert.equal(postText({ title: "Salt", description: "", tags: "", sayAi: false }, "Made with AI"), "Salt");
+});
+
+test("only what the user said about a shot is sent, and nothing without a change", () => {
+    const shots = [{ id: "a", line: "Hello" }, { id: "b", line: "World" }, { id: "c" }, { id: "d" }], blank = { note: "", line: "" };
+    const picks = new Map<string, ShotChange>([["a", { how: "picture", note: " darker ", line: "" }], ["b", { how: "words", note: "", line: " World " }], ["c", blank], ["d", { how: "leave", ...blank }]]);
+    assert.deepEqual(changeRequest(shots, picks, {}), { shots: [{ id: "a", redraw: "darker" }, { id: "d", leaveOut: true }] });
+    assert.deepEqual(changeRequest(shots, new Map([["b", { how: "words", note: "", line: "" }]]), {}), { shots: [{ id: "b", line: "" }] }, "a line can be taken away");
+    assert.deepEqual(changeRequest(shots, new Map(), { captions: "off", look: undefined }), { captions: "off" });
+    assert.equal(changeRequest(shots, new Map([["c", blank]]), {}), undefined);
+});
+
+test("a shot offers what can be done with it, and the last one stays", () => {
+    assert.deepEqual(waysToChange({ as: "picture" }, 4), ["picture", "words", "move", "leave"]);
+    assert.deepEqual(waysToChange({ as: "own" }, 4), ["words", "leave"]);
+    assert.deepEqual(waysToChange({ as: "card" }, 4), ["picture", "leave"]);
+    assert.ok(!waysToChange({ as: "clip" }, 1).includes("leave"));
+});
+
+test("versions are shown as one video", () => {
+    const one = (id: string, createdAt: string, status: "done" | "planned", versionOf?: string) => ({ id, createdAt, status, versionOf });
+    const rows = asOne([one("c", "3", "done", "a"), one("x", "2", "done"), one("a", "1", "done")]);
+    assert.deepEqual(rows.map(({ shown, all }) => [shown.id, all.length]), [["c", 2], ["x", 1]]);
+    assert.equal(asOne([one("c", "3", "done", "a"), one("b", "2", "planned", "a")])[0]!.shown.id, "b");
 });

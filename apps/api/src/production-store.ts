@@ -156,6 +156,12 @@ export class ProductionStore {
         return this.one(this.db, "SELECT * FROM productions WHERE user_id = $1 AND story_id = $2 ORDER BY updated_at DESC, id LIMIT 1", userId, storyId);
     }
 
+    /** Every version of a video there is, the first one's included, in order. */
+    async versions(userId: string, first: string): Promise<ProductionRow[]> {
+        const rows = (await this.db.query("SELECT * FROM productions WHERE user_id = $1 AND (id = $2 OR plan->>'versionOf' = $2)", [userId, first])).rows.map(toProduction);
+        return rows.sort((a, b) => (a.plan.versionNumber ?? 1) - (b.plan.versionNumber ?? 1) || a.createdAt.localeCompare(b.createdAt));
+    }
+
     async latest(userId: string, limit: number): Promise<ProductionRow[]> {
         return (await this.db.query("SELECT * FROM productions WHERE user_id = $1 ORDER BY updated_at DESC, id LIMIT $2", [userId, limit])).rows.map(toProduction);
     }

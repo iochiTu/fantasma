@@ -1,0 +1,46 @@
+import { billingResponseSchema, type CreditPack, type Video } from "@fantasmai/contracts";
+import { formatMoney } from "@fantasmai/i18n";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { cloudJson } from "../api";
+import { openBuyCredits } from "../billing";
+import { refreshCredits } from "../credits";
+
+/** What the parts of a video's page share (page.tsx, change.tsx). */
+
+/** Does something the user asked for, and shows the video as it is then. Answers whether it worked. */
+export type Act = (work: () => Promise<Video | void>) => Promise<boolean>;
+export type Credits = (count: number) => string;
+export type Part = { video: Video; busy: boolean; act: Act };
+
+/** Two presses for what can't be taken back: the first one says what happens. */
+export function Ask({ label, question, yes, no, disabled, onYes }: { label: string; question: string; yes: string; no: string; disabled?: boolean; onYes: () => void }) {
+    const [asking, setAsking] = useState(false), first = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (asking) first.current?.focus(); }, [asking]);
+    if (!asking) return <button type="button" className="fm-b" data-plain disabled={disabled} onClick={() => setAsking(true)}>{label}</button>;
+    return <div className="fm-stack" role="group" aria-label={label}>
+        <p>{question}</p>
+        <div className="fm-row">
+            <button ref={first} type="button" className="fm-b" onClick={() => setAsking(false)}>{no}</button>
+            <button type="button" className="fm-b" disabled={disabled} onClick={() => { setAsking(false); onYes(); }}>{yes}</button>
+        </div>
+    </div>;
+}
+
+/** Offers credits with what the smallest pack costs in money. */
+export function AddCredits({ missing, credits }: { missing: number; credits: Credits }) {
+    const { t, i18n } = useTranslation(["workbench"]);
+    const [pack, setPack] = useState<CreditPack>();
+    useEffect(() => {
+        const controller = new AbortController();
+        void cloudJson("/v1/billing", billingResponseSchema, { signal: controller.signal }).then(({ packs }) => setPack([...packs].sort((a, b) => a.price.amount - b.price.amount)[0]), () => undefined);
+        // The user comes back from paying, in this tab or another.
+        const back = () => { if (!document.hidden) void refreshCredits(); };
+        document.addEventListener("visibilitychange", back);
+        return () => { controller.abort(); document.removeEventListener("visibilitychange", back); };
+    }, []);
+    return <>
+        <button type="button" className="fm-b" data-main onClick={() => openBuyCredits()}>{t("cloud.video.addCredits", { credits: credits(missing) })}</button>
+        {pack ? <span className="fm-small">{t("cloud.video.pack", { credits: credits(pack.credits), price: formatMoney(i18n.language, pack.price.amount, pack.price.currency) })}</span> : null}
+    </>;
+}

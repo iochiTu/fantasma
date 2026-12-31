@@ -359,5 +359,9 @@
       "title": "Meme de recortes",
       "description": "Personagens recortados e reunidos em um mesmo cômodo, com nomes e uma frase “POV”."
     }
+  },
+  "videoPhotos": {
+    "product": "O produto",
+    "subject": "O que aparece nas fotos"
   }
 }

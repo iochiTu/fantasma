@@ -780,7 +780,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.get("/v1/videos", async (c) => c.json(await videos.list(c.get("user"), clampLimit(c.req.query("limit"), 12, 50), signerFor(c))));
 
     /** Has the script written; the answer comes at once, and the plan is followed with GET. The same Idempotency-Key finds the same video. */
-    app.post("/v1/videos", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
+    app.post("/v1/videos", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
         const row = await videos.create(c.get("user"), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) });
         return c.json(await videoAnswer(c, row), 202);
     });
@@ -790,6 +790,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     app.patch("/v1/videos/:id", bodyLimit({ maxSize: 256 * 1024 }), async (c) =>
         c.json(await videoAnswer(c, await videos.update(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale")))));
+
+    /** What the user pointed at: a new version of a finished video, planned and priced. The same Idempotency-Key finds the same version. */
+    app.post("/v1/videos/:id/change", bodyLimit({ maxSize: 256 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.change(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) })), 202));
 
     app.post("/v1/videos/:id/start", bodyLimit({ maxSize: 4 * 1024 }), async (c) =>
         c.json(await videoAnswer(c, await videos.start(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"))), 202));

@@ -12,18 +12,19 @@ import { exportAssets, importAssetPackage } from "@workbench/pages/assets/asset-
 import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useConfigStore } from "@workbench/stores/use-config-store";
+import { packEverything, restoreEverything } from "./backup-all";
 import { useBrowserStorage } from "./storage";
 import { exportStories, restoreStories } from "./stories/backup";
 
-type Busy = "canvases" | "library" | "stories" | "restore";
+type Busy = "everything" | "canvases" | "library" | "stories" | "restore";
 
 /** Today's date for a backup's file name (the file system's order, not the user's locale). */
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 /**
- * The web app's work lives only in this browser, so the account menu offers backups: canvases and the Library
- * export in upstream's own formats (the same files the Canvases and Assets pages export and import), stories in their
- * own (`stories/backup.ts`, with the files they use), and any of them restores here.
+ * Work made in the editors lives only in this browser, so the account menu and the Projects page offer backups: everything in one
+ * file (`backup-all.ts`), or only a part: canvases and the Library in upstream's own formats (the same files the Canvases and Assets
+ * pages export and import), stories in their own (`stories/backup.ts`, with the files they use). Any of them restores here.
  */
 export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -44,6 +45,13 @@ export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         }
     }
 
+    const exportEverything = () => run("everything", async (signal) => {
+        const { zip, missing } = await packEverything(signal), url = URL.createObjectURL(zip);
+        Object.assign(document.createElement("a"), { href: url, download: `fantasmai-backup-${stamp()}.zip` }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+        if (missing) toast.warning(t("cloud.backup.missing", { count: missing }), workbenchMessageOptions.info);
+        else return t("cloud.backup.saved");
+    });
     const exportCanvases = () => run("canvases", async (signal) => {
         await exportCanvasProjects(useCanvasStore.getState().projects, `fantasmai-canvases-${stamp()}`, signal);
     });
@@ -55,6 +63,11 @@ export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         await exportStories(`fantasmai-stories-${stamp()}.zip`, signal);
     });
     const restore = (picked: File) => run("restore", async (signal) => {
+        const all = await restoreEverything(picked, signal);
+        if (all) {
+            if (all.lost) toast.warning(t("cloud.backup.lost", { count: all.lost }), workbenchMessageOptions.info);
+            return all.projects || all.files ? t("cloud.backup.restoredAll", { projects: t("cloud.backup.countProjects", { count: all.projects }), files: t("cloud.backup.countFiles", { count: all.files }) }) : t("cloud.backup.nothingMissing");
+        }
         // A Library package names its files in assets.json, a stories backup in stories.json; anything else must be a canvas archive.
         const count = await importAssetPackage(picked, signal).catch(() => null);
         if (count !== null) return t("cloud.backup.restoredFiles", { count });
@@ -86,6 +99,11 @@ export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             </section>
             <section className="space-y-2" aria-label={t("cloud.backup.exportTitle")}>
                 <h3 className="text-sm font-medium">{t("cloud.backup.exportTitle")}</h3>
+                <Button type="button" disabled={Boolean(busy)} onClick={() => void exportEverything()}>
+                    {spinner("everything") ?? <Download className="size-4" aria-hidden />}{t(busy === "everything" ? "cloud.backup.packing" : "cloud.backup.exportEverything")}
+                </Button>
+                <p className="text-xs text-muted-foreground">{t("cloud.backup.everythingHint")}</p>
+                <p className="pt-1 text-sm">{t("cloud.backup.onlyPart")}</p>
                 <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => void exportCanvases()}>
                         {spinner("canvases") ?? <Download className="size-4" aria-hidden />}{t("cloud.backup.exportCanvases")}
