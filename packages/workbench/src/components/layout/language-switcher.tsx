@@ -49,11 +49,12 @@ export function LanguageSetting() {
     return <div role="radiogroup" aria-label={t("language.label")} className="flex flex-wrap gap-2">
         {options.map(({ value, label, lang }) => {
             const selected = preference === value;
-            return <button key={value ?? "browser"} type="button" role="radio" aria-checked={selected} lang={lang} onClick={() => setLocale(value)}
-                className={selected ? "inline-flex h-8 items-center gap-1.5 rounded-full border border-foreground/25 bg-muted px-3 text-sm font-medium" : "inline-flex h-8 items-center rounded-full border border-dashed px-3 text-sm text-muted-foreground hover:border-foreground/30 hover:text-foreground"}>
-                {selected ? <Check className="size-3.5" aria-hidden="true" /> : null}
+            return <label key={value ?? "browser"} lang={lang}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1 text-sm hover:border-foreground/30 has-checked:border-foreground/50 has-checked:bg-muted has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                <input type="radio" name="interface-language" className="sr-only" checked={selected} onChange={() => setLocale(value)} />
+                {selected ? <Check className="size-4 shrink-0" aria-hidden /> : null}
                 {value === null && selected ? `${label} · ${LOCALE_NAMES[active as Locale] ?? active}` : label}
-            </button>;
+            </label>;
         })}
     </div>;
 }

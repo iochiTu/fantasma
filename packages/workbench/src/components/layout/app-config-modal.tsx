@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { PluginScope } from "@infinite-canvas/plugin-sdk/scope";
 import { layouts, themes } from "@infinite-canvas/plugin-sdk/builtin";
 import { applicationBinding, pluginRegistry } from "@workbench/lib/plugins/registry";
@@ -56,6 +57,7 @@ function AppConfigPanel() {
     const appearanceEmpty = !pluginRegistry.query(themes, applicationBinding).length && !pluginRegistry.query(layouts, applicationBinding).length;
     const ownTabs = allTabs.filter((tab) => (tab.id !== "builtin:appearance" || !appearanceEmpty) && !features.hiddenSettingsTabs?.includes(tab.id));
     const appTabs: (SettingsTab | HostSettingsTab & { page?: undefined })[] = [...ownTabs.slice(0, 1), ...features.settingsTabs ?? [], ...ownTabs.slice(1)];
+    if (features.preferenceControls) appTabs.sort((a, b) => Number(b.id === "builtin:preferences") - Number(a.id === "builtin:preferences"));
     const tabTitle = (tab: (typeof appTabs)[number]) => typeof tab.title === "function" ? tab.title() : features.settingsTabTitleOverrides?.[tab.id]?.() ?? t(tab.title);
     const current = appTabs.find((tab) => tab.id === selection.tab) ?? appTabs[0];
     const activeId = current.id;
@@ -105,10 +107,19 @@ function AppConfigPanel() {
     const ready = view?.tabId === activeId && !view.scope.signal.aborted ? view : undefined;
     const content = ready ? <current.Content signal={ready.scope.signal} /> : null;
 
-    return <Tabs.Root orientation="vertical" className="flex h-[min(740px,calc(100dvh_-_128px))] min-h-0" value={activeId} onValueChange={(tab) => useConfigStore.setState({ configSelection: { tab } })}>
-        <div className="flex w-16 min-h-0 shrink-0 flex-col border-r border-(--channel-line) px-2 py-4 sm:w-42 sm:px-3 sm:py-5 lg:w-44">
+    const selectTab = (tab: string) => useConfigStore.setState({ configSelection: { tab } });
+    return <Tabs.Root orientation="vertical" className="flex h-[min(740px,calc(100dvh_-_84px))] min-h-0 flex-col sm:h-[min(740px,calc(100dvh_-_128px))] sm:flex-row" value={activeId} onValueChange={selectTab}>
+        <div className="flex min-h-0 shrink-0 items-center gap-2 border-b border-(--channel-line) px-4 py-2 sm:w-48 sm:flex-col sm:items-stretch sm:gap-0 sm:border-r sm:border-b-0 sm:px-3 sm:py-5 lg:w-52">
+            <div className="min-w-0 flex-1 sm:hidden">
+                <Select value={activeId} onValueChange={selectTab}>
+                    <SelectTrigger className="min-h-11 w-full text-base" aria-label={t("settings.tabList")}><SelectValue /></SelectTrigger>
+                    <SelectContent>{appTabs.map((tab) => <SelectItem key={tab.id} value={tab.id} className="min-h-11">
+                        <span className="flex min-w-0 items-center gap-2 [&_svg]:shrink-0">{tab.icon}<span className="truncate">{tabTitle(tab)}</span></span>
+                    </SelectItem>)}</SelectContent>
+                </Select>
+            </div>
             <LayoutGroup id="settings-tabs">
-                <Tabs.List aria-label={t("settings.tabList")} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" onMouseLeave={() => setHoveredTabId(null)}>
+                <Tabs.List aria-label={t("settings.tabList")} className="hidden min-h-0 flex-1 flex-col gap-1 overflow-y-auto sm:flex" onMouseLeave={() => setHoveredTabId(null)}>
                     {appTabs.map((tab) => {
                         const active = activeId === tab.id;
                         return <Tabs.Trigger key={tab.id} value={tab.id} title={tabTitle(tab)} className={styles.settingsTab} onMouseEnter={() => setHoveredTabId(tab.id)}>
@@ -118,12 +129,12 @@ function AppConfigPanel() {
                                 ) : null}
                             </AnimatePresence>
                             {active ? <motion.span layoutId="settings-tab-active" transition={MOTION_TAB_SPRING} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg bg-(--settings-hover)" /> : null}
-                            <span className="relative z-10 flex items-center gap-3">{tab.icon}<span className="sr-only sm:not-sr-only">{tabTitle(tab)}</span></span>
+                            <span className="relative z-10 flex items-center gap-3 [&_svg]:shrink-0">{tab.icon}<span>{tabTitle(tab)}</span></span>
                         </Tabs.Trigger>;
                     })}
                 </Tabs.List>
             </LayoutGroup>
-            {features.hideConfigImportExport ? null : <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
+            {features.hideConfigImportExport ? null : <div className="shrink-0 border-(--channel-line) sm:mt-4 sm:border-t sm:pt-3">
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:gap-1">
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:flex-auto sm:px-2" title={t("settings.importConfig")} aria-label={t("settings.importConfig")} onClick={() => configInputRef.current?.click()}><Upload aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.import")}</span></Button>
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:flex-auto sm:px-2" title={t("settings.exportConfig")} aria-label={t("settings.exportConfig")} onClick={() => {
@@ -138,7 +149,7 @@ function AppConfigPanel() {
                 {configNotice ? <div className="shrink-0 px-4 pt-4">{configNotice}</div> : null}
                 {content}
             </FadeContent> : <FadeContent y={6} duration={0.2} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:px-8">
-                <h2 className="m-0 mb-6 text-base font-semibold">{tabTitle(current)}</h2>
+                <h2 className="sr-only sm:not-sr-only sm:mb-6 sm:text-lg sm:font-semibold">{tabTitle(current)}</h2>
                 {configNotice}
                 {content}
             </FadeContent>}
@@ -186,7 +197,7 @@ export function AppConfigModal({ noticeOpen }: { noticeOpen: boolean }) {
                     onPointerDownOutside={(event) => { if (noticeOpen) event.preventDefault(); }}>
                     <header className="flex items-center justify-between border-b border-(--channel-line) py-[18px] pr-3 pl-6">
                         <Dialog.Title className="m-0 text-base leading-6 font-semibold">{t("settings.title")}</Dialog.Title>
-                        <Dialog.Close aria-label={t("common:actions.close")} className="absolute top-3.5 right-3.5 grid size-8 cursor-pointer place-items-center rounded text-(--channel-tertiary) hover:bg-muted hover:text-foreground"><X aria-hidden className="size-4" /></Dialog.Close>
+                        <Dialog.Close aria-label={t("common:actions.close")} className="absolute top-2 right-2 grid size-11 cursor-pointer place-items-center rounded-lg text-(--channel-secondary) hover:bg-muted hover:text-foreground"><X aria-hidden className="size-5" /></Dialog.Close>
                     </header>
                     {isConfigOpen && <AppConfigPanel />}
                 </Dialog.Content>

@@ -9,6 +9,7 @@ import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
+import { BrowserPreferences } from "./shell/account-menu";
 import { Shell } from "./shell/shell";
 import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
@@ -119,8 +120,11 @@ export function registerCloudHostFeatures() {
     setHostFeatures({
         ...initialCloudHostFeatures(),
         ...thisComputerFeatures(),
+        preferenceControls: BrowserPreferences,
         settingsTabTitleOverrides: {
             "builtin:channels": () => t("workbench:cloud.modelsPage.tab"),
+            "builtin:preferences": () => t("workbench:cloud.shell.general"),
+            "builtin:local-storage": () => t("workbench:cloud.shell.browserStorage"),
         },
         externalAgentComponent: CloudExternalAgentPanel,
         hiddenCapabilities: hasAudio ? [] : ["audio"],

@@ -84,7 +84,7 @@
     "namePlaceholder": "名前（任意）",
     "canvasInteraction": "キャンバスと操作",
     "canvasImageCount": "キャンバスでの 1 回あたりの既定の画像枚数",
-    "canvasImageCountHelp": "キャンバスの新しい画像ノードで使われます。「つくる」ページでは、プロンプト欄のパラメータポップアップで枚数を選びます。",
+    "canvasImageCountHelp": "キャンバスに画像ブロックを追加するときに使います。",
     "autoFocus": "選択したノードを自動で中央に表示",
     "systemPrompt": "システムプロンプト",
     "systemPromptPlaceholder": "例：あなたはシネマティックでフォトリアルな映像を得意とするビジュアルディレクターです。",
@@ -109,7 +109,8 @@
     "defaultFor": "{{label}}の既定値",
     "defaultTag": "既定",
     "currentDefaultKeepOne": "現在の既定値（少なくとも 1 つのオプションを残してください）",
-    "currentDefaultClickToRemove": "現在の既定値。クリックして削除"
+    "currentDefaultClickToRemove": "現在の既定値。クリックして削除",
+    "editorSettings": "エディターとキャンバスの設定"
   },
   "greeting": {
     "lateNight": "夜更かしですね",
@@ -1479,7 +1480,7 @@
     "modelsPage": {
       "tab": "モデルと料金",
       "title": "Fantasmai のモデル",
-      "intro": "これらのモデルは Fantasmai のサーバーで実行され、クレジットを使います。サインイン中は、ご自身のチャネルや API キーは使われません。",
+      "intro": "ツールごとのクレジット料金は以下のとおりです。プランから動画を作る場合、承認前に合計料金が表示されます。",
       "sections": {
         "image": "画像",
         "video": "動画",
@@ -4055,12 +4056,20 @@
       "addCredits": "クレジットを追加",
       "theme": {
         "title": "明るさ",
-        "device": "端末に合わせる",
+        "device": "端末の設定に合わせる",
         "light": "ライト",
         "dark": "ダーク"
       },
       "making_other": "{{count}} 件を作成中",
-      "waiting_other": "{{count}} 件が返事を待っています"
+      "waiting_other": "{{count}} 件が返事を待っています",
+      "general": "一般",
+      "browserStorage": "ブラウザの保存容量",
+      "backupHint": "端末の変更や閲覧データの消去の前に、このブラウザに保存したファイルとプロジェクトをバックアップしましょう。",
+      "groups": {
+        "money": "お支払い",
+        "places": "作成と学習",
+        "end": "アカウントとプライバシー"
+      }
     },
     "today": {
       "needs": "返事を待っています",

@@ -34,11 +34,10 @@ function ModelRow({ entry }: { entry: ModelCatalogEntry }) {
     return (
         <li className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-(--channel-line) py-3 last:border-b-0">
             <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{entry.displayName}</span>
+                <span className="text-sm font-medium" title={entry.id}>{entry.displayName}</span>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-(--channel-secondary)">{t(`cloud.modelsPage.tiers.${entry.tier}`)}</span>
-                {entry.displayName !== entry.id ? <span className="font-mono text-xs text-(--channel-tertiary)">{entry.id}</span> : null}
             </span>
-            <span className="text-right text-xs leading-5 text-(--channel-secondary) tabular-nums">
+            <span className="text-sm leading-5 text-(--channel-secondary) tabular-nums sm:text-right">
                 {entry.enabled ? prices.map((price) => <span key={price} className="block">{price}</span>) : t("cloud.modelsPage.unavailable")}
             </span>
         </li>
@@ -82,7 +81,7 @@ function CloudModelSettings() {
     return (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:px-8">
             <h2 className="m-0 mb-2 text-base font-semibold">{t("cloud.modelsPage.title")}</h2>
-            <p className="mb-4 max-w-2xl text-sm leading-[22px] text-(--channel-tertiary)">{t("cloud.modelsPage.intro")}</p>
+            <p className="mb-4 max-w-2xl text-sm leading-[22px] text-(--channel-secondary)">{t("cloud.modelsPage.intro")}</p>
             <Button type="button" className="mb-6" onClick={() => {
                 useConfigStore.getState().setConfigDialogOpen(false);
                 openBuyCredits();

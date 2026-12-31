@@ -46,6 +46,9 @@
 .fm-line > :last-child:not(:first-child) { margin-inline-start: auto; }
 .fm-line:is(a, button):hover > :first-child { text-decoration: underline; text-underline-offset: 3px; }
 .fm-line:disabled { opacity: .5; }
+.fm-profile .fm-line { row-gap: 4px; padding-block: 10px; }
+.fm-profile .fm-pick { min-width: 0; max-width: 100%; font-size: 16px; }
+@media (max-width: 420px) { .fm-profile .fm-pick { width: 100%; } }
 .fm-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .fm-tool { display: grid; gap: 4px; align-content: start; min-height: 128px; padding: 18px 20px; border: 1px solid var(--fm-line); border-radius: 6px; background: var(--fm-card); }
 .fm-tool:hover { border-color: var(--fm-ink); }

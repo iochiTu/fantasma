@@ -45,6 +45,8 @@ export type HostFeatures = {
     hideGenerationOptionEditor?: boolean;
     settingsTabTitleOverrides?: Partial<Record<string, () => string>>;
     settingsTabs?: readonly HostSettingsTab[];
+    /** Everyday settings alongside the language picker, before the editor defaults. */
+    preferenceControls?: ComponentType;
     /** Channels the host keeps by itself: usable, but not listed for editing. */
     hiddenChannels?: readonly string[];
     externalAgentComponent?: ComponentType;

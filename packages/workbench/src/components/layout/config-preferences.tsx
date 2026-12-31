@@ -1,4 +1,4 @@
-import { Check, Star } from "lucide-react";
+import { Check, ChevronDown, Star } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { MOTION_EASE } from "@workbench/components/ui/react-bits";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -85,12 +85,8 @@ export function ConfigPreferences() {
             if (!existing.enabled || nextLabel !== existing.label) updateOptions(category, current.map((option) => option.value === text ? { ...option, enabled: true, label: nextLabel } : option));
         } else updateOptions(category, [...current, { value: text, label: label.trim() || (category === "imageCount" ? t("composer.imageCount", { count: Number(text) }) : text), enabled: true }]);
     };
-    return <>
-        <section aria-labelledby={`${sectionId}-language`} className="mb-8">
-            <h3 id={`${sectionId}-language`} className="mb-1 text-sm font-semibold">{t("common:language.label")}</h3>
-            <p className="mb-3 text-sm leading-[22px] text-(--channel-tertiary)">{t("common:language.description")}</p>
-            <LanguageSetting />
-        </section>
+    const Controls = features.preferenceControls;
+    const editorSettings = <>
         <section aria-labelledby={sectionId} className="mb-4">
             <h3 id={sectionId} className="mb-2 text-sm font-semibold">{t("preferences.defaultModels")}</h3>
             <div className="grid gap-4 md:grid-cols-2">
@@ -142,6 +138,22 @@ export function ConfigPreferences() {
             <label htmlFor={`${sectionId}-system-prompt`} className="mb-2 block w-fit text-sm leading-[22px]">{t("preferences.systemPrompt")}</label>
             <Textarea id={`${sectionId}-system-prompt`} rows={4} className="min-h-0" value={config.systemPrompt} placeholder={t("preferences.systemPromptPlaceholder")} onChange={(event) => updateConfig("systemPrompt", event.target.value)} />
         </div>
+    </>;
+    return <>
+        <section aria-labelledby={`${sectionId}-language`} className="mb-7">
+            <h3 id={`${sectionId}-language`} className="mb-1 text-base font-semibold">{t("common:language.label")}</h3>
+            <p className="mb-3 text-sm leading-[22px] text-(--channel-secondary)">{t("common:language.description")}</p>
+            <LanguageSetting />
+        </section>
+        {Controls ? <>
+            <Controls />
+            <details className="group border-y border-(--channel-line)">
+                <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 py-2 font-semibold">
+                    {t("preferences.editorSettings")}<ChevronDown aria-hidden className="size-5 shrink-0 group-open:rotate-180" />
+                </summary>
+                <div className="py-4">{editorSettings}</div>
+            </details>
+        </> : editorSettings}
         <section aria-labelledby={`${sectionId}-about`} className="mt-8">
             <h3 id={`${sectionId}-about`} className="mb-1 text-sm font-semibold">{t("preferences.about")}</h3>
             <p className="text-sm leading-[22px] text-(--channel-tertiary)">{t("common:app.builtOn")}</p>

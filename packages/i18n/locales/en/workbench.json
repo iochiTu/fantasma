@@ -84,7 +84,7 @@
     "namePlaceholder": "Name (optional)",
     "canvasInteraction": "Canvas and interaction",
     "canvasImageCount": "Default images per canvas generation",
-    "canvasImageCountHelp": "Used for new image nodes on the canvas. On the Create page, pick the count in the prompt box's parameter pop-up.",
+    "canvasImageCountHelp": "Used when you add an image block to a canvas.",
     "autoFocus": "Center the selected node automatically",
     "systemPrompt": "System prompt",
     "systemPromptPlaceholder": "For example: You are a visual director who specializes in cinematic, photorealistic imagery.",
@@ -109,7 +109,8 @@
     "defaultFor": "Default for {{label}}",
     "defaultTag": "Default",
     "currentDefaultKeepOne": "Current default (keep at least one option)",
-    "currentDefaultClickToRemove": "Current default. Click to remove"
+    "currentDefaultClickToRemove": "Current default. Click to remove",
+    "editorSettings": "Editor and canvas settings"
   },
   "greeting": {
     "lateNight": "It's late",
@@ -1509,7 +1510,7 @@
     "modelsPage": {
       "tab": "Models & Pricing",
       "title": "Fantasmai models",
-      "intro": "These models run on Fantasmai's servers and use your credits. While you're signed in, channels and API keys of your own aren't used.",
+      "intro": "Each tool uses credits at the rates below. When you make a video from a plan, you’ll see the full price before you approve it.",
       "sections": {
         "image": "Images",
         "video": "Video",
@@ -4139,14 +4140,22 @@
       "addCredits": "Add credits",
       "theme": {
         "title": "Light or dark",
-        "device": "As my device",
+        "device": "Use device setting",
         "light": "Light",
         "dark": "Dark"
       },
       "making_one": "{{count}} being made",
       "making_other": "{{count}} being made",
       "waiting_one": "{{count}} needs your answer",
-      "waiting_other": "{{count}} need your answer"
+      "waiting_other": "{{count}} need your answer",
+      "general": "General",
+      "browserStorage": "Browser storage",
+      "backupHint": "Back up the files and projects saved in this browser before you switch devices or clear browsing data.",
+      "groups": {
+        "money": "Payments",
+        "places": "Create and learn",
+        "end": "Account and privacy"
+      }
     },
     "today": {
       "needs": "Needs your answer",

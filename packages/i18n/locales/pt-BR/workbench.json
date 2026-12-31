@@ -84,7 +84,7 @@
     "namePlaceholder": "Nome (opcional)",
     "canvasInteraction": "Tela e interação",
     "canvasImageCount": "Imagens padrão por geração na tela",
-    "canvasImageCountHelp": "Usado para novos nós de imagem na tela. Na página Criar, escolha a quantidade no pop-up de parâmetros da caixa de prompt.",
+    "canvasImageCountHelp": "Usado ao adicionar um bloco de imagem à tela.",
     "autoFocus": "Centralizar automaticamente o nó selecionado",
     "systemPrompt": "Prompt do sistema",
     "systemPromptPlaceholder": "Por exemplo: Você é um diretor visual especializado em imagens cinematográficas e fotorrealistas.",
@@ -109,7 +109,8 @@
     "defaultFor": "Padrão de {{label}}",
     "defaultTag": "Padrão",
     "currentDefaultKeepOne": "Padrão atual (mantenha pelo menos uma opção)",
-    "currentDefaultClickToRemove": "Padrão atual. Clique para remover"
+    "currentDefaultClickToRemove": "Padrão atual. Clique para remover",
+    "editorSettings": "Configurações do editor e da tela"
   },
   "greeting": {
     "lateNight": "Já está tarde",
@@ -1509,7 +1510,7 @@
     "modelsPage": {
       "tab": "Modelos e preços",
       "title": "Modelos do Fantasmai",
-      "intro": "Estes modelos rodam nos servidores do Fantasmai e usam seus créditos. Enquanto você estiver conectado, seus próprios canais e chaves de API não são usados.",
+      "intro": "Cada ferramenta usa créditos de acordo com os valores abaixo. Ao criar um vídeo a partir de um plano, você verá o preço total antes de aprovar.",
       "sections": {
         "image": "Imagens",
         "video": "Vídeo",
@@ -4141,14 +4142,22 @@
       "addCredits": "Adicionar créditos",
       "theme": {
         "title": "Claro ou escuro",
-        "device": "Como meu aparelho",
+        "device": "Usar tema do dispositivo",
         "light": "Claro",
         "dark": "Escuro"
       },
       "making_one": "{{count}} em andamento",
       "making_other": "{{count}} em andamento",
       "waiting_one": "{{count}} espera sua resposta",
-      "waiting_other": "{{count}} esperam sua resposta"
+      "waiting_other": "{{count}} esperam sua resposta",
+      "general": "Geral",
+      "browserStorage": "Espaço do navegador",
+      "backupHint": "Faça backup dos arquivos e projetos deste navegador antes de trocar de dispositivo ou limpar os dados de navegação.",
+      "groups": {
+        "money": "Pagamentos",
+        "places": "Criar e aprender",
+        "end": "Conta e privacidade"
+      }
     },
     "today": {
       "needs": "Espera sua resposta",

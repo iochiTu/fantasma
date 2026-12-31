@@ -84,7 +84,7 @@
     "namePlaceholder": "Nombre (opcional)",
     "canvasInteraction": "Lienzo e interacción",
     "canvasImageCount": "Imágenes predeterminadas por generación en el lienzo",
-    "canvasImageCountHelp": "Se usa para los nuevos nodos de imagen del lienzo. En la página Crear, elige la cantidad en la ventana de parámetros del cuadro de prompt.",
+    "canvasImageCountHelp": "Se usa al agregar un bloque de imagen al lienzo.",
     "autoFocus": "Centrar automáticamente el nodo seleccionado",
     "systemPrompt": "Prompt del sistema",
     "systemPromptPlaceholder": "Por ejemplo: Eres un director visual especializado en imágenes cinematográficas y fotorrealistas.",
@@ -109,7 +109,8 @@
     "defaultFor": "Valor predeterminado de {{label}}",
     "defaultTag": "Predeterminado",
     "currentDefaultKeepOne": "Predeterminado actual (conserva al menos una opción)",
-    "currentDefaultClickToRemove": "Predeterminado actual. Haz clic para quitar"
+    "currentDefaultClickToRemove": "Predeterminado actual. Haz clic para quitar",
+    "editorSettings": "Ajustes del editor y del lienzo"
   },
   "greeting": {
     "lateNight": "Ya es tarde",
@@ -1509,7 +1510,7 @@
     "modelsPage": {
       "tab": "Modelos y precios",
       "title": "Modelos de Fantasmai",
-      "intro": "Estos modelos se ejecutan en los servidores de Fantasmai y usan tus créditos. Mientras tengas la sesión iniciada, no se usan tus propios canales ni claves de API.",
+      "intro": "Cada herramienta usa créditos según estas tarifas. Al crear un video a partir de un plan, verás el precio total antes de aprobarlo.",
       "sections": {
         "image": "Imágenes",
         "video": "Video",
@@ -4141,14 +4142,22 @@
       "addCredits": "Agregar créditos",
       "theme": {
         "title": "Claro u oscuro",
-        "device": "Como mi dispositivo",
+        "device": "Usar ajuste del dispositivo",
         "light": "Claro",
         "dark": "Oscuro"
       },
       "making_one": "{{count}} en marcha",
       "making_other": "{{count}} en marcha",
       "waiting_one": "{{count}} espera tu respuesta",
-      "waiting_other": "{{count}} esperan tu respuesta"
+      "waiting_other": "{{count}} esperan tu respuesta",
+      "general": "General",
+      "browserStorage": "Espacio del navegador",
+      "backupHint": "Haz una copia de los archivos y proyectos de este navegador antes de cambiar de dispositivo o borrar los datos de navegación.",
+      "groups": {
+        "money": "Pagos",
+        "places": "Crear y aprender",
+        "end": "Cuenta y privacidad"
+      }
     },
     "today": {
       "needs": "Espera tu respuesta",

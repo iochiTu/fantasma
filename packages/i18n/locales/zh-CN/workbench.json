@@ -84,7 +84,7 @@
     "namePlaceholder": "名称（可选）",
     "canvasInteraction": "画布与交互",
     "canvasImageCount": "画布默认生图张数",
-    "canvasImageCountHelp": "新建画布图片节点时使用；创作页张数可在输入框的参数弹窗里选择。",
+    "canvasImageCountHelp": "用于在画布中添加新的图片节点。",
     "autoFocus": "选中自动居中",
     "systemPrompt": "系统提示词",
     "systemPromptPlaceholder": "例如：你是一位擅长电影感写实摄影的视觉导演。",
@@ -109,7 +109,8 @@
     "defaultFor": "{{label}}默认值",
     "defaultTag": "默认",
     "currentDefaultKeepOne": "当前默认（至少保留一个可选项）",
-    "currentDefaultClickToRemove": "当前默认，点击移除"
+    "currentDefaultClickToRemove": "当前默认，点击移除",
+    "editorSettings": "编辑器与画布设置"
   },
   "greeting": {
     "lateNight": "夜深了",
@@ -1479,7 +1480,7 @@
     "modelsPage": {
       "tab": "模型与价格",
       "title": "Fantasmai 模型",
-      "intro": "这些模型在 Fantasmai 服务器上运行，消耗你的积分。登录期间不会使用你自己的渠道和 API Key。",
+      "intro": "各工具按以下标准消耗积分。根据方案制作视频时，你可以先查看总价再确认。",
       "sections": {
         "image": "图像",
         "video": "视频",
@@ -4060,7 +4061,15 @@
         "dark": "深色"
       },
       "making_other": "{{count}} 个制作中",
-      "waiting_other": "{{count}} 个等你答复"
+      "waiting_other": "{{count}} 个等你答复",
+      "general": "通用",
+      "browserStorage": "浏览器存储空间",
+      "backupHint": "更换设备或清除浏览数据前，请备份保存在此浏览器中的文件和项目。",
+      "groups": {
+        "money": "支付",
+        "places": "创作与学习",
+        "end": "账户与隐私"
+      }
     },
     "today": {
       "needs": "等你答复",
