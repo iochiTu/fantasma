@@ -33,10 +33,13 @@ export function currencyDigits(currency: string): number {
 }
 
 /** Money counted in the currency's smallest unit, as payment providers do: (499, "usd") → "$4.99", whole amounts without decimals ("$5"). */
-export function formatMoney(locale: string, amount: number, currency: string): string {
+export function formatMoney(locale: string, amount: number, currency: string, currencyDisplay: Intl.NumberFormatOptions["currencyDisplay"] = "symbol"): string {
     const scale = 10 ** currencyDigits(currency);
     const whole = amount % scale === 0;
-    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: currency.toUpperCase(), ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount / scale);
+    return formatNumber(locale, amount / scale, {
+        style: "currency", currency: currency.toUpperCase(), currencyDisplay,
+        ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+    });
 }
 
 export function formatDate(locale: string, value: Date | number | string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {

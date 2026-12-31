@@ -14,12 +14,12 @@ import {
     type Purchase,
     type PurchaseResponse,
 } from "@fantasmai/contracts";
-import { formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
+import { formatDate, formatMoney, formatNumber } from "@fantasmai/i18n";
 import { useDialogReturnFocus } from "@workbench/hooks/use-dialog-return-focus";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { ChevronDown, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleX, Clock3, History, LoaderCircle, ReceiptText, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -88,9 +88,16 @@ export async function confirmReturnedPurchase() {
     }
     void refreshCredits();
     const status = result?.purchase.status;
-    if (status === "paid") toast.success(t("workbench:cloud.billing.done", { credits: packCredits(result!.purchase.credits) }), workbenchMessageOptions.success);
-    else if (status === "failed" || status === "expired") toast.error(t(`workbench:cloud.billing.${status}`), workbenchMessageOptions.error);
-    else toast.info(t(status === "pending" ? "workbench:cloud.billing.pending" : "workbench:cloud.billing.checkFailed"), workbenchMessageOptions.info);
+    const action = { label: t("workbench:cloud.shell.purchases"), onClick: () => openBuyCredits("purchases") };
+    if (status === "refunded" || result?.purchase.refundedCredits) {
+        toast.info(t(status === "refunded" ? "common:credits.purchaseStatus.refunded" : "workbench:cloud.billing.partial"), { ...workbenchMessageOptions.info, action });
+    } else if (status === "paid") {
+        toast.success(t("workbench:cloud.billing.done", { credits: packCredits(result!.purchase.credits) }), { ...workbenchMessageOptions.success, action });
+    } else if (status === "failed" || status === "expired") {
+        toast.error(t(`workbench:cloud.billing.${status}`), { ...workbenchMessageOptions.error, action });
+    } else {
+        toast.info(t(status === "pending" ? "workbench:cloud.billing.pending" : "workbench:cloud.billing.checkFailed"), { ...workbenchMessageOptions.info, action });
+    }
 }
 
 // ── Sub-views ──
@@ -148,128 +155,129 @@ function CreditEstimatorGuide({ showBonus }: { showBonus: boolean }) {
     );
 }
 
-function UsageLedgerTab({ active }: { active: boolean }) {
-    const { t, i18n } = useTranslation(["common", "errors"]);
-    const [entries, setEntries] = useState<CreditEntry[]>();
-    const [nextCursor, setNextCursor] = useState<string>();
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [problem, setProblem] = useState<string>();
-
-    const load = useCallback(async (cursor?: string) => {
-        if (cursor) setLoadingMore(true);
-        else setProblem(undefined);
+function PurchaseRow({ item }: { item: Purchase }) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const [purchase, setPurchase] = useState(item);
+    const [checking, setChecking] = useState(false);
+    const [message, setMessage] = useState("");
+    const check = async () => {
+        setChecking(true);
+        setMessage("");
         try {
-            const url = `/v1/credits?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-            const data = await cloudJson(url, creditsResponseSchema);
-            setEntries((prev) => (cursor && prev ? [...prev, ...data.entries] : data.entries));
-            setNextCursor(data.nextCursor);
+            const result = await cloudJson(`/v1/billing/purchases/${encodeURIComponent(item.id)}`, purchaseResponseSchema);
+            setPurchase(result.purchase);
+            if (result.purchase.status === "pending") setMessage(t("cloud.billing.stillPending"));
+            void refreshCredits();
         } catch (error) {
-            setProblem(problemText(error));
+            setMessage(problemText(error));
         } finally {
-            setLoadingMore(false);
+            setChecking(false);
         }
-    }, []);
-
-    useEffect(() => {
-        if (active) void load();
-    }, [active, load]);
-
-    if (problem && !entries) {
-        return <div role="alert" className="flex items-center justify-between gap-2 text-sm text-destructive">
-            <span>{problem}</span>
-            <Button type="button" size="xs" variant="outline" onClick={() => void load()}>{t("actions.retry")}</Button>
-        </div>;
-    }
-    if (!entries) return <p className="text-sm text-muted-foreground" aria-live="polite">{t("status.loading")}</p>;
-    if (!entries.length) return <p className="py-4 text-center text-sm text-muted-foreground">{t("credits.emptyUsage")}</p>;
-
-    return (
-        <div className="flex flex-col gap-2">
-            <ul className="max-h-72 divide-y divide-border overflow-y-auto pr-1">
-                {entries.map((entry) => (
-                    <li key={entry.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                        <div className="min-w-0">
-                            <p className="truncate font-medium">{t(`credits.reasons.${entry.reason}`)}</p>
-                            <p className="text-xs text-muted-foreground">{formatRelativeTime(i18n.language, entry.createdAt)}</p>
-                        </div>
-                        <span className={`shrink-0 font-semibold tabular-nums ${entry.delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-foreground"}`}>
-                            {formatNumber(i18n.language, entry.delta, { signDisplay: "exceptZero" })}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-            {problem ? <p role="alert" className="text-xs text-destructive">{problem}</p> : null}
-            {nextCursor ? (
-                <Button type="button" size="sm" variant="outline" disabled={loadingMore} onClick={() => void load(nextCursor)}>
-                    {loadingMore ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : null}
-                    {t("credits.loadMore")}
-                </Button>
-            ) : null}
+    };
+    const { status, credits, refundedCredits, refundedAt, price } = purchase;
+    const partial = status === "paid" && Boolean(refundedCredits);
+    const date = purchase.paidAt ?? purchase.createdAt;
+    const Icon = partial || status === "refunded" ? Undo2 : status === "paid" ? CircleCheck : status === "pending" ? Clock3 : CircleX;
+    return <li className="space-y-1.5 py-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold tabular-nums">
+            <span>{packCredits(credits)}</span>
+            <span>{formatMoney(i18n.language, price.amount, price.currency, "code")}</span>
         </div>
-    );
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span role="status" className="inline-flex items-center gap-1.5 font-medium">
+                <Icon aria-hidden className="size-4" />
+                {partial ? t("cloud.billing.partial") : t(`common:credits.purchaseStatus.${status}`)}
+            </span>
+            <time className="text-muted-foreground" dateTime={date}>{formatDate(i18n.language, date, dateOptions)}</time>
+        </div>
+        {(status === "failed" || status === "expired") && <p className="text-muted-foreground">{t(`cloud.billing.${status}`)}</p>}
+        {refundedCredits ? <p className="text-muted-foreground">
+            {t("cloud.billing.removed", { credits: packCredits(refundedCredits) })}
+            {refundedAt && <> · <time dateTime={refundedAt}>{formatDate(i18n.language, refundedAt, dateOptions)}</time></>}
+        </p> : null}
+        {status === "pending" && <>
+            <p role="status" className="text-muted-foreground">{message || t("cloud.billing.pendingHint")}</p>
+            <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal" disabled={checking} onClick={() => void check()}>
+                {checking ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
+                {t("cloud.billing.checkStatus")}
+            </Button>
+        </>}
+    </li>;
 }
 
-function PurchasesHistoryTab({ active }: { active: boolean }) {
-    const { t, i18n } = useTranslation(["common", "errors"]);
-    const [purchases, setPurchases] = useState<Purchase[]>();
+const dateOptions = { dateStyle: "medium", timeStyle: "short" } as const;
+
+function CreditHistory({ tab }: { tab: "usage" | "purchases" }) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const [rows, setRows] = useState<(CreditEntry | Purchase)[]>([]);
     const [nextCursor, setNextCursor] = useState<string>();
-    const [loadingMore, setLoadingMore] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [problem, setProblem] = useState<string>();
+    const usage = tab === "usage";
 
     const load = useCallback(async (cursor?: string) => {
-        if (cursor) setLoadingMore(true);
-        else setProblem(undefined);
+        setLoading(true);
+        setProblem(undefined);
         try {
-            const url = `/v1/billing/purchases?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-            const data = await cloudJson(url, purchasesResponseSchema);
-            setPurchases((prev) => (cursor && prev ? [...prev, ...data.purchases] : data.purchases));
-            setNextCursor(data.nextCursor);
+            const query = `?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+            const page = usage
+                ? await cloudJson(`/v1/credits${query}`, creditsResponseSchema)
+                : await cloudJson(`/v1/billing/purchases${query}`, purchasesResponseSchema);
+            const items = "entries" in page ? page.entries : page.purchases;
+            setRows((previous) => cursor ? [...previous, ...items] : items);
+            setNextCursor(page.nextCursor);
         } catch (error) {
             setProblem(problemText(error));
         } finally {
-            setLoadingMore(false);
+            setLoading(false);
         }
-    }, []);
+    }, [usage]);
 
-    useEffect(() => {
-        if (active) void load();
-    }, [active, load]);
+    useEffect(() => { void load(); }, [load]);
 
-    if (problem && !purchases) {
-        return <div role="alert" className="flex items-center justify-between gap-2 text-sm text-destructive">
-            <span>{problem}</span>
-            <Button type="button" size="xs" variant="outline" onClick={() => void load()}>{t("actions.retry")}</Button>
+    if (!loading && !problem && !rows.length) {
+        const Icon = usage ? History : ReceiptText;
+        return <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <Icon aria-hidden className="size-8 text-muted-foreground" />
+            <p className="font-medium">{usage ? t("common:credits.emptyUsage") : t("common:credits.emptyPurchases")}</p>
+            <p className="max-w-xs text-muted-foreground">{usage ? t("cloud.billing.usageHint") : t("cloud.billing.purchasesHint")}</p>
         </div>;
     }
-    if (!purchases) return <p className="text-sm text-muted-foreground" aria-live="polite">{t("status.loading")}</p>;
-    if (!purchases.length) return <p className="py-4 text-center text-sm text-muted-foreground">{t("credits.emptyPurchases")}</p>;
-
-    return (
-        <div className="flex flex-col gap-2">
-            <ul className="max-h-72 divide-y divide-border overflow-y-auto pr-1">
-                {purchases.map((purchase) => (
-                    <li key={purchase.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                        <div className="min-w-0">
-                            <p className="truncate font-medium tabular-nums">{t("credits.amount", { count: purchase.credits })}</p>
-                            <p className="text-xs text-muted-foreground">
-                                {formatRelativeTime(i18n.language, purchase.paidAt ?? purchase.createdAt)} · {t(`credits.purchaseStatus.${purchase.status}`)}
-                            </p>
-                        </div>
-                        <span className="shrink-0 font-semibold tabular-nums">
-                            {formatMoney(i18n.language, purchase.price.amount, purchase.price.currency)}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-            {problem ? <p role="alert" className="text-xs text-destructive">{problem}</p> : null}
-            {nextCursor ? (
-                <Button type="button" size="sm" variant="outline" disabled={loadingMore} onClick={() => void load(nextCursor)}>
-                    {loadingMore ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : null}
-                    {t("credits.loadMore")}
-                </Button>
-            ) : null}
-        </div>
-    );
+    let added = 0, deducted = 0;
+    for (const row of rows) {
+        if (!("delta" in row)) continue;
+        if (row.delta > 0) added += row.delta;
+        else deducted -= row.delta;
+    }
+    return <div className="space-y-2 px-1 pb-1">
+        {usage && rows.length > 0 && <div className="rounded-xl bg-muted/60 p-3">
+            <p role="status" className="text-sm text-muted-foreground">{t("cloud.billing.shown", { total: formatNumber(i18n.language, rows.length) })}</p>
+            <dl className="mt-2 grid grid-cols-2 items-end gap-3 tabular-nums [overflow-wrap:anywhere]">
+                <div><dt>{t("cloud.billing.added")}</dt><dd className="text-lg font-semibold">{formatNumber(i18n.language, added)}</dd></div>
+                <div className="border-l pl-3"><dt>{t("cloud.billing.deducted")}</dt><dd className="text-lg font-semibold">{formatNumber(i18n.language, deducted)}</dd></div>
+            </dl>
+        </div>}
+        {!usage && rows.length > 0 && <p className="text-muted-foreground">{t("cloud.billing.purchasesHint")}</p>}
+        <ul className="divide-y divide-border">
+            {rows.map((row) => "delta" in row ? (
+                <li key={row.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                        <p className="font-medium">{t(`common:credits.reasons.${row.reason}`)}</p>
+                        <time dateTime={row.createdAt} className="text-muted-foreground">{formatDate(i18n.language, row.createdAt, dateOptions)}</time>
+                    </div>
+                    <span className={`shrink-0 text-base font-semibold tabular-nums ${row.delta > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+                        {formatNumber(i18n.language, row.delta, { signDisplay: "exceptZero" })}
+                    </span>
+                </li>
+            ) : <PurchaseRow key={row.id} item={row} />)}
+        </ul>
+        {problem && <p role="alert" className="text-destructive">{problem}</p>}
+        {loading && !rows.length && <p role="status" className="text-muted-foreground">{t("common:status.loading")}</p>}
+        {(nextCursor || problem) && <Button type="button" variant="outline" disabled={loading} className="min-h-11 w-full" onClick={() => void load(nextCursor)}>
+            {loading && <LoaderCircle className="animate-spin" aria-hidden />}
+            {problem ? t("common:actions.retry") : t("common:credits.loadMore")}
+        </Button>}
+    </div>;
 }
 
 /** Buy credits, inspect credit usage ledger, and view purchase history. */
@@ -340,7 +348,7 @@ export function BuyCreditsDialog() {
 
     const packs = billing?.enabled ? billing.packs : [];
     const mock = billing?.mode === "mock";
-    const price = selection && formatMoney(i18n.language, selection.price.amount, selection.price.currency);
+    const price = selection && formatMoney(i18n.language, selection.price.amount, selection.price.currency, "name");
     const title = tab === "buy" ? t("cloud.billing.title") : tab === "usage" ? t("cloud.shell.creditUsage") : t("cloud.shell.purchases");
     return <Dialog open={open} onOpenChange={(next) => {
         if (!next) {
@@ -380,7 +388,7 @@ export function BuyCreditsDialog() {
                     </div>}
                     {packs.length > 0 && <div className="shrink-0 space-y-2 border-t pt-3">
                         <p role="status" className="text-muted-foreground">
-                            {selection && <span className="block font-medium text-foreground">{t("cloud.billing.review", { credits: packCredits(selection.credits), price, currency: selection.price.currency.toUpperCase() })}</span>}
+                            {selection && <span className="block font-medium text-foreground">{t("cloud.billing.review", { credits: packCredits(selection.credits), price })}</span>}
                             {selection && balance && !failed && t("cloud.billing.after", { credits: packCredits(balance.available + selection.credits) })}
                         </p>
                         <Button type="button" className="h-auto min-h-11 w-full whitespace-normal text-base" disabled={!selection || buying} aria-busy={buying} onClick={() => { if (selection) void buy(selection); }}>
@@ -393,13 +401,11 @@ export function BuyCreditsDialog() {
                     </div>}
                 </TabsContent>
 
-                <TabsContent value="usage">
-                    <UsageLedgerTab active={open && tab === "usage"} />
-                </TabsContent>
-
-                <TabsContent value="purchases">
-                    <PurchasesHistoryTab active={open && tab === "purchases"} />
-                </TabsContent>
+                {(["usage", "purchases"] as const).map((name) => (
+                    <TabsContent key={name} value={name} className="min-h-24 overflow-y-auto overscroll-contain">
+                        <CreditHistory tab={name} />
+                    </TabsContent>
+                ))}
             </Tabs>
         </DialogContent>
     </Dialog>;
