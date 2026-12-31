@@ -1148,7 +1148,7 @@
       "nav": {
         "label": "ページ内の項目",
         "how": "しくみ",
-        "assistants": "AI エージェント",
+        "assistants": "アシスタント",
         "features": "できること",
         "earn": "使いみち",
         "price": "料金",
@@ -1156,10 +1156,10 @@
         "recipes": "レシピ"
       },
       "hero": {
-        "titleAgents": "動画は AI が作成。",
-        "titleYou": "投稿はあなたが。",
-        "subtitle": "作りたい動画を一文で教えてください。構成案と料金を確認してから、Fantasmai が映像やナレーション、字幕を付けます。",
-        "connect": "ChatGPT、Claude、Gemini から始める方法",
+        "titleAgents": "ひとことから",
+        "titleYou": "動画を作ろう",
+        "subtitle": "作りたい動画を説明しましょう。画像や音声、字幕を加える前にプランと料金を確認できます。",
+        "connect": "AIアシスタントを使う",
         "ideaLabel": "どんな動画をつくりますか？",
         "placeholder": "どんな動画をつくりますか？",
         "make": "次へ",
@@ -1176,7 +1176,9 @@
           "cat": "猫の物語",
           "coffee": "コーヒーのコツ",
           "candle": "キャンドルの広告"
-        }
+        },
+        "next": "ログインするとアイデアを編集できます。クレジットを使う前に費用を確認できます。",
+        "watch": "作例を見る"
       },
       "phones": {
         "ad": {
@@ -1251,7 +1253,7 @@
           "title": "上限はあなたが決める",
           "body": "アシスタントごとにクレジットの上限を設定でき、いつでも接続を解除できます。"
         },
-        "others": "MCP に対応したアシスタントなら使えます。アシスタントがなくても、Fantasmai にアイデアを入力すれば同じようにつくれます。",
+        "others": "ここに一文を入力するだけでも始められます。アシスタントの接続は任意です。",
         "presetsLabel": "頼み方の例",
         "chat": {
           "label": "AI アシスタントが Fantasmai で動画をつくる例",
@@ -1266,7 +1268,7 @@
             "step3": "映像と声とクリップを作成",
             "step4": "字幕つきの動画 5 本を書き出し",
             "reply": "5 話とも完成しました。タイトル、説明文、ハッシュタグもそれぞれ用意しています。",
-            "where": "ChatGPT・Claude・Gemini・Grok・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
+            "where": "ChatGPT、Claude、Gemini、Grok、Codex、Cursor で利用できます。"
           },
           "ad": {
             "tab": "広告",
@@ -1276,7 +1278,7 @@
             "step3": "ナレーションを収録",
             "step4": "字幕つきの広告 3 本を書き出し",
             "reply": "広告 3 本が完成しました。投稿して、いちばん反応のよい冒頭を残しましょう。",
-            "where": "ChatGPT・Claude・Gemini・Grok・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
+            "where": "ChatGPT、Claude、Gemini、Grok、Codex、Cursor で利用できます。"
           },
           "clips": {
             "tab": "切り抜き",
@@ -1402,8 +1404,8 @@
         "trademarks": "ChatGPT と Codex は OpenAI の商標、Claude は Anthropic の商標、Gemini と Antigravity は Google の商標です。Grok、Cursor、TikTok、YouTube、Instagram、X は各社の商標です。Fantasmai はこれらの企業と提携しておらず、承認も受けていません。このページの動画はイメージです。"
       },
       "recipes": {
-        "title": "レシピからはじめる",
-        "body": "どれも、見せる順番が決まった動画のタイプです。作例を見て、題材をあなたのものに変えたら、あとはアシスタントに任せましょう。",
+        "title": "動画レシピから始める",
+        "body": "レシピを使うと動画の構成が決まります。作例を無料で見てから、手順に沿ってテーマを変えてみましょう。",
         "all": "すべてのレシピを見る"
       }
     },

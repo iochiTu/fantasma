@@ -1148,7 +1148,7 @@
       "nav": {
         "label": "页面栏目",
         "how": "怎么用",
-        "assistants": "AI 智能体",
+        "assistants": "助手",
         "features": "功能",
         "earn": "能用来做什么",
         "price": "价格",
@@ -1156,10 +1156,10 @@
         "recipes": "配方"
       },
       "hero": {
-        "titleAgents": "AI 帮你做视频，",
-        "titleYou": "由你来发布。",
-        "subtitle": "用一句话说说你的想法。你确认方案和价格后，Fantasmai 就会加上画面、配音和字幕。",
-        "connect": "了解如何从 ChatGPT、Claude 或 Gemini 开始",
+        "titleAgents": "用一句话",
+        "titleYou": "做出你的视频",
+        "subtitle": "说说你的想法。先查看方案和费用，再决定是否让 Fantasmai 添加画面、配音和字幕。",
+        "connect": "使用 AI 助手",
         "ideaLabel": "你想做一条什么视频？",
         "placeholder": "你想做一条什么视频？",
         "make": "继续",
@@ -1176,7 +1176,9 @@
           "cat": "小猫的故事",
           "coffee": "咖啡小窍门",
           "candle": "蜡烛广告"
-        }
+        },
+        "next": "登录后可以继续编辑创意，使用积分前可先查看费用。",
+        "watch": "观看示例"
       },
       "phones": {
         "ad": {
@@ -1251,7 +1253,7 @@
           "title": "花多少由你定",
           "body": "给每个助手设置积分上限，随时可以断开。"
         },
-        "others": "支持 MCP 的助手都能用。没有助手？在 Fantasmai 里写下创意，同样能做出来。",
+        "others": "也可以直接在这里写下一句话开始创作，无需连接助手。",
         "presetsLabel": "可以这样提要求",
         "chat": {
           "label": "AI 助手用 Fantasmai 做视频的示例",
@@ -1266,7 +1268,7 @@
             "step3": "做好画面、配音和片段",
             "step4": "合成五条带字幕的视频",
             "reply": "五集都做好了，每集都配好了标题、文案和话题标签，粘贴就能发。",
-            "where": "适用于 ChatGPT、Claude、Gemini、Grok、Codex、Cursor 及其他支持 MCP 的助手。"
+            "where": "可使用 ChatGPT、Claude、Gemini、Grok、Codex 和 Cursor。"
           },
           "ad": {
             "tab": "广告",
@@ -1276,7 +1278,7 @@
             "step3": "录好旁白",
             "step4": "合成三条带字幕的广告",
             "reply": "三版广告都做好了。发出去试试，留下效果最好的开头。",
-            "where": "适用于 ChatGPT、Claude、Gemini、Grok、Codex、Cursor 及其他支持 MCP 的助手。"
+            "where": "可使用 ChatGPT、Claude、Gemini、Grok、Codex 和 Cursor。"
           },
           "clips": {
             "tab": "切片",
@@ -1402,8 +1404,8 @@
         "trademarks": "ChatGPT 和 Codex 是 OpenAI 的商标，Claude 是 Anthropic 的商标，Gemini 和 Antigravity 是 Google 的商标。Grok、Cursor、TikTok、YouTube、Instagram 和 X 是其各自所有者的商标。Fantasmai 与它们没有关联，也未获得其认可。本页的视频为示意图。"
       },
       "recipes": {
-        "title": "从配方开始",
-        "body": "每个配方都是一类视频，镜头顺序已经排好。看看示例，换成你的题材，剩下的交给助手。",
+        "title": "从视频配方开始",
+        "body": "配方帮你安排好视频结构。先免费观看示例，再按步骤换成自己的主题。",
         "all": "查看全部配方"
       }
     },

@@ -1177,7 +1177,7 @@
       "nav": {
         "label": "Page sections",
         "how": "How it works",
-        "assistants": "AI Agents",
+        "assistants": "Assistants",
         "features": "Features",
         "earn": "Ways to use it",
         "price": "Pricing",
@@ -1185,10 +1185,10 @@
         "recipes": "Recipes"
       },
       "hero": {
-        "titleAgents": "AI makes your video.",
-        "titleYou": "You press post.",
-        "subtitle": "Describe your idea in one sentence. Review the plan and price before Fantasmai adds pictures, a voice and captions.",
-        "connect": "See how to start from ChatGPT, Claude or Gemini",
+        "titleAgents": "Make a video",
+        "titleYou": "from one sentence.",
+        "subtitle": "Describe what you have in mind. Review the plan and price before Fantasmai adds pictures, a voice and captions.",
+        "connect": "Use an AI assistant",
         "ideaLabel": "What should your video be about?",
         "placeholder": "What should your video be about?",
         "make": "Continue",
@@ -1205,7 +1205,9 @@
           "cat": "Cat story",
           "coffee": "Coffee tips",
           "candle": "Candle ad"
-        }
+        },
+        "next": "Sign in to edit your idea. You’ll see the cost before using credits.",
+        "watch": "Watch examples"
       },
       "phones": {
         "ad": {
@@ -1280,7 +1282,7 @@
           "title": "You set the limit",
           "body": "Give each assistant a credit cap, and disconnect it whenever you like."
         },
-        "others": "Works with any assistant that supports MCP. Don't use one? Type an idea in Fantasmai itself and it does the same work.",
+        "others": "You can also start right here with one sentence. Connecting an assistant is optional.",
         "presetsLabel": "Examples of what to ask for",
         "chat": {
           "label": "Example of an AI assistant making videos with Fantasmai",
@@ -1295,7 +1297,7 @@
             "step3": "Made the pictures, voices and clips",
             "step4": "Rendered five videos with captions",
             "reply": "All five episodes are ready, each with a title, caption and hashtags to paste.",
-            "where": "Works in ChatGPT, Claude, Gemini, Grok, Codex, Cursor and other assistants with MCP."
+            "where": "Works with ChatGPT, Claude, Gemini, Grok, Codex and Cursor."
           },
           "ad": {
             "tab": "An ad",
@@ -1305,7 +1307,7 @@
             "step3": "Recorded the voiceover",
             "step4": "Rendered three ads with captions",
             "reply": "All three ads are ready. Post them and keep the opening that works best.",
-            "where": "Works in ChatGPT, Claude, Gemini, Grok, Codex, Cursor and other assistants with MCP."
+            "where": "Works with ChatGPT, Claude, Gemini, Grok, Codex and Cursor."
           },
           "clips": {
             "tab": "Clips",
@@ -1431,8 +1433,8 @@
         "trademarks": "ChatGPT and Codex are trademarks of OpenAI, Claude is a trademark of Anthropic, and Gemini and Antigravity are trademarks of Google. Grok, Cursor, TikTok, YouTube, Instagram and X are trademarks of their owners. Fantasmai isn't affiliated with or endorsed by any of them. The videos on this page are illustrations."
       },
       "recipes": {
-        "title": "Start from a recipe",
-        "body": "Each one is a kind of video with the order of shots worked out for you. Watch an example, change the subject to yours, and let your assistant make it.",
+        "title": "Start with a video recipe",
+        "body": "A recipe gives your video a structure. Watch an example for free, then follow the steps to use your own topic.",
         "all": "See all recipes"
       }
     },
