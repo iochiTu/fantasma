@@ -1,10 +1,10 @@
 import { lessonFilm, lessonFor, type Lesson, type LessonScreen } from "@fantasmai/contracts";
 import { formatDuration, isLocale } from "@fantasmai/i18n";
-import { X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { setPendingIdea } from "../landing/idea";
 import "../video/fm.css";
 import { LessonDrawing } from "./pictures";
@@ -13,6 +13,8 @@ import { LessonDrawing } from "./pictures";
 export function LessonBody({ lesson, onUse, onGone }: { lesson: Lesson; /** Puts the lesson's sentence into the box on the page. */ onUse?: (sentence: string) => void; onGone?: () => void }) {
     const { t, i18n } = useTranslation(["workbench"]);
     const navigate = useNavigate(), player = useRef<HTMLVideoElement>(null), shown = filmFor(lesson, i18n.language);
+    const destination = lesson.opens.startsWith("/assistants") ? t("cloud.agents.title") : lesson.opens === "/projects" ? t("cloud.projects.title")
+        : lesson.opens === "/clipping" ? t("cloud.tools.names.clipping") : t("cloud.shell.create");
     const seek = (atSec: number) => { const video = player.current; if (video) { video.currentTime = atSec; void video.play().catch(() => undefined); } };
     const use = () => {
         const sentence = t("cloud.lessons.first-video.sentence");
@@ -30,8 +32,8 @@ export function LessonBody({ lesson, onUse, onGone }: { lesson: Lesson; /** Puts
                 <p><strong>{number}.</strong> {t(`cloud.lessons.${lesson.id}.steps.${number}`)}</p>
             </li>;
         })}</ol>
-        {lesson.sentence ? <div className="fm-stack"><blockquote className="fm-said">{t("cloud.lessons.first-video.sentence")}</blockquote><div><button type="button" className="fm-b" data-main onClick={use}>{t("cloud.learn.use")}</button></div></div>
-            : onUse || onGone ? null : <div><button type="button" className="fm-link" onClick={() => navigate(lesson.opens)}>{t("cloud.learn.go")}</button></div>}
+        {lesson.sentence ? <div className="fm-stack"><blockquote className="fm-said">{t("cloud.lessons.first-video.sentence")}</blockquote><div className="fm-row"><button type="button" className="fm-b" data-main onClick={use}>{t("cloud.learn.use")}<ArrowRight aria-hidden className="size-4" /></button><span className="fm-small fm-quiet">{t("cloud.learn.editHint")}</span></div></div>
+            : onUse || onGone ? null : <div><Link className="fm-b" to={lesson.opens}>{t("cloud.learn.go", { page: destination })}<ArrowRight aria-hidden className="size-4 shrink-0" /></Link></div>}
     </div>;
 }
 

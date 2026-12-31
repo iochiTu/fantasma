@@ -4120,16 +4120,24 @@
     },
     "learn": {
       "title": "Learn",
-      "intro": "Short lessons, in the order you need them.",
+      "intro": "Choose a lesson to see three illustrated steps.",
       "show_one": "Show me how · {{count}} step",
       "show_other": "Show me how · {{count}} steps",
       "watch": "Watch how · {{length}}",
       "step": "Step {{number}}",
       "english": "Spoken in English",
       "use": "Use this sentence",
-      "go": "Go to this page",
+      "go": "Open {{page}}",
       "guide": "The full guide",
-      "news": "What's new"
+      "news": "What's new",
+      "topics": "Filter lessons by topic",
+      "filters": {
+        "all": "All lessons",
+        "videos": "Making videos",
+        "assistants": "Assistants",
+        "files": "Clips & files"
+      },
+      "editHint": "You can edit the idea before you start."
     },
     "shell": {
       "create": "Create",

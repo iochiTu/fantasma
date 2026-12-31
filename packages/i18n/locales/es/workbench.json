@@ -4122,16 +4122,24 @@
     },
     "learn": {
       "title": "Aprender",
-      "intro": "Lecciones cortas, en el orden en que las necesitas.",
+      "intro": "Elige una lección para ver tres pasos ilustrados.",
       "show_one": "Enséñame · {{count}} paso",
       "show_other": "Enséñame · {{count}} pasos",
       "watch": "Ver cómo · {{length}}",
       "step": "Paso {{number}}",
       "english": "Hablado en inglés",
       "use": "Usar esta frase",
-      "go": "Ir a esta página",
+      "go": "Abrir {{page}}",
       "guide": "La guía completa",
-      "news": "Novedades"
+      "news": "Novedades",
+      "topics": "Filtrar lecciones por tema",
+      "filters": {
+        "all": "Todas",
+        "videos": "Crear videos",
+        "assistants": "Asistentes",
+        "files": "Clips y archivos"
+      },
+      "editHint": "Puedes editar la idea antes de empezar."
     },
     "shell": {
       "create": "Crear",

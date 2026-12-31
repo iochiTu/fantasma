@@ -4037,15 +4037,23 @@
     },
     "learn": {
       "title": "教程",
-      "intro": "简短的课程，按你需要的顺序排列。",
+      "intro": "选择一节课，跟着三步图解学习。",
       "show_other": "看看怎么做 · {{count}} 步",
       "watch": "观看演示 · {{length}}",
       "step": "第 {{number}} 步",
       "english": "英语配音",
       "use": "使用这句话",
-      "go": "前往该页面",
+      "go": "打开「{{page}}」",
       "guide": "完整指南",
-      "news": "新功能"
+      "news": "新功能",
+      "topics": "按主题筛选课程",
+      "filters": {
+        "all": "全部课程",
+        "videos": "视频制作",
+        "assistants": "助手",
+        "files": "剪辑与文件"
+      },
+      "editHint": "开始前可以修改这个想法。"
     },
     "shell": {
       "create": "创作",
