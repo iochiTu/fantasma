@@ -3848,7 +3848,7 @@
     },
     "recipes": {
       "title": "Recetas",
-      "intro": "Tipos de video que tu asistente puede hacer por ti. Cada ejemplo se hizo con su receta. Elige una, cambia el tema y pídelo.",
+      "intro": "Una receta te ayuda a organizar las escenas de tu video. Mira un ejemplo y descubre qué necesitas para hacer el tuyo.",
       "search": "Buscar recetas",
       "filter": "Dónde funciona",
       "all": "Todas",
@@ -3856,9 +3856,9 @@
         "phone": "Funciona en el teléfono",
         "computer": "Necesita una computadora"
       },
-      "nothing": "Ninguna receta encaja con eso. También puedes describirle el video a tu asistente con tus propias palabras.",
+      "nothing": "No hay coincidencias. Prueba con otra palabra o muestra todas las recetas.",
       "showAll": "Ver todas las recetas",
-      "yourOwn": "¿No encuentras lo que buscas? Cuéntale a tu asistente qué video tienes en mente. Puede crear una receta contigo y guardarla en tu cuenta.",
+      "yourOwn": "¿Tienes otra idea? Describe el video a tu asistente y pídele que te ayude a crear una receta.",
       "back": "Todas las recetas",
       "exampleOf": "Ejemplo: {{title}}",
       "example": "Un ejemplo hecho con esta receta.",
@@ -3918,7 +3918,14 @@
         "3d-explainer": "Con Fantasmai, haz una explicación corta en 3D: cómo abre una llave una cerradura, con la cerradura cortada para ver los pernos. Sigue la receta 3D de su guía.",
         "ranking": "Con Fantasmai, haz un ranking de las cinco cabras más graciosas, con clips reales de uso libre. Sigue la receta de rankings de su guía.",
         "cut-out-meme": "Con Fantasmai, haz un meme de recortes: «POV: abres una bolsa de papas fritas», con cuatro animales en una cocina. Sigue la receta de recortes de su guía."
-      }
+      },
+      "resultsBack": "Volver a los resultados",
+      "previous": "Receta anterior",
+      "next": "Receta siguiente",
+      "clear": "Borrar búsqueda",
+      "results": "Mostrando {{shown}} de {{total}}",
+      "getStarted": "Cómo usar esta receta",
+      "videoError": "No se pudo cargar el ejemplo. Puedes usar la receta de todos modos."
     },
     "projects": {
       "title": "Proyectos",

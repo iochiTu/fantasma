@@ -3846,7 +3846,7 @@
     },
     "recipes": {
       "title": "Recipes",
-      "intro": "Kinds of videos your assistant can make for you. Every example here was made with its recipe. Pick one, change the subject, and ask.",
+      "intro": "A recipe gives your video a structure. Watch an example, then see what you need to make your own.",
       "search": "Search recipes",
       "filter": "Where it works",
       "all": "All",
@@ -3854,9 +3854,9 @@
         "phone": "Works on a phone",
         "computer": "Needs a computer"
       },
-      "nothing": "No recipe fits that. You can also describe the video to your assistant in your own words.",
+      "nothing": "No recipes match. Try a different word or show all recipes.",
       "showAll": "Show all recipes",
-      "yourOwn": "Nothing that fits? Tell your assistant about the video you have in mind. It can work out a recipe with you and save it in your account.",
+      "yourOwn": "Have a different idea? Describe your video to your assistant and ask it to create a recipe with you.",
       "back": "All recipes",
       "exampleOf": "Example: {{title}}",
       "example": "An example made with this recipe.",
@@ -3916,7 +3916,14 @@
         "ranking": "With Fantasmai, make a ranking of the five funniest goats, with real clips that are free to use. Follow the ranking recipe in its guide.",
         "cut-out-meme": "With Fantasmai, make a cut-out meme: “POV: opening a bag of chips”, with four animals in one kitchen. Follow the cut-out recipe in its guide."
       },
-      "shortened": "shortened and cropped"
+      "shortened": "shortened and cropped",
+      "resultsBack": "Back to results",
+      "previous": "Previous recipe",
+      "next": "Next recipe",
+      "clear": "Clear search",
+      "results": "Showing {{shown}} of {{total}}",
+      "getStarted": "How to use this recipe",
+      "videoError": "The preview couldn’t load. You can still use this recipe."
     },
     "projects": {
       "title": "Projects",

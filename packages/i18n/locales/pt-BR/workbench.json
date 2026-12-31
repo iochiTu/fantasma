@@ -3848,7 +3848,7 @@
     },
     "recipes": {
       "title": "Receitas",
-      "intro": "Tipos de vídeo que seu assistente pode fazer para você. Cada exemplo foi feito com a receita dele. Escolha uma, troque o tema e peça.",
+      "intro": "Uma receita ajuda a organizar as cenas do seu vídeo. Veja um exemplo e descubra o que precisa para fazer o seu.",
       "search": "Buscar receitas",
       "filter": "Onde funciona",
       "all": "Todas",
@@ -3856,9 +3856,9 @@
         "phone": "Funciona no celular",
         "computer": "Precisa de um computador"
       },
-      "nothing": "Nenhuma receita combina com isso. Você também pode descrever o vídeo para o assistente com suas próprias palavras.",
+      "nothing": "Nenhuma receita encontrada. Tente outra palavra ou veja todas as receitas.",
       "showAll": "Mostrar todas as receitas",
-      "yourOwn": "Não achou o que queria? Conte ao seu assistente qual vídeo você tem em mente. Ele pode montar uma receita com você e salvá-la na sua conta.",
+      "yourOwn": "Tem outra ideia? Descreva o vídeo para seu assistente e peça ajuda para criar uma receita.",
       "back": "Todas as receitas",
       "exampleOf": "Exemplo: {{title}}",
       "example": "Um exemplo feito com esta receita.",
@@ -3918,7 +3918,14 @@
         "3d-explainer": "Com o Fantasmai, faça uma explicação curta em 3D: como uma chave abre uma fechadura, cortada ao meio para vermos os pinos. Siga a receita 3D do guia dele.",
         "ranking": "Com o Fantasmai, faça um ranking das cinco cabras mais engraçadas, com vídeos reais de uso livre. Siga a receita de rankings do guia dele.",
         "cut-out-meme": "Com o Fantasmai, faça um meme de recortes: “POV: abrindo um pacote de salgadinho”, com quatro animais em uma cozinha. Siga a receita de recortes do guia dele."
-      }
+      },
+      "resultsBack": "Voltar aos resultados",
+      "previous": "Receita anterior",
+      "next": "Próxima receita",
+      "clear": "Limpar busca",
+      "results": "Exibindo {{shown}} de {{total}}",
+      "getStarted": "Como usar esta receita",
+      "videoError": "Não foi possível carregar a prévia. Você ainda pode usar a receita."
     },
     "projects": {
       "title": "Projetos",

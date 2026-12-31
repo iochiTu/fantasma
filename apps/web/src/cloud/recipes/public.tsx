@@ -5,7 +5,7 @@ import { PageControls } from "../landing/controls";
 import { recipesPage } from "./address";
 import { RecipesView } from "./view";
 
-const iconButton = "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
+const iconButton = "inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
 
 /** The Recipes page for people who aren't signed in, so that a link to a recipe opens for everybody. */
 export function PublicRecipes({ recipe, go, onSignIn }: {
@@ -17,13 +17,13 @@ export function PublicRecipes({ recipe, go, onSignIn }: {
     const { t } = useTranslation(["workbench", "common"]);
     return <div className="studio-surface flex h-dvh flex-col overflow-y-auto text-foreground">
         <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-background/95 backdrop-blur-xl">
-            <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-1 px-4 sm:px-6">
+            <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-0.5 px-3 sm:px-6">
                 <a href="/" onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); go("/"); }}
                     className="mr-auto inline-flex items-center gap-2 rounded text-lg font-semibold tracking-tight">
-                    <span className="size-6 shrink-0 bg-primary" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} aria-hidden />{t("common:app.name")}
+                    <span className="size-6 shrink-0 bg-primary" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} aria-hidden /><span className="max-[380px]:sr-only">{t("common:app.name")}</span>
                 </a>
                 <PageControls buttonClassName={iconButton} />
-                <Button type="button" size="sm" className="ml-1" onClick={() => onSignIn()}>{t("cloud.signIn.title")}</Button>
+                <Button type="button" className="ml-1 h-11" onClick={() => onSignIn()}>{t("cloud.signIn.title")}</Button>
             </div>
         </header>
         <main className="flex-1">
