@@ -72,13 +72,10 @@ export default function CanvasPage() {
 
     return (
         <main className="canvas-library generation-workspace-controls h-full overflow-auto studio-surface text-foreground">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
                 <FadeContent y={6} duration={0.22}>
-                    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-6 dark:border-stone-800">
-                        <div>
-                            <p className="text-xs text-stone-500">{t("workbench:canvasLibrary.eyebrow")}</p>
-                            <h1 className="mt-3 studio-title">{t("workbench:canvasLibrary.title")}</h1>
-                        </div>
+                    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+                        <h1 className="studio-title">{t("workbench:canvasLibrary.title")}</h1>
                         <div className="flex flex-wrap items-center gap-2">
                             {selectedIds.length ? (
                                 <>
@@ -98,11 +95,13 @@ export default function CanvasPage() {
                             <Button variant="outline" disabled={!hydrated} onClick={() => inputRef.current?.click()}>
                                 <FileUp className="size-4" />{t("workbench:canvasLibrary.import")}
                             </Button>
-                            <ClickSpark>
-                                <Button disabled={!hydrated || creating} aria-busy={creating} onClick={createAndEnter}>
-                                    {creating ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}{t("workbench:sidebar.newCanvas")}
-                                </Button>
-                            </ClickSpark>
+                            {projects.length ? (
+                                <ClickSpark>
+                                    <Button disabled={!hydrated || creating} aria-busy={creating} onClick={createAndEnter}>
+                                        {creating ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}{t("workbench:sidebar.newCanvas")}
+                                    </Button>
+                                </ClickSpark>
+                            ) : null}
                         </div>
                     </header>
                 </FadeContent>
@@ -134,10 +133,11 @@ export default function CanvasPage() {
                         ))}
                     </div>
                 ) : (
-                    <section className="flex min-h-[360px] flex-col items-center justify-center border-y border-stone-200 text-center dark:border-stone-800">
-                        <h2 className="text-xl font-medium">{t("workbench:sidebar.noCanvases")}</h2>
-                        <p className="mt-3 text-sm text-stone-500">{t("workbench:canvasLibrary.emptyHint")}</p>
-                        <Button disabled={creating} aria-busy={creating} className="mt-6" onClick={createAndEnter}>
+                    <section className="flex min-h-[360px] flex-col items-center justify-center text-center">
+                        <img src="/studio/canvas.webp" alt="" className="mb-4 size-36 object-contain" />
+                        <h2 className="text-xl font-medium">{t("workbench:canvasLibrary.emptyTitle")}</h2>
+                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">{t("workbench:canvasLibrary.emptyHint")}</p>
+                        <Button disabled={creating} aria-busy={creating} className="mt-5 min-h-11" onClick={createAndEnter}>
                             {creating ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}{t("workbench:sidebar.newCanvas")}
                         </Button>
                     </section>

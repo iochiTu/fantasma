@@ -77,7 +77,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
     return (
         <>
             <div
-                className="absolute z-[70] -translate-x-1/2 -translate-y-full overflow-visible"
+                className="absolute z-[70] -translate-x-1/2 -translate-y-full overflow-visible max-lg:left-1/2! max-lg:max-w-[calc(100%-1rem)]"
                 style={{ left, top }}
                 onMouseEnter={() => onKeep(node.id)}
                 onMouseLeave={() => {
@@ -91,7 +91,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
                     initial={{ opacity: 0, y: 6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={MOTION_POPOVER_SPRING}
-                    className="flex h-12 origin-bottom items-center overflow-visible rounded-[18px] border text-[15px] shadow-lg"
+                    className="flex h-12 origin-bottom items-center overflow-visible rounded-[18px] max-lg:overflow-x-auto max-lg:thin-scrollbar border text-[15px] shadow-lg"
                     data-node-toolbar={node.id}
                     style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
                 >

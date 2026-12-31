@@ -928,7 +928,7 @@
     "redoFailed": "暂时无法重做，请重试。",
     "focus": "居中聚焦",
     "focusFailed": "暂时无法定位节点，请重试。",
-    "upload": "上传资产",
+    "upload": "添加文件",
     "uploadFailed": "暂时无法选择媒体文件，请重试。",
     "deleteFailed": "暂时无法删除选中内容，请重试。"
   },
@@ -4811,9 +4811,9 @@
     "exportName_other": "无限画布-{{count}}",
     "deleteSelected": "删除选中",
     "deleteAll": "删除全部",
-    "import": "导入画布",
+    "import": "导入画布 (.zip)",
     "loading": "正在加载画布...",
-    "emptyHint": "新建一个画布后，就可以独立保存节点、连线和画布外观。",
+    "emptyHint": "在同一张画布上摆放笔记、图片和视频。拖动它们调整位置，再把相关的想法连起来。",
     "back": "返回画布列表",
     "groupSourceOnly": "组只能作为连线的起点",
     "pastedText": "已从剪切板添加文本",
@@ -4828,7 +4828,12 @@
     "clear": "清空",
     "otherTabUnreadable": "暂时无法读取其他页面的修改，请稍后重试。",
     "unreadable": "画布暂时无法读取，请确认保存位置可用后重试。",
-    "importedTitle": "导入画布"
+    "importedTitle": "导入画布",
+    "emptyTitle": "把想法放在一起",
+    "firstItem": "想先添加什么？",
+    "toolbarHint": "从一段文字或一个文件开始，之后可以用下方工具栏添加更多内容。",
+    "addText": "添加文字",
+    "items_other": "{{count}} 个内容项"
   },
   "modelSetup": {
     "modelRequired": "尚未选择模型，请关闭设置，在生成面板选择模型后重新发送。",

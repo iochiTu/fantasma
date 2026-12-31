@@ -10,8 +10,9 @@ export function CanvasToolbarContent({ target, items: defaults, showLabels }: { 
     const toolbarId = useId();
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const { items, theme, execute, renderItemContent } = usePluginMenu(target, defaults);
+    const dock = target.location === "canvas.toolbar";
     const nodeToolbar = target.location === "canvas.nodeToolbar";
-    return <LayoutGroup id={`canvas-toolbar-${toolbarId}`}><TooltipProvider delayDuration={200} skipDelayDuration={0}><div className={`flex items-center ${nodeToolbar ? "" : "gap-1"}`} onMouseLeave={() => setHoveredId(null)}>{items.map((item) => {
+    return <LayoutGroup id={`canvas-toolbar-${toolbarId}`}><TooltipProvider delayDuration={200} skipDelayDuration={0}><div className={`flex items-center ${dock ? "gap-1 max-sm:grid max-sm:grid-flow-col max-sm:grid-rows-2 max-sm:gap-0.5 max-sm:[&>[role=separator]]:hidden" : nodeToolbar ? "" : "gap-1"}`} onMouseLeave={() => setHoveredId(null)}>{items.map((item) => {
         if (item.type === "separator") return <div key={item.id} role="separator" className="mx-1 h-6 w-px shrink-0" style={{ background: theme.toolbar.border }} />;
         if (item.type === "content") return <div key={item.id} className="inline-flex min-w-0 items-center" data-canvas-content={item.id}>{renderItemContent(item)}</div>;
         const button = <button
@@ -20,7 +21,7 @@ export function CanvasToolbarContent({ target, items: defaults, showLabels }: { 
             aria-label={item.tooltip ?? item.title}
             aria-pressed={item.active}
             disabled={item.disabled}
-            className={`relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg transition-[color,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 ${nodeToolbar ? "mx-1 h-9 px-2.5 text-[15px]" : "h-8 min-w-8 px-2 text-xs"}`}
+            className={`relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg transition-[color,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 ${nodeToolbar ? "mx-1 h-9 px-2.5 text-[15px]" : dock ? "size-10 max-[360px]:size-9" : "h-8 min-w-8 px-2 text-xs"}`}
             style={{ color: item.active && target.location === "canvas.zoomControls" ? theme.toolbar.activeText : item.danger ? "var(--destructive)" : theme.toolbar.item }}
             onMouseEnter={() => { if (!item.disabled) setHoveredId(item.id); }}
             onClick={() => execute(item)}

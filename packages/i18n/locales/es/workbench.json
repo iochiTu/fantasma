@@ -957,7 +957,7 @@
     "redoFailed": "No se pudo rehacer. Inténtalo de nuevo.",
     "focus": "Centrar en la selección",
     "focusFailed": "No se pudo ubicar el nodo. Inténtalo de nuevo.",
-    "upload": "Subir recursos",
+    "upload": "Añadir archivos",
     "uploadFailed": "No se pudo abrir el selector de archivos multimedia. Inténtalo de nuevo.",
     "deleteFailed": "No se pudo eliminar la selección. Inténtalo de nuevo."
   },
@@ -4925,9 +4925,9 @@
     "exportName_other": "Lienzos-{{count}}",
     "deleteSelected": "Eliminar selección",
     "deleteAll": "Eliminar todo",
-    "import": "Importar lienzo",
+    "import": "Importar lienzo (.zip)",
     "loading": "Cargando lienzos…",
-    "emptyHint": "Crea un lienzo para guardar sus propios nodos, conexiones y aspecto.",
+    "emptyHint": "Organiza notas, imágenes y vídeos en un mismo lienzo. Arrástralos a su sitio y conecta las ideas relacionadas.",
     "back": "Volver a los lienzos",
     "groupSourceOnly": "Un grupo solo puede ser el inicio de una conexión",
     "pastedText": "Texto añadido desde el portapapeles",
@@ -4942,7 +4942,13 @@
     "clear": "Vaciar",
     "otherTabUnreadable": "Ahora no se pueden leer los cambios de otra pestaña. Inténtalo más tarde.",
     "unreadable": "Ahora no se puede leer el lienzo. Comprueba que la ubicación de almacenamiento esté disponible e inténtalo de nuevo.",
-    "importedTitle": "Lienzo importado"
+    "importedTitle": "Lienzo importado",
+    "emptyTitle": "Reúne tus ideas",
+    "firstItem": "¿Qué quieres añadir?",
+    "toolbarHint": "Empieza con una nota o un archivo. Usa la barra inferior para añadir más elementos.",
+    "addText": "Añadir texto",
+    "items_one": "{{count}} elemento",
+    "items_other": "{{count}} elementos"
   },
   "modelSetup": {
     "modelRequired": "No hay ningún modelo seleccionado. Cierra los ajustes, elige un modelo en el panel de generación y vuelve a enviar.",

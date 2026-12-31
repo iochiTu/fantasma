@@ -957,7 +957,7 @@
     "redoFailed": "Não foi possível refazer. Tente de novo.",
     "focus": "Centralizar na seleção",
     "focusFailed": "Não foi possível localizar o nó. Tente de novo.",
-    "upload": "Enviar recursos",
+    "upload": "Adicionar arquivos",
     "uploadFailed": "Não foi possível abrir o seletor de mídia. Tente de novo.",
     "deleteFailed": "Não foi possível excluir a seleção. Tente de novo."
   },
@@ -4925,9 +4925,9 @@
     "exportName_other": "Telas-{{count}}",
     "deleteSelected": "Excluir seleção",
     "deleteAll": "Excluir tudo",
-    "import": "Importar tela",
+    "import": "Importar tela (.zip)",
     "loading": "Carregando telas…",
-    "emptyHint": "Crie uma tela para salvar seus próprios nós, conexões e aparência.",
+    "emptyHint": "Organize notas, imagens e clipes na mesma tela. Arraste cada item para o lugar desejado e conecte ideias relacionadas.",
     "back": "Voltar às telas",
     "groupSourceOnly": "Um grupo só pode ser o início de uma conexão",
     "pastedText": "Texto adicionado da área de transferência",
@@ -4942,7 +4942,13 @@
     "clear": "Limpar",
     "otherTabUnreadable": "Não é possível ler as alterações de outra aba agora. Tente novamente mais tarde.",
     "unreadable": "Não é possível ler a tela agora. Verifique se o local de armazenamento está disponível e tente novamente.",
-    "importedTitle": "Tela importada"
+    "importedTitle": "Tela importada",
+    "emptyTitle": "Reúna suas ideias",
+    "firstItem": "O que você quer adicionar?",
+    "toolbarHint": "Comece com uma nota ou um arquivo. Use a barra abaixo para adicionar mais itens.",
+    "addText": "Adicionar texto",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} itens"
   },
   "modelSetup": {
     "modelRequired": "Nenhum modelo selecionado. Feche as configurações, escolha um modelo no painel de geração e envie de novo.",

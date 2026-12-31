@@ -117,7 +117,7 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
         return () => document.removeEventListener("pointerdown", close, true);
     }, [editing, finishEditing]);
     if (!project) return null;
-    return <div ref={titleRef} className="flex min-w-0 items-center gap-2">
+    return <div ref={titleRef} className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:[&>*]:max-w-full max-sm:[&>span]:truncate">
         {editing ? <input
             autoFocus
             aria-label={t("canvasLeading.renameHint")}

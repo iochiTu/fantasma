@@ -58,15 +58,25 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
                 setToolbarPanel(null);
             }
         };
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.stopPropagation();
+            setToolbarPanel(null);
+            rootRef.current?.querySelector<HTMLElement>(`[data-canvas-action="builtin:${panel}"]`)?.focus();
+        };
         document.addEventListener("pointerdown", handlePointerDown, true);
-        return () => document.removeEventListener("pointerdown", handlePointerDown, true);
+        document.addEventListener("keydown", handleEscape);
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+            document.removeEventListener("keydown", handleEscape);
+        };
     }, [panel, setToolbarPanel]);
 
     if (!project) return null;
 
     return (
         <div ref={rootRef} className="pointer-events-none absolute inset-x-4 bottom-5 z-50 flex justify-center lg:left-[300px] lg:right-4" data-canvas-bottom-toolbar>
-            <div className="thin-scrollbar pointer-events-auto flex h-14 max-w-full items-center gap-1 overflow-x-auto rounded-xl border px-2 shadow-lg backdrop-blur [&>*]:shrink-0" style={dockStyle}>
+            <div className="thin-scrollbar pointer-events-auto flex min-h-14 max-w-full py-1.5 items-center gap-1 overflow-x-auto rounded-xl border px-2 shadow-lg backdrop-blur [&>*]:shrink-0" style={dockStyle}>
                 <CanvasToolbarContent target={{ location: "canvas.toolbar" }} items={[]} showLabels={false} />
             </div>
 
@@ -78,8 +88,8 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.97 }}
                         transition={MOTION_POPOVER_SPRING}
-                        className="thin-scrollbar pointer-events-auto absolute bottom-[72px] z-30 max-h-[50vh] w-[240px] -translate-x-1/2 origin-bottom overflow-y-auto rounded-xl border p-2 shadow-xl backdrop-blur"
-                        style={{ left: panelX || "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
+                        className="thin-scrollbar pointer-events-auto absolute bottom-[calc(100%+1rem)] z-30 max-h-[50vh] w-[240px] -translate-x-1/2 origin-bottom overflow-y-auto rounded-xl border p-2 shadow-xl backdrop-blur"
+                        style={{ left: panelX ? `clamp(124px, ${panelX}px, 100% - 124px)` : "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
                     >
                         <CanvasMenuContent
                             title={t("canvasToolbar.extensions")}
@@ -97,8 +107,8 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.97 }}
                         transition={MOTION_POPOVER_SPRING}
-                        className="pointer-events-auto absolute bottom-[72px] z-30 w-[248px] -translate-x-1/2 origin-bottom rounded-xl border p-2.5 shadow-xl backdrop-blur"
-                        style={{ left: panelX || "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
+                        className="pointer-events-auto absolute bottom-[calc(100%+1rem)] z-30 max-h-[calc(100dvh-100%-2rem)] w-[248px] overflow-y-auto -translate-x-1/2 origin-bottom rounded-xl border p-2.5 shadow-xl backdrop-blur"
+                        style={{ left: panelX ? `clamp(124px, ${panelX}px, 100% - 124px)` : "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
                     >
                         <div className="px-1 pb-2 text-sm font-medium opacity-65">{t("canvasToolbar.appearance")}</div>
                         <div className="px-1 pb-1.5 text-[11px] font-medium opacity-50">{t("canvasToolbar.themeMode")}</div>

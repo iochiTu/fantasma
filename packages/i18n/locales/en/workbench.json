@@ -957,7 +957,7 @@
     "redoFailed": "Couldn't redo. Please try again.",
     "focus": "Center on selection",
     "focusFailed": "Couldn't locate the node. Please try again.",
-    "upload": "Upload assets",
+    "upload": "Add files",
     "uploadFailed": "Couldn't open the media picker. Please try again.",
     "deleteFailed": "Couldn't delete the selection. Please try again."
   },
@@ -4923,9 +4923,9 @@
     "exportName_other": "Canvases-{{count}}",
     "deleteSelected": "Delete selected",
     "deleteAll": "Delete all",
-    "import": "Import canvas",
+    "import": "Import canvas (.zip)",
     "loading": "Loading canvases…",
-    "emptyHint": "Create a canvas to save its own nodes, connections and look.",
+    "emptyHint": "Arrange notes, pictures and clips on one board. Drag them into place and connect related ideas.",
     "back": "Back to canvases",
     "groupSourceOnly": "A group can only be the start of a connection",
     "pastedText": "Text added from clipboard",
@@ -4940,7 +4940,13 @@
     "clear": "Clear",
     "otherTabUnreadable": "Changes from another tab can't be read right now. Please try again later.",
     "unreadable": "The canvas can't be read right now. Make sure the storage location is available and try again.",
-    "importedTitle": "Imported canvas"
+    "importedTitle": "Imported canvas",
+    "emptyTitle": "Bring your ideas together",
+    "firstItem": "What would you like to add?",
+    "toolbarHint": "Start with a note or a file. Use the toolbar below to add more as you go.",
+    "addText": "Add text",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items"
   },
   "modelSetup": {
     "modelRequired": "No model is selected. Close settings, choose a model in the generation panel and send again.",

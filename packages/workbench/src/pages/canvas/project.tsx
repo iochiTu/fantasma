@@ -4,7 +4,7 @@ import { getPluginErrorMessage, PluginError } from "@infinite-canvas/shared/plug
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Group, LoaderCircle, Video } from "lucide-react";
+import { Group, LoaderCircle, Type, Upload, Video } from "lucide-react";
 import { saveAs } from "file-saver";
 
 import { useConfigStore } from "@workbench/stores/use-config-store";
@@ -31,7 +31,7 @@ import { CanvasChrome } from "@workbench/components/canvas/canvas-chrome";
 import { useCanvasStore, type CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-actions";
 import { CanvasSession } from "@workbench/lib/canvas/canvas-session";
-import { canvasApply, canvasUndo, canvasRedo, canvasSelect, canvasViewport, canvasFocusNode, canvasDeleteNodes, canvasGroupNodes, canvasUngroupNodes, commands, nodePreviewImage, canvasImportMedia, canvasInsertAsset } from "@infinite-canvas/plugin-sdk/builtin";
+import { canvasApply, canvasUndo, canvasRedo, canvasSelect, canvasViewport, canvasFocusNode, canvasDeleteNodes, canvasGroupNodes, canvasUngroupNodes, commands, nodeCreate, nodePreviewImage, canvasImportMedia, canvasInsertAsset } from "@infinite-canvas/plugin-sdk/builtin";
 import type { CanvasAssetInput, CommandContext, PluginCommand } from "@infinite-canvas/plugin-sdk";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { registerChangedCanvasAssets } from "@workbench/lib/canvas/register-canvas-asset";
@@ -1246,6 +1246,29 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                         />
                     ) : null}
                 </InfiniteCanvas>
+
+                {view && !nodes.length && !nodeCreatePosition && !contextMenu ? (
+                    <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center [@media(max-height:420px)]:hidden">
+                        <h2 className="text-lg font-medium">{t("workbench:canvasLibrary.firstItem")}</h2>
+                        <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed opacity-75">{t("workbench:canvasLibrary.toolbarHint")}</p>
+                        <div className="mt-3 flex flex-wrap justify-center gap-1 text-sm font-medium">
+                            <button type="button" className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-3 hover:bg-black/5 dark:hover:bg-white/10" onClick={() => {
+                                void executeCommand(nodeCreate, { type: CanvasNodeType.Text, position: view.getCenter() }, commandOptions).catch((error) => {
+                                    if (!session.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error);
+                                });
+                            }}>
+                                <Type className="size-4" />{t("workbench:canvasLibrary.addText")}
+                            </button>
+                            <button type="button" className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-3 hover:bg-black/5 dark:hover:bg-white/10" onClick={() => {
+                                void hostActions.canvasOpenMediaPicker({ position: view.getCenter() }).catch(() => {
+                                    if (!session.signal.aborted) toast.error(t("workbench:canvasToolbar.uploadFailed"), workbenchMessageOptions.error);
+                                });
+                            }}>
+                                <Upload className="size-4" />{t("workbench:canvasToolbar.upload")}
+                            </button>
+                        </div>
+                    </div>
+                ) : null}
 
                 {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>{t("workbench:canvasLibrary.pickReferenceHint")}</button> : null}
 
