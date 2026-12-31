@@ -437,7 +437,10 @@ function EditCopy({ video, busy, act }: Part) {
     const navigate = useNavigate();
     /** Longer kinds have the Stories editor. A copy that is there already is opened as it is: the user may have changed it. */
     const edit = async () => {
-        if (video.kind !== "drama" && video.kind !== "documentary") return navigate(`/shorts/${encodeURIComponent((await importCloudStoryAsShort(video.storyId)).id)}`);
+        if (video.kind !== "drama" && video.kind !== "documentary") {
+            const copy = await importCloudStoryAsShort(video.storyId, { openExisting: true });
+            return navigate(`/shorts/${encodeURIComponent(copy.id)}`);
+        }
         const known = (await readStories()).find(({ importedFrom }) => importedFrom === video.storyId);
         navigate(`/stories/${encodeURIComponent(known?.id ?? (await pullStoryFromCloud(video.storyId)).id)}`);
     };

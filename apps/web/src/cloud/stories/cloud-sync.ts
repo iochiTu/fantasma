@@ -368,11 +368,12 @@ export async function syncShortToCloud(
 /** Imports a Cloud story (from Mobile or Codex/Claude MCP) directly into Easy/Pro Shorts Studio. */
 export async function importCloudStoryAsShort(
     serverId: string,
-    { signal }: { signal?: AbortSignal } = {},
+    { signal, openExisting }: { signal?: AbortSignal; openExisting?: boolean } = {},
 ): Promise<{ id: string }> {
-    const { story } = await cloudJson(`/v1/stories/${encodeURIComponent(serverId)}`, storyResponseSchema, { signal });
     const existingList = await readShortProjects();
-    const existing = existingList.find((item) => item.cloudStoryId === story.id);
+    const existing = existingList.find((item) => item.cloudStoryId === serverId);
+    if (existing && openExisting) return { id: existing.id };
+    const { story } = await cloudJson(`/v1/stories/${encodeURIComponent(serverId)}`, storyResponseSchema, { signal });
 
     const downloadAssetId = async (assetId: string | undefined): Promise<string | undefined> => {
         if (!assetId) return undefined;
@@ -417,8 +418,8 @@ export async function importCloudStoryAsShort(
             caption: line,
             camera: shot.camera || undefined,
             crossfade: shot.transition === "crossfade",
-            ...(localAssetId ? { localAssetId, visualStatus: "done" } : {}),
-            ...(voiceLocalAssetId ? { voiceLocalAssetId, voiceText: line, voiceDurationSec: shot.voiceSec, voiceStatus: "done" } : {}),
+            ...(localAssetId ? { localAssetId, serverAssetId: clipLocalId ? shot.clipAssetId : shot.keyframeAssetId, visualStatus: "done" } : {}),
+            ...(voiceLocalAssetId ? { voiceLocalAssetId, voiceServerAssetId: shot.voiceAssetId, voiceText: line, voiceDurationSec: shot.voiceSec, voiceStatus: "done" } : {}),
         }));
     }
 

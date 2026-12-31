@@ -1,12 +1,12 @@
 import { MIN_TRIM_SEC, SHORT_LIMITS, type TimelineEntry } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { DialogClose } from "@infinite-canvas/plugin-sdk/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { ArrowLeft, ArrowRight, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelsTopLeft, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fileDurationSec, libraryAsset } from "../../stories/local-store";
@@ -21,10 +21,28 @@ import { useStoryboardPreview } from "./storyboard-preview";
 const LANES = ["video", "voice", "captions", "music", "effects"] as const;
 type Lane = typeof LANES[number];
 
-export function TimelineEditor({ project, onUpdate }: {
+type TimelineProps = {
     project: ShortProject;
     onUpdate: (updater: (current: ShortProject) => ShortProject) => void;
-}) {
+};
+
+export function TimelineDialog({ project, onUpdate, busy }: TimelineProps & { busy: boolean }) {
+    const { t } = useTranslation("workbench");
+    return <Dialog>
+        <DialogTrigger asChild>
+            <Button type="button" variant="outline" className="min-h-10" disabled={busy || !project.shots.length || project.shots.some((shot) => !shot.localAssetId)}>
+                <PanelsTopLeft aria-hidden />{t("cloud.shorts.tracks.edit")}
+            </Button>
+        </DialogTrigger>
+        <DialogContent className="workbench-dialog max-h-[94dvh] gap-2 overflow-y-auto p-3 sm:max-w-5xl sm:p-5">
+            <DialogTitle className="pr-7">{t("cloud.shorts.tracks.edit")}</DialogTitle>
+            <DialogDescription>{t("cloud.shorts.tracks.hint")}</DialogDescription>
+            <TimelineEditor key={project.id} project={project} onUpdate={onUpdate} />
+        </DialogContent>
+    </Dialog>;
+}
+
+function TimelineEditor({ project, onUpdate }: TimelineProps) {
     const { t } = useTranslation(["workbench", "common"]);
     const [versions, setVersions] = useState([project]);
     const [cursor, setCursor] = useState(0);
@@ -93,7 +111,7 @@ export function TimelineEditor({ project, onUpdate }: {
     return <div className="min-w-0 space-y-3" onBlur={() => { group.current = undefined; }}
         onPointerUp={() => { group.current = undefined; }}
         onKeyDown={(event) => {
-            if (!(event.target instanceof HTMLElement) || event.target.closest("textarea, input, [contenteditable]")) return;
+            if (!(event.target instanceof HTMLElement) || event.target.closest("textarea, input, select, [contenteditable], [role=combobox], [role=slider], [role=listbox]")) return;
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
                 event.preventDefault();
                 restore(cursor + (event.shiftKey ? 1 : -1));
@@ -109,15 +127,26 @@ export function TimelineEditor({ project, onUpdate }: {
             <div className="min-w-0">{preview}</div>
             <div className="min-w-0 space-y-3 rounded-lg border border-border p-3">
                 <div className="flex flex-wrap gap-1">
-                    {LANES.map((name) => <Button key={name} size="xs" type="button" variant={name === lane ? "secondary" : "ghost"}
+                    {LANES.map((name) => <Button key={name} size="sm" className="min-h-10" type="button" variant={name === lane ? "secondary" : "ghost"}
                         aria-pressed={name === lane} onClick={() => setLane(name)}>{name === "effects" ? t("cloud.shorts.mix.effects") : t(`cloud.stories.timeline.${name}`)}</Button>)}
                 </div>
-                {lane !== "music" && lane !== "effects" && <div className="flex items-center gap-2">
-                    <span className="mr-auto text-sm font-semibold">{labels.get(selected)}</span>
-                    <Button type="button" variant="outline" size="icon-xs" disabled={!index} aria-label={t("cloud.shorts.tracks.earlier")}
-                        onClick={() => reorder(selected, draft.shots[index - 1]!.id)}><ArrowLeft aria-hidden /></Button>
-                    <Button type="button" variant="outline" size="icon-xs" disabled={index === draft.shots.length - 1} aria-label={t("cloud.shorts.tracks.later")}
-                        onClick={() => reorder(selected, draft.shots[index + 1]!.id)}><ArrowRight aria-hidden /></Button>
+                {lane !== "music" && lane !== "effects" && <div className="flex flex-wrap items-center gap-2">
+                    <Select value={selected} onValueChange={(id) => {
+                        setSelected(id);
+                        const item = timeline.entries.find((shot) => shot.shotId === id);
+                        if (item) controls.seek(item.startSec);
+                    }}>
+                        <SelectTrigger className="min-h-10 min-w-24 flex-1 basis-full sm:basis-0" aria-label={t("cloud.shorts.tracks.choose")}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            {draft.shots.map(({ id }) => <SelectItem key={id} value={id}>{labels.get(id)}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    {lane === "video" && <>
+                        <Button type="button" variant="outline" className="min-h-10 grow sm:grow-0" size="sm" disabled={!index}
+                            onClick={() => reorder(selected, draft.shots[index - 1]!.id)}><ArrowLeft aria-hidden />{t("cloud.shorts.tracks.earlier")}</Button>
+                        <Button type="button" variant="outline" className="min-h-10 grow sm:grow-0" size="sm" disabled={index === draft.shots.length - 1}
+                            onClick={() => reorder(selected, draft.shots[index + 1]!.id)}>{t("cloud.shorts.tracks.later")}<ArrowRight aria-hidden /></Button>
+                    </>}
                 </div>}
                 <Inspector lane={lane} project={draft} index={index} entry={entry} length={sources[index]!.clipSec}
                     total={timeline.durationSec} getTime={controls.getTime} effectId={effectId} selectEffect={setEffectId} recorded={Boolean(voices?.has(selected))}
@@ -141,14 +170,13 @@ export function TimelineEditor({ project, onUpdate }: {
                 }
             }}
             onInlineTrim={(id, trim) => { setSelected(id); setLane("video"); updateShot(id, { clipTrim: trim ?? undefined }); }} />
-        <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="ghost" size="icon-sm" disabled={!cursor} onClick={() => restore(cursor - 1)}
-                aria-label={t("canvasShortcuts.actions.undo")}><Undo2 aria-hidden /></Button>
-            <Button type="button" variant="ghost" size="icon-sm" disabled={cursor === versions.length - 1} onClick={() => restore(cursor + 1)}
-                aria-label={t("canvasShortcuts.actions.redo")}><Redo2 aria-hidden /></Button>
-            <span className="order-last w-full text-xs text-muted-foreground sm:order-none sm:mr-auto sm:w-auto sm:flex-1">{t("cloud.shorts.tracks.hint")}</span>
-            <DialogClose asChild><Button type="button" size="sm" variant="outline">{t("common:actions.cancel")}</Button></DialogClose>
-            <DialogClose asChild><Button type="button" size="sm" disabled={!cursor}
+        <div className="sticky -bottom-3 z-30 flex flex-wrap items-center gap-1 border-t border-border bg-background py-2 sm:-bottom-5">
+            <Button type="button" variant="ghost" size="sm" className="min-h-10" disabled={!cursor} onClick={() => restore(cursor - 1)}
+                aria-label={t("canvasShortcuts.actions.undo")}><Undo2 aria-hidden /><span className="hidden sm:inline">{t("canvasShortcuts.actions.undo")}</span></Button>
+            <Button type="button" variant="ghost" size="sm" className="mr-auto min-h-10" disabled={cursor === versions.length - 1} onClick={() => restore(cursor + 1)}
+                aria-label={t("canvasShortcuts.actions.redo")}><Redo2 aria-hidden /><span className="hidden sm:inline">{t("canvasShortcuts.actions.redo")}</span></Button>
+            <DialogClose asChild><Button type="button" className="min-h-10" variant="outline">{t("common:actions.cancel")}</Button></DialogClose>
+            <DialogClose asChild><Button type="button" className="min-h-10" disabled={!cursor}
                 onClick={() => onUpdate((current) => ({ ...current, shots: draft.shots, bgm: draft.bgm, effects: draft.effects, captionsEnabled: draft.captionsEnabled }))}>
                 {t("common:actions.save")}
             </Button></DialogClose>
@@ -281,7 +309,7 @@ function Inspector({ lane, project, index, entry, length, total, getTime, effect
         </> : <>
             <p className="text-xs">{t("cloud.shorts.shots.lengthLabel")} · {seconds(entry.seconds)}</p>
             <div className="flex flex-wrap gap-1">
-                {SHOT_DURATIONS.map((durationSec) => <Button key={durationSec} size="xs" type="button"
+                {SHOT_DURATIONS.map((durationSec) => <Button key={durationSec} size="sm" className="min-h-9" type="button"
                     variant={shot.durationSec === durationSec ? "secondary" : "outline"} aria-pressed={shot.durationSec === durationSec}
                     onClick={() => change({ durationSec })}>{seconds(durationSec)}</Button>)}
             </div>

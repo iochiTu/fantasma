@@ -1979,7 +1979,7 @@
         "restart": "回到开头",
         "muteClips": "静音片段原声",
         "unmuteClips": "取消静音片段原声",
-        "previewHint": "这是预览：渲染时会做淡入淡出并平衡音量。",
+        "previewHint": "导出时会处理场景之间的过渡并平衡音量。",
         "tracks": "轨道",
         "length_other": "{{length}} · {{count}} 个镜头",
         "zoomIn": "放大",
@@ -2181,7 +2181,7 @@
       "source": "短视频",
       "defaultTitle": "未命名短视频",
       "voiceLabel": "配音",
-      "modeCloudMcp": "云端 · MCP 工作流",
+      "modeCloudMcp": "云端点数",
       "modeOwnKey": "自有密钥 · 本地渠道",
       "newShort": "新建短视频",
       "generateButton": "一键生成短视频",
@@ -2247,10 +2247,12 @@
         "copySocialCaption": "复制 TikTok / Reels 发布文案",
         "copiedCaption": "已复制发布文案和话题标签。",
         "defaultHashtags": "#短剧 #短视频 #tiktok #reels",
-        "backToScript": "返回修改剧本",
+        "backToScript": "返回场景",
         "useWithAgent": "用 Codex / Claude 制作",
         "openProStudio": "调整每个细节",
-        "newVideo": "新建一条视频"
+        "newVideo": "新建一条视频",
+        "previewExport": "预览并导出",
+        "generateVoice": "添加配音并制作视频"
       },
       "cast": {
         "hint": "添加角色、服装、场景、商品或风格的参考图。可逐镜选择或用于全片，更改在下次生成时生效。",
@@ -2476,9 +2478,9 @@
       },
       "tracks": {
         "needsMedia": "为每个分镜添加画面后即可编辑时间线。",
-        "hint": "拖动分镜排序，拖动边缘裁剪，选择轨道进行编辑。",
-        "earlier": "分镜前移",
-        "later": "分镜后移",
+        "hint": "选择场景，调整时长、声音或字幕。保存后更改才会生效。",
+        "earlier": "往前移",
+        "later": "往后移",
         "inherit": "跟随项目",
         "mute": "此分镜旁白静音",
         "muted": "旁白已静音",
@@ -2486,7 +2488,9 @@
         "voiceOff": "请在项目设置中开启 AI 配音后编辑此轨道。",
         "follow": "跟随旁白文本",
         "musicStart": "音乐起点",
-        "addMusic": "请在项目设置的背景音乐中添加音轨。"
+        "addMusic": "请在项目设置的背景音乐中添加音轨。",
+        "edit": "编辑场景",
+        "choose": "选择场景"
       },
       "clip": {
         "sync": "对口型",
@@ -2548,22 +2552,26 @@
         "useVideo": "采用动态版本"
       },
       "export": {
-        "button": "多画幅导出",
-        "title": "导出多种画幅",
-        "hint": "无需重新生成镜头，直接将当前时间线导出为适配各平台的多种画幅。",
-        "aspectsLabel": "导出画幅",
+        "button": "导出视频",
+        "title": "导出视频",
+        "hint": "可以选择一种或多种尺寸。每个视频都会以 MP4 格式保存到素材库。",
+        "aspectsLabel": "视频尺寸",
         "use_portrait": "抖音、TikTok、Reels、Shorts",
         "use_landscape": "YouTube、网页横屏",
         "use_square": "社交动态方图",
-        "framingLabel": "构图方式",
-        "frame_fill": "铺满（居中裁剪）",
-        "frame_fit": "完整（黑边留白）",
-        "frameHint_fill": "放大并居中裁剪不同比例的画面，无黑边铺满画幅。",
-        "frameHint_fit": "保留完整画面内容，比例不同时上下或左右留黑边。",
-        "selectOne": "请至少选择一种画幅。",
+        "framingLabel": "画面如何适应屏幕？",
+        "frame_fill": "铺满屏幕",
+        "frame_fit": "显示完整画面",
+        "frameHint_fill": "部分场景的边缘会被裁掉，以便铺满屏幕。",
+        "frameHint_fit": "保留全部画面，边缘可能出现黑边。",
+        "selectOne": "请至少选择一种尺寸。",
         "ownKeyNote": "在浏览器本地渲染，不消耗积分。",
         "start_other": "导出 {{count}} 种画幅",
-        "finishedToast": "已导出 {{count}} 种画幅成片至素材库。"
+        "finishedToast": "导出完成，可在素材库中查看视频。",
+        "quality_720p": "文件较小 · 720p",
+        "quality_1080p": "细节更清晰 · 1080p",
+        "incomplete": "仅导出已有的图片、短片和配音。请在场景中补充缺少的内容。",
+        "unsupported": "当前浏览器无法按所选尺寸导出这些文件。请尝试其他尺寸或清晰度。编辑内容已保存在这里。"
       },
       "batch": {
         "button": "批量与分发",
@@ -2640,7 +2648,7 @@
         "channelCost": "生成费用由你的服务商收取，请确认所选模型支持当前输入。"
       },
       "notFound": "未找到该短视频项目。",
-      "renderingOnServer": "正在通过 MCP 服务端渲染...",
+      "renderingOnServer": "正在导出视频…",
       "tabs": {
         "script": "脚本与分镜",
         "settings": "画面与样式",
@@ -2671,7 +2679,7 @@
         "visuals": "生成画面",
         "voiceover": "旁白配音",
         "voiceoverSkipped": "配音（已关闭）",
-        "render": "合成 MP4",
+        "render": "导出视频",
         "done": "已完成"
       },
       "script": {
@@ -2715,7 +2723,7 @@
         "topicReplaceAction": "替换主题"
       },
       "shots": {
-        "title": "分镜列表",
+        "title": "场景列表",
         "hint": "可编辑画面提示词、字幕、时长，或从资产库替换和上传本地素材。",
         "videoTitleLabel": "视频标题",
         "videoTitlePlaceholder": "保存至素材库与导出的标题",
@@ -2827,7 +2835,7 @@
         "activeHint": "已开启人物台词原声与口型动作生成"
       },
       "hooks": {
-        "button": "生成 3 个开头钩子",
+        "button": "试试 3 种开头",
         "title": "A/B 测试 3 个黄金 3 秒开头",
         "hint": "无需重做后续分镜，一键生成 3 版不同悬念钩子提升抖音 / TikTok 完播率。",
         "generate": "生成 3 版开头",
@@ -2904,7 +2912,7 @@
         "defaultFinale": "揭晓终极反转，完整收束本季剧情。"
       },
       "retention": {
-        "title": "完播节奏诊断",
+        "title": "视频优化建议",
         "scoreLabel": "{{score}}/100",
         "grade_strong": "爆款节奏",
         "grade_good": "节奏良好",
@@ -2926,7 +2934,7 @@
       "subtitles": {
         "title": "字幕样式",
         "hint": "自定义适合抖音、Reels、Shorts 的烧录字幕位置、大小与颜色。",
-        "enableLabel": "烧录字幕",
+        "enableLabel": "在视频中显示字幕",
         "positionLabel": "字幕位置",
         "pos_bottom": "底部",
         "pos_center": "居中",
@@ -2946,17 +2954,20 @@
         "sample": "开场金句预览"
       },
       "preview": {
-        "pipelineTitle": "自动化流程",
-        "pipelineHint": "按步骤顺序执行；中断或失败时会保留已生成的分镜与配音。",
+        "pipelineTitle": "视频制作进度",
+        "pipelineHint": "可以暂停，稍后继续。已完成的场景会保留。",
         "canceled": "已停止运行，已完成的分镜素材已保留。",
         "outputTitle": "成片预览",
-        "empty": "合成后的短视频将在此处展示。",
+        "empty": "成片会显示在这里。制作之前，请先检查各个场景。",
         "renderNow": "合成当前分镜",
         "rerender": "重新合成",
         "openAssets": "查看素材库",
         "via_browser": "浏览器合成",
         "via_mcp-server": "服务端合成",
-        "finishedToast": "短视频已合成并保存至素材库"
+        "finishedToast": "短视频已合成并保存至素材库",
+        "lastExport": "上次导出的视频",
+        "showExport": "查看上次导出的视频",
+        "showEdits": "预览当前修改"
       },
       "history": {
         "title": "最近短视频",
@@ -3551,7 +3562,7 @@
         "title": "更多",
         "rename": "修改标题",
         "edit": "在编辑器中打开副本",
-        "editNote": "将在当前浏览器打开一份独立副本。在那里编辑不会影响这条视频。",
+        "editNote": "编辑内容保存在当前浏览器中。下次从这里打开，就能接着编辑。",
         "delete": "删除",
         "deleteAsk": "删除“{{title}}”？其图片和视频文件会留在你的账户中。此操作无法撤销。"
       },

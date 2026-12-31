@@ -11,6 +11,7 @@ import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { syncShortToCloud } from "../stories/cloud-sync";
 import { AskDialog, type Question } from "./components/ask-dialog";
+import type { ExportOptions } from "./components/export-dialog";
 import { EasyStudio } from "./components/easy-studio";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
@@ -22,7 +23,7 @@ import { SeasonSplitterDialog } from "./components/season-dialog";
 import { NextEpisodeButton, SeriesEpisodeBar } from "./components/series-controls";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
-    problemMessage, renderProjectAspects, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
+    problemMessage, renderProjectAspects, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
 import { useShortRenderSupport } from "./render-price";
 import { fillTopic, scriptProblem, topicIsTyped } from "./script";
@@ -266,6 +267,11 @@ export function ShortsRoute() {
         onDubbed={handleDubbed}
     />;
     const settingsNode = <SettingsPanel project={project} busy={pageBusy} onUpdate={updateProject} onAsk={setQuestion} />;
+    const exportAspects = ({ aspects, resolution, frameMode }: ExportOptions) => void runTask(async (signal) => {
+        await renderProjectAspects(project.id, { aspects, resolution, frameMode, signal, onProgress: setProgress });
+        setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
+        toast.success(t("cloud.shorts.export.finishedToast"), workbenchMessageOptions.success);
+    });
     const previewNode = <PreviewPanel
         project={project}
         projects={projects ?? []}
@@ -273,15 +279,7 @@ export function ShortsRoute() {
         busy={pageBusy}
         onSelectProject={(nextId) => { setProgress(IDLE_PROGRESS); navigate(`/shorts/${encodeURIComponent(nextId)}`); }}
         onDeleteProject={(targetId) => void handleDelete(targetId)}
-        onRerender={() => void runTask(async (signal) => {
-            await renderProjectVideo(project.id, { signal, onProgress: setProgress });
-            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-        })}
-        onExportAspects={({ aspects, resolution, frameMode }) => void runTask(async (signal) => {
-            await renderProjectAspects(project.id, { aspects, resolution, frameMode, signal, onProgress: setProgress });
-            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-            toast.success(t("cloud.shorts.export.finishedToast", { count: aspects.length }), workbenchMessageOptions.success);
-        })}
+        onExportAspects={exportAspects}
     />;
 
     const handleSyncCloud = async () => {
@@ -421,10 +419,7 @@ export function ShortsRoute() {
                             await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
                             toast.success(t("cloud.shorts.preview.finishedToast"), workbenchMessageOptions.success);
                         })}
-                        onRerender={() => void runTask(async (signal) => {
-                            await renderProjectVideo(project.id, { signal, onProgress: setProgress });
-                            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-                        })}
+                        onExportAspects={exportAspects}
                         onNew={() => void handleNew()}
                         onSelectEpisode={(createdId, autodraft) => {
                             setProgress(IDLE_PROGRESS);

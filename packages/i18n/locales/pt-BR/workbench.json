@@ -2028,7 +2028,7 @@
         "restart": "Voltar ao início",
         "muteClips": "Silenciar áudio dos clipes",
         "unmuteClips": "Ativar áudio dos clipes",
-        "previewHint": "Uma prévia: a renderização faz as transições suaves e equilibra o som.",
+        "previewHint": "O vídeo final suaviza as transições e equilibra o áudio.",
         "tracks": "Faixas",
         "length_one": "{{length}} · {{count}} plano",
         "length_other": "{{length}} · {{count}} planos",
@@ -2240,7 +2240,7 @@
       "source": "Shorts",
       "defaultTitle": "Short sem título",
       "voiceLabel": "Narração",
-      "modeCloudMcp": "Nuvem · fluxo MCP",
+      "modeCloudMcp": "Créditos na nuvem",
       "modeOwnKey": "Chave própria · canais locais",
       "newShort": "Novo short",
       "generateButton": "Gerar vídeo curto",
@@ -2306,10 +2306,12 @@
         "copySocialCaption": "Copiar legenda para TikTok / Reels",
         "copiedCaption": "Legenda e hashtags copiadas.",
         "defaultHashtags": "#shorts #reels #tiktok #minidrama",
-        "backToScript": "Voltar ao roteiro",
+        "backToScript": "Voltar às cenas",
         "useWithAgent": "Usar com Codex / Claude",
         "openProStudio": "Mudar cada detalhe",
-        "newVideo": "Novo vídeo"
+        "newVideo": "Novo vídeo",
+        "previewExport": "Ver e exportar",
+        "generateVoice": "Adicionar voz e criar vídeo"
       },
       "cast": {
         "hint": "Adicione imagens de personagens, figurinos, locais, produtos ou estilos. Selecione por cena ou para o vídeo inteiro. As mudanças valem para a próxima geração.",
@@ -2535,9 +2537,9 @@
       },
       "tracks": {
         "needsMedia": "Adicione uma imagem ou um vídeo a cada cena para editar a linha do tempo.",
-        "hint": "Arraste cenas para reordenar, arraste as bordas para cortar ou selecione uma faixa para editar.",
-        "earlier": "Mover cena para antes",
-        "later": "Mover cena para depois",
+        "hint": "Escolha uma cena e ajuste a duração, o som ou as legendas. Salve para aplicar as alterações.",
+        "earlier": "Mover para antes",
+        "later": "Mover para depois",
         "inherit": "Padrão do projeto",
         "mute": "Silenciar esta narração",
         "muted": "Narração silenciada",
@@ -2545,7 +2547,9 @@
         "voiceOff": "Ative a narração por IA nas configurações do projeto para editar esta faixa.",
         "follow": "Usar texto da narração",
         "musicStart": "Iniciar música em",
-        "addMusic": "Adicione uma faixa em Música de fundo nas configurações do projeto."
+        "addMusic": "Adicione uma faixa em Música de fundo nas configurações do projeto.",
+        "edit": "Editar cenas",
+        "choose": "Escolher cena"
       },
       "clip": {
         "sync": "Sincronizar lábios",
@@ -2607,23 +2611,27 @@
         "useVideo": "Usar tomada animada"
       },
       "export": {
-        "button": "Exportar formatos",
-        "title": "Exportar proporções",
-        "hint": "Renderize esta linha do tempo em várias proporções para redes sociais sem gerar as cenas novamente.",
-        "aspectsLabel": "Proporções",
+        "button": "Exportar vídeo",
+        "title": "Exportar vídeo",
+        "hint": "Escolha um ou mais tamanhos. Cada vídeo será salvo na sua Biblioteca como MP4.",
+        "aspectsLabel": "Tamanhos de vídeo",
         "use_portrait": "TikTok, Reels, Shorts",
         "use_landscape": "YouTube, Web",
         "use_square": "Feeds sociais",
-        "framingLabel": "Enquadramento",
-        "frame_fill": "Preencher (corte)",
-        "frame_fit": "Ajustar (barras)",
-        "frameHint_fill": "Amplia para preencher todo o quadro cortando ao centro cenas com outra proporção.",
-        "frameHint_fit": "Mantém a imagem inteira visível com barras pretas quando as proporções diferem.",
-        "selectOne": "Selecione pelo menos uma proporção.",
+        "framingLabel": "Como ajustar a imagem?",
+        "frame_fill": "Preencher a tela",
+        "frame_fit": "Mostrar tudo",
+        "frameHint_fill": "Corta as bordas de algumas cenas para preencher a tela.",
+        "frameHint_fit": "Mantém a imagem inteira. Podem aparecer faixas pretas nas bordas.",
+        "selectOne": "Escolha um tamanho para continuar.",
         "ownKeyNote": "Renderizado localmente no navegador sem custo de créditos.",
         "start_one": "Exportar {{count}} formato",
         "start_other": "Exportar {{count}} formatos",
-        "finishedToast": "{{count}} formato(s) de vídeo exportado(s) para a Biblioteca."
+        "finishedToast": "Exportação concluída. Seu vídeo está na Biblioteca.",
+        "quality_720p": "Arquivo menor · 720p",
+        "quality_1080p": "Mais detalhes · 1080p",
+        "incomplete": "Só serão incluídos os clipes, as imagens e as vozes já disponíveis. Adicione o que faltar em Cenas.",
+        "unsupported": "Este navegador não consegue exportar esses arquivos nos tamanhos escolhidos. Tente outro tamanho ou resolução. Suas edições estão salvas aqui."
       },
       "batch": {
         "button": "Lote e publicar",
@@ -2703,7 +2711,7 @@
         "channelCost": "Seu provedor pode cobrar pela geração. Use um modelo compatível com a entrada selecionada."
       },
       "notFound": "Este projeto de short não foi encontrado.",
-      "renderingOnServer": "Renderizando pelo servidor MCP...",
+      "renderingOnServer": "Exportando seu vídeo…",
       "tabs": {
         "script": "Roteiro e cenas",
         "settings": "Vídeo e estilo",
@@ -2734,7 +2742,7 @@
         "visuals": "Visuais",
         "voiceover": "Narração",
         "voiceoverSkipped": "Narração (desativada)",
-        "render": "Renderizar MP4",
+        "render": "Exportar vídeo",
         "done": "Pronto"
       },
       "script": {
@@ -2781,7 +2789,7 @@
         "topicReplaceAction": "Substituir tema"
       },
       "shots": {
-        "title": "Cenas e tomadas",
+        "title": "Lista de cenas",
         "hint": "Edite prompts, legendas e durações ou use arquivos da sua Biblioteca.",
         "videoTitleLabel": "Título do vídeo",
         "videoTitlePlaceholder": "Título exibido na Biblioteca e exportações",
@@ -2893,7 +2901,7 @@
         "activeHint": "Sincronização labial e fala nativa ativadas para esta cena"
       },
       "hooks": {
-        "button": "3 Ganchos A/B",
+        "button": "Testar 3 aberturas",
         "title": "Testar 3 ganchos iniciais",
         "hint": "Gere 3 aberturas alternativas de 3 segundos para aumentar a retenção no TikTok / Reels sem refazer as outras cenas.",
         "generate": "Gerar 3 ganchos",
@@ -2970,7 +2978,7 @@
         "defaultFinale": "A revelação final fecha o arco da temporada."
       },
       "retention": {
-        "title": "Coach de Retenção",
+        "title": "Dicas para seu vídeo",
         "scoreLabel": "{{score}}/100",
         "grade_strong": "Forte",
         "grade_good": "Bom",
@@ -2992,7 +3000,7 @@
       "subtitles": {
         "title": "Legendas",
         "hint": "Personalize as legendas gravadas para TikTok, Reels e Shorts.",
-        "enableLabel": "Gravar legendas no vídeo",
+        "enableLabel": "Mostrar legendas no vídeo",
         "positionLabel": "Posição",
         "pos_bottom": "Inferior",
         "pos_center": "Centro",
@@ -3012,17 +3020,20 @@
         "sample": "Gancho de exemplo"
       },
       "preview": {
-        "pipelineTitle": "Fluxo automatizado",
-        "pipelineHint": "As etapas rodam em sequência e preservam as cenas prontas ao parar ou falhar.",
+        "pipelineTitle": "Progresso do vídeo",
+        "pipelineHint": "Você pode parar e voltar depois. As cenas concluídas ficam salvas.",
         "canceled": "Geração interrompida. As cenas concluídas foram mantidas.",
         "outputTitle": "Prévia do vídeo",
-        "empty": "Seu vídeo curto renderizado aparecerá aqui.",
+        "empty": "Seu vídeo pronto aparecerá aqui. Confira as cenas antes de criá-lo.",
         "renderNow": "Renderizar cenas atuais",
         "rerender": "Renderizar de novo",
         "openAssets": "Abrir a Biblioteca",
         "via_browser": "Render no navegador",
         "via_mcp-server": "Render no servidor",
-        "finishedToast": "Short renderizado e salvo na Biblioteca"
+        "finishedToast": "Short renderizado e salvo na Biblioteca",
+        "lastExport": "Última exportação",
+        "showExport": "Ver última exportação",
+        "showEdits": "Ver edições atuais"
       },
       "history": {
         "title": "Shorts recentes",
@@ -3626,7 +3637,7 @@
         "title": "Mais",
         "rename": "Mudar o título",
         "edit": "Abrir uma cópia no editor",
-        "editNote": "Uma cópia separada será aberta neste navegador. As alterações não afetarão este vídeo.",
+        "editNote": "Suas edições ficam neste navegador. Reabra o editor aqui para continuar de onde parou.",
         "delete": "Excluir",
         "deleteAsk": "Excluir “{{title}}”? As imagens e os vídeos ficam na sua conta. Não dá para desfazer."
       },

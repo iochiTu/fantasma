@@ -2027,7 +2027,7 @@
         "restart": "Back to the start",
         "muteClips": "Mute clip audio",
         "unmuteClips": "Unmute clip audio",
-        "previewHint": "A preview: the render dissolves crossfades and balances the sound.",
+        "previewHint": "The final video blends scene transitions and balances the sound.",
         "tracks": "Tracks",
         "length_one": "{{length}} · {{count}} shot",
         "length_other": "{{length}} · {{count}} shots",
@@ -2239,7 +2239,7 @@
       "source": "Shorts",
       "defaultTitle": "Untitled short",
       "voiceLabel": "Voiceover",
-      "modeCloudMcp": "Cloud · MCP workflow",
+      "modeCloudMcp": "Cloud credits",
       "modeOwnKey": "Own-key · Local channels",
       "newShort": "New short",
       "generateButton": "Generate short video",
@@ -2305,10 +2305,12 @@
         "copySocialCaption": "Copy TikTok / Reels caption",
         "copiedCaption": "Copied caption and hashtags.",
         "defaultHashtags": "#shorts #reels #tiktok #minidrama",
-        "backToScript": "Back to script",
+        "backToScript": "Back to scenes",
         "useWithAgent": "Use with Codex / Claude",
         "openProStudio": "Change every detail",
-        "newVideo": "New video"
+        "newVideo": "New video",
+        "previewExport": "Preview & export",
+        "generateVoice": "Add voice & make video"
       },
       "cast": {
         "hint": "Add views of a character, outfit, location, product or style. Select references per shot or across the short. Changes apply on the next generation.",
@@ -2534,9 +2536,9 @@
       },
       "tracks": {
         "needsMedia": "Add a visual to every shot to edit the timeline.",
-        "hint": "Drag shots to reorder, drag edges to trim or select a track to edit it.",
-        "earlier": "Move shot earlier",
-        "later": "Move shot later",
+        "hint": "Choose a scene, then adjust its timing, sound or captions. Save to apply your changes.",
+        "earlier": "Move earlier",
+        "later": "Move later",
         "inherit": "Project default",
         "mute": "Mute this narration",
         "muted": "Narration muted",
@@ -2544,7 +2546,9 @@
         "voiceOff": "Turn on AI Voiceover in the project settings to edit this track.",
         "follow": "Use narration text",
         "musicStart": "Start music at",
-        "addMusic": "Add a track under Background Music in the project settings."
+        "addMusic": "Add a track under Background Music in the project settings.",
+        "edit": "Edit scenes",
+        "choose": "Choose a scene"
       },
       "clip": {
         "sync": "Lip sync",
@@ -2606,23 +2610,27 @@
         "useVideo": "Use animated take"
       },
       "export": {
-        "button": "Export formats",
-        "title": "Export aspect ratios",
-        "hint": "Render this timeline into one or more aspect ratios for social platforms without regenerating your shots.",
-        "aspectsLabel": "Aspect ratios",
+        "button": "Export video",
+        "title": "Export video",
+        "hint": "Choose one or more sizes. Each video will be saved to your Library as an MP4.",
+        "aspectsLabel": "Video sizes",
         "use_portrait": "TikTok, Reels, Shorts",
         "use_landscape": "YouTube, Web",
         "use_square": "Social feeds",
-        "framingLabel": "Framing",
-        "frame_fill": "Fill (crop)",
-        "frame_fit": "Fit (bars)",
-        "frameHint_fill": "Scales to fill the whole frame by center-cropping mismatched shots.",
-        "frameHint_fit": "Keeps the full picture visible with black bars when shapes differ.",
-        "selectOne": "Select at least one aspect ratio.",
+        "framingLabel": "How should the picture fit?",
+        "frame_fill": "Fill the screen",
+        "frame_fit": "Show it all",
+        "frameHint_fill": "Fills the screen by cropping the edges of some scenes.",
+        "frameHint_fit": "Keeps the whole picture. Black bars may appear along the edges.",
+        "selectOne": "Choose a size to continue.",
         "ownKeyNote": "Rendered locally in your browser at no credit cost.",
         "start_one": "Export {{count}} format",
         "start_other": "Export {{count}} formats",
-        "finishedToast": "Exported {{count}} video format(s) to your Library."
+        "finishedToast": "Export complete. Find your video in the Library.",
+        "quality_720p": "Smaller file · 720p",
+        "quality_1080p": "More detail · 1080p",
+        "incomplete": "Only existing pictures, clips and voices will be included. Add any missing ones in Scenes.",
+        "unsupported": "This browser can’t export the selected sizes with these files. Try another size or resolution. Your edits are saved here."
       },
       "batch": {
         "button": "Batch & publish",
@@ -2702,7 +2710,7 @@
         "channelCost": "Your provider may charge for generation. Use a model that supports the selected input."
       },
       "notFound": "This short project was not found.",
-      "renderingOnServer": "Rendering via MCP server...",
+      "renderingOnServer": "Exporting your video…",
       "tabs": {
         "script": "Script & Shots",
         "settings": "Video & Style",
@@ -2733,7 +2741,7 @@
         "visuals": "Visuals",
         "voiceover": "Voiceover",
         "voiceoverSkipped": "Voiceover (off)",
-        "render": "Render MP4",
+        "render": "Export video",
         "done": "Ready"
       },
       "script": {
@@ -2780,7 +2788,7 @@
         "topicReplaceAction": "Replace topic"
       },
       "shots": {
-        "title": "Shots & Scenes",
+        "title": "Scene list",
         "hint": "Edit visual prompts, captions, durations, or swap in files from your Library.",
         "videoTitleLabel": "Video title",
         "videoTitlePlaceholder": "Title shown in your Library and exports",
@@ -2892,7 +2900,7 @@
         "activeHint": "Native dialogue lip-sync audio enabled for this scene"
       },
       "hooks": {
-        "button": "3 Hook Variants",
+        "button": "Try 3 openings",
         "title": "Test 3 opening hooks",
         "hint": "Generate 3 alternate first-3-second openings to boost TikTok / Reels retention without redoing the rest of your scenes.",
         "generate": "Generate 3 hooks",
@@ -2969,7 +2977,7 @@
         "defaultFinale": "Final reveal lands and resolves the season arc."
       },
       "retention": {
-        "title": "Retention Coach",
+        "title": "Tips for your video",
         "scoreLabel": "{{score}}/100",
         "grade_strong": "Strong",
         "grade_good": "Good",
@@ -2991,7 +2999,7 @@
       "subtitles": {
         "title": "Subtitles",
         "hint": "Customize burned-in captions for TikTok, Reels, and YouTube Shorts.",
-        "enableLabel": "Burn in subtitles",
+        "enableLabel": "Show subtitles in the video",
         "positionLabel": "Position",
         "pos_bottom": "Bottom",
         "pos_center": "Center",
@@ -3011,17 +3019,20 @@
         "sample": "Hook line here"
       },
       "preview": {
-        "pipelineTitle": "Automated Workflow",
-        "pipelineHint": "Steps run sequentially and keep completed shots on pause or error.",
+        "pipelineTitle": "Video progress",
+        "pipelineHint": "You can stop and come back. Completed scenes are kept.",
         "canceled": "Generation stopped. Completed shots were kept.",
         "outputTitle": "Video Preview",
-        "empty": "Your rendered short video will appear here.",
+        "empty": "Your finished video will appear here. Check your scenes before you make it.",
         "renderNow": "Render current shots",
         "rerender": "Re-render",
         "openAssets": "Open the Library",
         "via_browser": "Browser render",
         "via_mcp-server": "Server render",
-        "finishedToast": "Short video rendered and saved to your Library"
+        "finishedToast": "Short video rendered and saved to your Library",
+        "lastExport": "Last export",
+        "showExport": "View last export",
+        "showEdits": "Preview current edits"
       },
       "history": {
         "title": "Recent Shorts",
@@ -3624,7 +3635,7 @@
         "title": "More",
         "rename": "Change the title",
         "edit": "Open a copy in the editor",
-        "editNote": "This opens a separate copy in this browser. Changes you make there won’t affect this video.",
+        "editNote": "Your edits stay in this browser. Open the editor here again to pick up where you left off.",
         "delete": "Delete",
         "deleteAsk": "Delete “{{title}}”? Its pictures and video files stay in your account. This can't be undone."
       },
