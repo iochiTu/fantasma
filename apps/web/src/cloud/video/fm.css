@@ -159,6 +159,8 @@ span.fm-thumb { display: grid; place-items: center; color: #a3adb5; }
 .fm-picks option { background: var(--fm-card); color: var(--fm-ink); }
 .fm-starter { display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; background: var(--fm-card); border: 1px solid var(--fm-line); cursor: pointer; text-align: start; }
 .fm-starter:hover { border-color: var(--fm-edge); }
+.fm-starter[aria-pressed="true"] { border-color: var(--fm-link); box-shadow: 0 0 0 1px var(--fm-link); }
+.fm-starter:disabled { cursor: default; opacity: .65; }
 .fm-starter img { width: 100%; aspect-ratio: 2; object-fit: cover; object-position: 80% 40%; }
 .fm-starter span { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; padding: 10px 12px; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .fm-starter svg { color: var(--fm-quiet); }
@@ -185,6 +187,7 @@ span.fm-thumb { display: grid; place-items: center; color: #a3adb5; }
     .fm-item > :nth-child(3) { grid-column: 2; justify-self: start; white-space: normal; }
     .fm-box textarea { padding: 12px 14px; font-size: 18px; min-height: 88px; }
     .fm-picks { gap: 0 4px; padding: 4px 8px; font-size: 14px; }
+    .fm-starter span { padding: 8px; font-size: 14px; overflow-wrap: anywhere; }
     .fm-picks label, .fm-add { gap: 4px; padding: 0 5px; }
     .fm-film[data-big] { width: 100%; flex-direction: column; gap: 14px; }
     .fm-film[data-big] .fm-shot { width: 100%; display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; grid-template-rows: auto 1fr; align-items: start; }

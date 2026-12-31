@@ -3754,7 +3754,7 @@
     "box": {
       "title": "¿De qué debe tratar el video?",
       "placeholder": "Por ejemplo, muestra cómo hago y empaqueto mis velas artesanales.",
-      "arrived": "Aquí está tu idea.",
+      "arrived": "Aquí tienes tu idea. Puedes editarla gratis antes de pedir un plan.",
       "kind": {
         "label": "Tipo de video",
         "short": "Video corto",
@@ -3838,7 +3838,11 @@
       },
       "own": "Usar mi propio asistente",
       "examples": "Ver ejemplos de videos",
-      "sea": "¿Por qué el mar es azul si el agua de un vaso es transparente?"
+      "sea": "¿Por qué el mar es azul si el agua de un vaso es transparente?",
+      "firstIdea": "Escribe una frase sobre tu video o elige un ejemplo gratis para editarlo.",
+      "editIdea": "Edita tu idea y revisa el costo antes de pedir un plan.",
+      "clearExample": "Quitar ejemplo",
+      "freeExamples": "Prueba un ejemplo gratis"
     },
     "recipes": {
       "title": "Recetas",

@@ -3752,7 +3752,7 @@
     "box": {
       "title": "What should the video be about?",
       "placeholder": "For example, show how my handmade candles are poured and packed.",
-      "arrived": "Your idea is here.",
+      "arrived": "Your idea is here. You can edit it for free before asking for a plan.",
       "kind": {
         "label": "Kind of video",
         "short": "Short video",
@@ -3836,7 +3836,11 @@
       },
       "own": "Use my own assistant",
       "examples": "Browse video examples",
-      "sea": "Why does the sea look blue when water in a glass looks clear?"
+      "sea": "Why does the sea look blue when water in a glass looks clear?",
+      "firstIdea": "Write a sentence about your video or choose a free example to edit.",
+      "editIdea": "Edit your idea and check the cost before asking for a plan.",
+      "clearExample": "Clear example",
+      "freeExamples": "Try a free example"
     },
     "recipes": {
       "title": "Recipes",

@@ -50,6 +50,8 @@ export function connectCloud(session: Session) {
         const key = `${WELCOME_PREFIX}${userId}`;
         if (localStorage.getItem(key)) return;
         localStorage.setItem(key, "1");
+        // Create shows the balance beside the plan estimate. Keep the navigation unobstructed.
+        if (location.pathname === "/") return;
         toast.success(
             t("workbench:cloud.welcome.title", { credits: t("common:credits.amount", { count: credits.available }) }),
             { ...workbenchMessageOptions.success, duration: 6000 },

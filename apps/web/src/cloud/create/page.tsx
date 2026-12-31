@@ -34,7 +34,7 @@ function Create() {
     const videos = useVideos(true), { projects, accountRead } = useProjects(), [opened] = useState(openedPaths), [idea, setIdea] = useState<{ text: string }>();
     const { needs, making, ready } = useMemo(() => today(videos.data?.videos ?? [], Date.now()), [videos.data]);
     const recent = useMemo(() => (projects && accountRead ? lately(projects, opened, [...needs, ...making, ...ready]) : []), [projects, accountRead, opened, needs, making, ready]);
-    const progress = useProgressText(), empty = Boolean(videos.data && projects && !videos.data.videos.length && !projects.length);
+    const progress = useProgressText(), empty = Boolean(accountRead && videos.data && projects && !videos.data.videos.length && !projects.length);
     const notNow = async (video: VideoSummary) => {
         try { await videosApi.update(video.id, { marks: { ...video.marks, notNow: true } }); lookAtVideos(); } catch (error) {
             toast.error(error instanceof Error ? error.message : t("errors:INTERNAL"), workbenchMessageOptions.error);

@@ -10,7 +10,7 @@ import { useUsableAssistants } from "../assistants/keys";
 import { chosenAssistant, type Slip } from "../assistants/state";
 import { openBuyCredits } from "../billing";
 import { legalUrl } from "../config";
-import { refreshCredits, useCredits } from "../credits";
+import { refreshCredits, useCreditStatus } from "../credits";
 import { pendingIdea, setPendingIdea } from "../landing/idea";
 import { LessonSlot } from "../learn/lesson";
 import { videosApi } from "../video/api";
@@ -32,11 +32,13 @@ const EXAMPLES = {
 type Idea = { brief: string; kind: ProductionKind };
 let draft: (Idea & { shape: WishShape; targetSec: number; language: string; previous?: Idea }) | undefined;
 
-/** The box on Create: one sentence becomes a plan with its price. Nothing but writing that plan costs credits here. `known`: what the server says, once it is there. */
+/** The sample sentences are free to edit. Writing a plan or asking for new ideas uses credits. */
 export function CreateBox({ known, problem, onRetry, small, idea }: { known?: VideosResponse; problem?: Error; onRetry: () => void; /** For someone who has been here before. */ small?: boolean; /** Put into the box when it is picked. */ idea?: { text: string } }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
-    const navigate = useNavigate(), balance = useCredits(), hint = useId();
-    const box = useRef<HTMLTextAreaElement>(null);
+    const navigate = useNavigate(), hint = useId();
+    const { balance: loaded, failed } = useCreditStatus();
+    const balance = failed ? undefined : loaded;
+    const box = useRef<HTMLTextAreaElement>(null), editor = useRef<HTMLDivElement>(null);
     // An idea typed before signing in waits here: pressing the button begins it.
     const [arrived] = useState(pendingIdea), [saved] = useState(draft);
     const [brief, setBrief] = useState(arrived || saved?.brief || "");
@@ -62,11 +64,14 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
     const Shape = { upright: Smartphone, wide: Monitor, square: Square }[shape];
 
     const put = (text: string) => {
-        if (draft && draft.brief !== text) setPrevious(draft.previous ?? { brief: draft.brief, kind: draft.kind });
+        if (text !== brief) setPrevious(previous ?? { brief, kind });
         setBrief(text);
         setTooShort(false);
         setFailure(undefined);
-        requestAnimationFrame(() => { box.current?.focus(); box.current?.scrollIntoView({ block: "center" }); });
+        requestAnimationFrame(() => {
+            editor.current?.scrollIntoView({ block: "nearest" });
+            box.current?.focus();
+        });
     };
     useEffect(() => { if (idea) put(idea.text); }, [idea]);
     const begin = (starter: Starter) => {
@@ -163,54 +168,68 @@ export function CreateBox({ known, problem, onRetry, small, idea }: { known?: Vi
     if (writing === "like" && known?.like) return <LikeThis price={credits(known.usual.words)} agree={consent ? t("cloud.box.consent", { companies: formatList(i18n.language, known.companies) }) : undefined} onAgree={() => agreeTo(known.companies)}
         onMade={(format) => { formats.add(format); setWriting(); }} onBack={() => setWriting()} />;
 
+    const first = !small && !formats.chosen;
+    const startWithExamples = first && !arrived && !saved;
+    const examples = <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label={t("cloud.landing.hero.examplesLabel")}>
+        {STARTERS.map((starter) => {
+            const sentence = t(EXAMPLES[starter][1]);
+            return <button key={starter} type="button" className="fm-starter" data-small={small || undefined} title={sentence}
+                aria-pressed={brief === sentence} disabled={busy} onClick={() => begin(starter)}>
+                <img src={EXAMPLES[starter][0]} alt="" />
+                <span>{t(`cloud.box.start.${starter}`)}<ArrowUpLeft aria-hidden className={`size-4 shrink-0 ${startWithExamples ? "-rotate-90" : ""}`} /></span>
+            </button>;
+        })}
+    </div>;
     return <section className="fm fm-create" aria-labelledby={`${hint}-title`}>
-        <div className="fm-title"><h1 id={`${hint}-title`}>{t("cloud.box.title")}</h1><LessonSlot screen="create" onUse={put} /></div>
-        {arrived && brief === arrived ? <p className="fm-quiet fm-small">{t("cloud.box.arrived")}</p> : null}
-        <div className="fm-box">
-            <textarea ref={box} rows={small ? 2 : 3} data-small={small || undefined} autoFocus={!small} maxLength={STORY_LIMITS.ideaChars} value={brief} disabled={busy} placeholder={t("cloud.box.placeholder")} aria-labelledby={`${hint}-title`} aria-describedby={invalid ? `${hint}-error` : hint} aria-invalid={invalid || undefined}
-                onChange={({ target }) => { setBrief(target.value); setTooShort(false); setPrevious(undefined); }}
-                onKeyDown={(event) => {
-                    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing || consent) return;
-                    event.preventDefault();
-                    write();
-                }} />
-            {invalid ? <p id={`${hint}-error`} role="alert" className="fm-bad fm-small px-4 pb-2">{t("cloud.box.tooShort")}</p> : null}
-            {previous ? <button type="button" className="fm-link fm-small mx-4 gap-2" disabled={busy} onClick={() => { setKind(previous.kind); put(previous.brief); setPrevious(undefined); }}><Undo2 aria-hidden className="size-4" />{t("cloud.landing.hero.restore")}</button> : null}
-            {picks}
-        </div>
-        <FormatInputs formats={formats} disabled={busy} asked={tooShort} />
-        {known ? <div className="flex items-start gap-2.5 fm-small" id={hint}>
-            <Coins aria-hidden className="mt-0.5 size-5 shrink-0" />
-            <div><p className="font-semibold">{t("cloud.box.cost", { credits: credits(known.usual.writing) })}</p>
-                {enough >= 1 ? <p className="fm-quiet">{t("cloud.box.enough", { count: enough, credits: credits(balance!.available) })}</p> : null}
+        <div className="fm-title"><h1 id={`${hint}-title`}>{t(first ? "cloud.lessons.first-video.title" : "cloud.box.title")}</h1><LessonSlot screen="create" onUse={put} /></div>
+        {first || (arrived && brief === arrived) ? <p className="fm-quiet text-pretty">
+            {t(arrived && brief === arrived ? "cloud.box.arrived" : startWithExamples ? "cloud.box.firstIdea" : "cloud.box.editIdea")}
+        </p> : null}
+        {startWithExamples && examples}
+        <div ref={editor} className="grid scroll-my-3 gap-3 sm:gap-4 [&>*]:min-w-0">
+            <div className="fm-box">
+                <textarea ref={box} rows={small ? 2 : 3} data-small={small || undefined} maxLength={STORY_LIMITS.ideaChars} value={brief} disabled={busy} placeholder={t("cloud.box.placeholder")} aria-label={t("cloud.box.title")} aria-describedby={invalid ? `${hint}-error` : hint} aria-invalid={invalid || undefined}
+                    onChange={({ target }) => { setBrief(target.value); setTooShort(false); if (!previous?.brief) setPrevious(undefined); }}
+                    onKeyDown={(event) => {
+                        if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing || consent) return;
+                        event.preventDefault();
+                        write();
+                    }} />
+                {invalid ? <p id={`${hint}-error`} role="alert" className="fm-bad fm-small px-4 pb-2">{t("cloud.box.tooShort")}</p> : null}
+                {previous ? <button type="button" className="fm-link fm-small mx-4 gap-2" disabled={busy} onClick={() => { setKind(previous.kind); put(previous.brief); setPrevious(undefined); }}><Undo2 aria-hidden className="size-4" />{t(previous.brief ? "cloud.landing.hero.restore" : "cloud.box.clearExample")}</button> : null}
+                {picks}
             </div>
-        </div> : null}
-        {notes}
-        <div className="fm-row">
-            <button type="button" className="fm-b" data-main aria-describedby={consent ? `${hint} ${hint}-consent` : hint} disabled={busy || !known || photos.adding} onClick={write}>
-                {t(busy ? "cloud.box.starting" : consent ? "cloud.box.agreeWrite" : "cloud.box.write")}
-                {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <ArrowRight className="size-5" aria-hidden />}
-            </button>
-            <AskButton assistants={assistants} chosen={chosenAssistant(assistants)} disabled={busy || photos.adding} onAsk={askIn} />
+            <FormatInputs formats={formats} disabled={busy} asked={tooShort} />
+            {known ? <div className="flex items-start gap-2.5 fm-small" id={hint}>
+                <Coins aria-hidden className="mt-0.5 size-5 shrink-0" />
+                <div><p className="font-semibold">{t("cloud.box.cost", { credits: credits(known.usual.writing) })}</p>
+                    {balance && (first || enough >= 1) && <p className="fm-quiet">
+                        {enough >= 1 ? t("cloud.box.enough", { count: enough, credits: credits(balance.available) }) : t("common:credits.available", { credits: credits(balance.available) })}
+                    </p>}
+                </div>
+            </div> : null}
+            {notes}
+            <div className="fm-row">
+                <button type="button" className="fm-b" data-main aria-describedby={consent ? `${hint} ${hint}-consent` : hint} disabled={busy || !known || photos.adding} onClick={write}>
+                    {t(busy ? "cloud.box.starting" : consent ? "cloud.box.agreeWrite" : "cloud.box.write")}
+                    {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <ArrowRight className="size-5" aria-hidden />}
+                </button>
+                <AskButton assistants={assistants} chosen={chosenAssistant(assistants)} disabled={busy || photos.adding} onAsk={askIn} />
+            </div>
         </div>
         {asking ? <AskPanel assistant={asking} text={request} photos={photos.ids.length > 0} onClose={() => setAsking(undefined)}
             onCopied={() => setSlip({ name: asking.name, at: new Date().toISOString(), text: request, wish: { brief: brief.trim(), kind, shape, targetSec, language, photos: photos.ids } })} /> : null}
         {slip ? <SlipNote slip={slip} disabled={busy} onHere={() => makeHere(slip)} onRemove={() => setSlip(undefined)} /> : null}
-        <div className="mt-3 grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-4">
-                <h2>{t("cloud.landing.hero.examplesLabel")}</h2>
-                {known ? <button type="button" className="fm-link fm-small gap-2 text-left" aria-describedby={consent ? `${hint}-consent` : undefined} disabled={busy || thinking} onClick={() => void think()}>
-                    <Lightbulb className="size-4 shrink-0" aria-hidden />{thinking ? t("cloud.ideas.thinking") : t(consent ? "cloud.ideas.agree" : "cloud.ideas.ask", { credits: credits(known.usual.words) })}
-                </button> : null}
-            </div>
+        {!startWithExamples && <div className="mt-3 grid gap-3">
+            <h2>{t(first ? "cloud.box.freeExamples" : "cloud.landing.hero.examplesLabel")}</h2>
+            {examples}
+        </div>}
+        {known && <div>
+            <button type="button" className="fm-link fm-small gap-2 text-left" aria-describedby={consent ? `${hint}-consent` : undefined} disabled={busy || thinking} onClick={() => void think()}>
+                <Lightbulb className="size-4 shrink-0" aria-hidden />{thinking ? t("cloud.ideas.thinking") : t(consent ? "cloud.ideas.agree" : "cloud.ideas.ask", { credits: credits(known.usual.words) })}
+            </button>
             {ideas ? <ul className="fm-list" aria-live="polite">{ideas.map((text) => <li key={text}><button type="button" className="fm-line-b" disabled={busy} onClick={() => put(text)}><span>{text}</span><span className="fm-use">{t("cloud.today.use")}</span></button></li>)}</ul> : null}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {STARTERS.map((starter) => <button key={starter} type="button" className="fm-starter" data-small={small || undefined} title={t(EXAMPLES[starter][1])} disabled={busy} onClick={() => begin(starter)}>
-                    <img src={EXAMPLES[starter][0]} alt="" />
-                    <span>{t(`cloud.box.start.${starter}`)}<ArrowUpLeft aria-hidden className="size-4 shrink-0" /></span>
-                </button>)}
-            </div>
-        </div>
+        </div>}
         <div className="fm-shortcuts">
             <Link to="/recipes" className="fm-link"><LayoutTemplate aria-hidden />{t("cloud.box.examples")}</Link>
             <Link to="/clipping" className="fm-link"><Scissors aria-hidden />{t("cloud.box.cutClips")}</Link>

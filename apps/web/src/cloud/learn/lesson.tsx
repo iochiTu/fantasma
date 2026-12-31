@@ -43,14 +43,20 @@ export const filmFor = (lesson: Lesson, language: string) => lessonFilm(lesson, 
 export function LessonSlot({ screen, onUse }: { screen: LessonScreen; onUse?: (sentence: string) => void }): ReactNode {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const [open, setOpen] = useState(false), lesson = lessonFor(screen), shown = filmFor(lesson, i18n.language);
+    const picked = useRef<string | undefined>(undefined);
     return <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger asChild><button type="button" className="fm-lesson-link">{shown ? t("cloud.learn.watch", { length: formatDuration(shown.film.lengthSec) }) : t("cloud.learn.show", { count: lesson.steps.length })}</button></Dialog.Trigger>
         <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/45" />
-            <Dialog.Content aria-describedby={undefined} className="fm fm-lesson">
+            <Dialog.Content aria-describedby={undefined} className="fm fm-lesson" onCloseAutoFocus={(event) => {
+                if (!picked.current || !onUse) return;
+                event.preventDefault();
+                onUse(picked.current);
+                picked.current = undefined;
+            }}>
                 <div className="flex items-start justify-between gap-4"><Dialog.Title asChild><h2>{t(`cloud.lessons.${lesson.id}.title`)}</h2></Dialog.Title>
                     <Dialog.Close aria-label={t("common:actions.close")} className="fm-more" style={{ margin: "-10px -10px 0 0" }}><X aria-hidden className="size-5" /></Dialog.Close></div>
-                <LessonBody lesson={lesson} onUse={onUse} onGone={() => setOpen(false)} />
+                <LessonBody lesson={lesson} onUse={onUse && ((text) => { picked.current = text; })} onGone={() => setOpen(false)} />
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>;
