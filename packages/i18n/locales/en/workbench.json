@@ -894,10 +894,13 @@
     "textContent": "Text content",
     "noPreview": "No preview",
     "picker": {
-      "title": "Choose an file",
+      "title": "Choose a file",
       "insert": "Insert",
       "search": "Search files",
-      "emptyFolder": "This folder has no files"
+      "emptyFolder": "This folder has no files",
+      "video": "Choose a video",
+      "recording": "Choose audio or video",
+      "noMedia": "No matching files in this browser. Close this window to choose a file from your device."
     },
     "side": {
       "adding": "Adding files…",
@@ -3046,14 +3049,14 @@
     },
     "transcripts": {
       "title": "Write down what is said",
-      "subtitle": "Turn what is said in a video or recording into text, sentence by sentence.",
+      "subtitle": "Choose a recording, check the language, then turn speech into editable text.",
       "new": "New transcript",
       "yours": "Your transcripts",
       "notFound": "This transcript isn't in this browser. It may have been deleted.",
-      "drop": "Drop a video or audio file here",
-      "choose": "Choose a file",
-      "fromAssets": "Choose from your Library",
-      "private": "Free. Your computer does the work, and the file isn't uploaded.",
+      "drop": "Add an audio or video file",
+      "choose": "From this device",
+      "fromAssets": "From Library",
+      "private": "Free. The file stays on this device.",
       "language": "Spoken language",
       "detect": "Detect automatically",
       "quality": "Accuracy",
@@ -3096,15 +3099,17 @@
         "download": "The speech model couldn't be downloaded. Check your connection and free disk space, then try again.",
         "failed": "{{name}} couldn't be transcribed. Close other tabs or programs to free memory, then try again.",
         "empty": "No speech was found in {{name}}."
-      }
+      },
+      "change": "Change file",
+      "start": "Create transcript"
     },
     "clipping": {
       "title": "Clips from a long video",
-      "subtitle": "Turn a long video into short clips with captions.",
+      "subtitle": "Choose your own clips or let AI suggest highlights. You can edit the captions.",
       "new": "New video",
       "yours": "Your videos",
       "notFound": "This video isn't in this browser. It may have been deleted.",
-      "drop": "Drop a video here",
+      "drop": "Add a video to start",
       "videoOnly": "Choose a video.",
       "private": "The video stays on this computer. The AI model gets the text of what is said, and small pictures only if you switch that on.",
       "make": "Make my clips",

@@ -897,7 +897,10 @@
       "title": "Elige un archivo",
       "insert": "Insertar",
       "search": "Buscar archivos",
-      "emptyFolder": "Esta carpeta no tiene archivos"
+      "emptyFolder": "Esta carpeta no tiene archivos",
+      "video": "Elige un video",
+      "recording": "Elige un audio o video",
+      "noMedia": "No hay archivos compatibles en este navegador. Cierra esta ventana para elegir uno de tu dispositivo."
     },
     "side": {
       "adding": "Agregando archivos…",
@@ -3047,14 +3050,14 @@
     },
     "transcripts": {
       "title": "Escribir lo que se dice",
-      "subtitle": "Convierte lo que se dice en un video o una grabación en texto, frase por frase.",
+      "subtitle": "Elige una grabación, revisa el idioma y convierte lo que se dice en texto editable.",
       "new": "Nueva transcripción",
       "yours": "Tus transcripciones",
       "notFound": "Esta transcripción no está en este navegador. Puede que se haya eliminado.",
-      "drop": "Suelta aquí un archivo de video o audio",
-      "choose": "Elegir un archivo",
-      "fromAssets": "Elegir de la Biblioteca",
-      "private": "Gratis. Tu computadora hace el trabajo y el archivo no se sube.",
+      "drop": "Añade un archivo de audio o video",
+      "choose": "Desde este dispositivo",
+      "fromAssets": "Desde la Biblioteca",
+      "private": "Gratis. El archivo se queda en este dispositivo.",
       "language": "Idioma hablado",
       "detect": "Detectar automáticamente",
       "quality": "Precisión",
@@ -3098,15 +3101,17 @@
         "download": "No se pudo descargar el modelo de voz. Revisa tu conexión y el espacio libre en disco e inténtalo de nuevo.",
         "failed": "No se pudo transcribir {{name}}. Cierra otras pestañas o programas para liberar memoria e inténtalo de nuevo.",
         "empty": "No se encontró voz en {{name}}."
-      }
+      },
+      "change": "Cambiar archivo",
+      "start": "Crear transcripción"
     },
     "clipping": {
       "title": "Clips de un video largo",
-      "subtitle": "Convierte un video largo en clips cortos con subtítulos.",
+      "subtitle": "Elige los clips o deja que la IA te sugiera momentos destacados. Puedes editar los subtítulos.",
       "new": "Nuevo video",
       "yours": "Tus videos",
       "notFound": "Este video no está en este navegador. Puede que se haya eliminado.",
-      "drop": "Suelta un video aquí",
+      "drop": "Añade un video para empezar",
       "videoOnly": "Elige un video.",
       "private": "El video se queda en este equipo. El modelo de IA recibe el texto de lo que se dice, y solo recibe imágenes pequeñas si lo activas.",
       "make": "Crear mis clips",

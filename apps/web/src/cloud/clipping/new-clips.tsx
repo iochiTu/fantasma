@@ -61,10 +61,10 @@ export function NewClips() {
         }, (id) => { if (location.pathname.endsWith("/clipping")) navigate(`/clipping/${encodeURIComponent(id)}`); });
     };
     return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
             <FileVideo className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <p className="min-w-0 flex-1 truncate text-sm font-medium">{source.title}{durationSec ? <span className="font-normal text-muted-foreground"> · {formatDuration(durationSec)}</span> : null}</p>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setSource(undefined)}>{t("cloud.clipping.another")}</Button>
+            <p role="status" className="min-w-0 flex-1 basis-36 truncate text-sm font-medium" title={source.title}>{source.title}{durationSec ? <span className="font-normal text-muted-foreground"> · {formatDuration(durationSec)}</span> : null}</p>
+            <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => setSource(undefined)}>{t("cloud.clipping.another")}</Button>
         </div>
         <WishFields wish={wish} onChange={setWish} />
         <details className="group rounded-lg border border-border">
@@ -88,7 +88,7 @@ export function NewClips() {
             <p id="clip-account-hint" className="text-xs text-muted-foreground">{t(keep ? "cloud.clipping.account.keepHint" : "cloud.clipping.account.offHint")}</p>
         </div> : null}
         <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal max-sm:[&_button]:w-full">
                 <Button type="button" disabled={(needed && !model) || poor} onClick={make}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button>
                 <Button type="button" variant="outline" onClick={() => void transcribe(chosen(), speech)}>{t("cloud.clipping.myself")}</Button>
                 {poor ? <Button type="button" variant="outline" size="sm" onClick={() => openBuyCredits()}>{t("cloud.clipping.buyCredits")}</Button> : null}

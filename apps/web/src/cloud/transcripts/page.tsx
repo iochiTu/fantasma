@@ -8,7 +8,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { Captions, Copy, Download, FileText, FolderOpen, Loader2, Plus, Scissors, Square, Trash2, Upload } from "lucide-react";
+import { AudioLines, Copy, Download, FileText, FolderOpen, Loader2, Plus, Scissors, Square, Trash2, Upload } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -113,10 +113,24 @@ export function useTranscribe(base: "/transcripts" | "/clipping") {
 
 /** Adds a file and writes down what is said in it. */
 function NewTranscript() {
+    const { t } = useTranslation("workbench");
+    const [source, setSource] = useState<Source>();
     const [speech, setSpeech] = useSpeech(), transcribe = useTranscribe("/transcripts");
     return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-        <SourcePicker onTake={(source) => void transcribe(source, speech)} />
-        <SpeechFields speech={speech} onChange={setSpeech} />
+        {!source ? <SourcePicker onTake={setSource} /> : <>
+            <div className="flex flex-wrap items-center gap-3 border-b pb-3">
+                <AudioLines className="size-5 text-muted-foreground" aria-hidden />
+                <p role="status" className="min-w-0 flex-1 basis-32 truncate font-medium" title={source.title}>{source.title}</p>
+                <Button type="button" variant="outline" className="min-h-11" autoFocus onClick={() => setSource(undefined)}>{t("cloud.transcripts.change")}</Button>
+            </div>
+            <SpeechFields speech={speech} onChange={setSpeech} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">{t("cloud.transcripts.private")}</p>
+                <Button type="button" className="h-auto min-h-11 max-w-full whitespace-normal max-sm:w-full" onClick={() => void transcribe(source, speech)}>
+                    <FileText aria-hidden />{t("cloud.transcripts.start")}
+                </Button>
+            </div>
+        </>}
     </section>;
 }
 
@@ -129,25 +143,29 @@ export function SourcePicker({ videoOnly = false, onTake }: { videoOnly?: boolea
     const problem = (error: unknown) => { console.error("[transcripts]", error); toast.error(t("common:status.error"), workbenchMessageOptions.error); };
     const take = (file: File | undefined) => {
         if (!file) return;
+        if (file.type.startsWith("image/") || file.type.startsWith("text/")) {
+            toast.warning(t(videoOnly ? "cloud.clipping.videoOnly" : "cloud.transcripts.mediaOnly"), workbenchMessageOptions.warning);
+            return;
+        }
         if (videoOnly && kindOf(file) !== "video") { toast.warning(t("cloud.clipping.videoOnly"), workbenchMessageOptions.warning); return; }
         onTake({ file, title: file.name.replace(/\.[^.]+$/, "") || file.name, kind: kindOf(file) });
     };
 
     return <>
-        <div className={cn("flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-10 text-center transition-colors", dragging && "border-primary bg-muted")}
+        <div className={cn("flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-3 py-6 text-center transition-colors sm:py-10", dragging && "border-primary bg-muted")}
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={(event) => { event.preventDefault(); setDragging(false); take(event.dataTransfer.files[0]); }}>
-            <Captions className="size-8 text-muted-foreground" aria-hidden />
-            <p className="text-sm">{t(videoOnly ? "cloud.clipping.drop" : "cloud.transcripts.drop")}</p>
+            {videoOnly ? <img src="/studio/clipping.webp" alt="" className="w-28 sm:w-36" /> : <AudioLines className="size-14 text-muted-foreground" strokeWidth={1.4} aria-hidden />}
+            <h2 className="text-balance text-lg font-semibold">{t(videoOnly ? "cloud.clipping.drop" : "cloud.transcripts.drop")}</h2>
             <input ref={input} type="file" accept={videoOnly ? VIDEO : MEDIA} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex w-full flex-wrap justify-center gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal max-sm:[&_button]:w-full">
                 <Button type="button" onClick={() => input.current?.click()}><Upload className="size-4" aria-hidden />{t("cloud.transcripts.choose")}</Button>
                 <Button type="button" variant="outline" onClick={() => setPicking(true)}><FolderOpen className="size-4" aria-hidden />{t("cloud.transcripts.fromAssets")}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">{t(videoOnly ? "cloud.clipping.private" : "cloud.transcripts.private")}</p>
+            <p className="max-w-lg text-pretty text-sm leading-relaxed text-muted-foreground">{t(videoOnly ? "cloud.clipping.private" : "cloud.transcripts.private")}</p>
         </div>
-        <AssetPickerModal open={picking} onClose={() => setPicking(false)} onInsert={async (payload) => {
+        <AssetPickerModal open={picking} media={videoOnly ? "video" : "recording"} onClose={() => setPicking(false)} onInsert={async (payload) => {
             const asset = payload.kind === "video" || (payload.kind === "audio" && !videoOnly) ? resolvePickedAsset(payload) : undefined;
             if (!asset || (asset.kind !== "video" && asset.kind !== "audio")) {
                 toast.warning(t(videoOnly ? "cloud.clipping.videoOnly" : "cloud.transcripts.mediaOnly"), workbenchMessageOptions.warning);
@@ -171,7 +189,7 @@ export function SpeechFields({ speech, onChange }: { speech: Speech; onChange: (
         <div className="flex flex-col gap-1.5">
             <Label htmlFor="transcript-language">{t("cloud.transcripts.language")}</Label>
             <Select value={language ?? "auto"} onValueChange={(value) => onChange({ quality, ...(value === "auto" ? {} : { language: value as SpeechLanguage }) })}>
-                <SelectTrigger id="transcript-language" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="transcript-language" className="min-h-11 w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                     <SelectItem value="auto">{t("cloud.transcripts.detect")}</SelectItem>
                     {languages.map((code) => <SelectItem key={code} value={code}>{languageName(code)}</SelectItem>)}
@@ -181,10 +199,10 @@ export function SpeechFields({ speech, onChange }: { speech: Speech; onChange: (
         <div className="flex flex-col gap-1.5">
             <Label htmlFor="transcript-quality">{t("cloud.transcripts.quality")}</Label>
             <Select value={quality} onValueChange={(value) => { onChange({ ...speech, quality: value as SpeechQuality }); localStorage.setItem(QUALITY_KEY, value); }}>
-                <SelectTrigger id="transcript-quality" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="transcript-quality" className="min-h-11 w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>{SPEECH_QUALITIES.map((value) => <SelectItem key={value} value={value}>{t(`cloud.transcripts.qualities.${value}`)}</SelectItem>)}</SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
                 {t(`cloud.transcripts.qualityHints.${quality}`)} {t("cloud.transcripts.modelSize", { size: formatNumber(i18n.language, Math.round(modelBytes(quality) / 1e6), { style: "unit", unit: "megabyte" }) })}
             </p>
         </div>

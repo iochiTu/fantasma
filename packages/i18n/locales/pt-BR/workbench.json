@@ -897,7 +897,10 @@
       "title": "Escolha um arquivo",
       "insert": "Inserir",
       "search": "Buscar arquivos",
-      "emptyFolder": "Esta pasta não tem arquivos"
+      "emptyFolder": "Esta pasta não tem arquivos",
+      "video": "Escolha um vídeo",
+      "recording": "Escolha um áudio ou vídeo",
+      "noMedia": "Nenhum arquivo compatível neste navegador. Feche esta janela para escolher um arquivo do dispositivo."
     },
     "side": {
       "adding": "Adicionando arquivos…",
@@ -3047,14 +3050,14 @@
     },
     "transcripts": {
       "title": "Escrever o que é dito",
-      "subtitle": "Transforme o que é dito em um vídeo ou gravação em texto, frase por frase.",
+      "subtitle": "Escolha uma gravação, confira o idioma e transforme a fala em texto editável.",
       "new": "Nova transcrição",
       "yours": "Suas transcrições",
       "notFound": "Esta transcrição não está neste navegador. Ela pode ter sido excluída.",
-      "drop": "Solte aqui um arquivo de vídeo ou áudio",
-      "choose": "Escolher um arquivo",
-      "fromAssets": "Escolher da Biblioteca",
-      "private": "Grátis. Seu computador faz o trabalho, e o arquivo não é enviado.",
+      "drop": "Adicione um arquivo de áudio ou vídeo",
+      "choose": "Deste dispositivo",
+      "fromAssets": "Da Biblioteca",
+      "private": "Grátis. O arquivo fica neste dispositivo.",
       "language": "Idioma falado",
       "detect": "Detectar automaticamente",
       "quality": "Precisão",
@@ -3098,15 +3101,17 @@
         "download": "Não foi possível baixar o modelo de fala. Verifique a conexão e o espaço livre em disco e tente de novo.",
         "failed": "Não foi possível transcrever {{name}}. Feche outras abas ou programas para liberar memória e tente de novo.",
         "empty": "Nenhuma fala foi encontrada em {{name}}."
-      }
+      },
+      "change": "Trocar arquivo",
+      "start": "Criar transcrição"
     },
     "clipping": {
       "title": "Clipes de um vídeo longo",
-      "subtitle": "Transforme um vídeo longo em clipes curtos com legendas.",
+      "subtitle": "Escolha os trechos ou peça sugestões à IA. Você pode editar as legendas.",
       "new": "Novo vídeo",
       "yours": "Seus vídeos",
       "notFound": "Este vídeo não está neste navegador. Talvez tenha sido excluído.",
-      "drop": "Solte um vídeo aqui",
+      "drop": "Adicione um vídeo para começar",
       "videoOnly": "Escolha um vídeo.",
       "private": "O vídeo fica neste computador. O modelo de IA recebe o texto do que é dito, e só recebe imagens pequenas se você ativar isso.",
       "make": "Criar meus clipes",
