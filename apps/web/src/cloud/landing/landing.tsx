@@ -154,7 +154,7 @@ export function LandingPage({ invited, onStart, onOwnKey, go }: {
                 <div className="ml-auto flex items-center gap-0.5 xl:ml-0">
                     <PageControls buttonClassName={navButton} />
                     <button type="button" onClick={start} className={`cursor-pointer rounded-full px-1 py-2 text-sm font-medium whitespace-nowrap text-white/85 transition-colors hover:bg-white/10 hover:text-white sm:px-3.5 ${focusRing}`}>{t("cloud.signIn.title")}</button>
-                    <button type="button" onClick={start} className={`${sunButton} ml-1 h-9 px-4 text-sm whitespace-nowrap max-sm:hidden`}>{t("cloud.landing.start")}</button>
+                    <button type="button" onClick={start} className={`${sunButton} ml-1 h-10 px-4 text-sm whitespace-nowrap max-sm:hidden`}>{t("cloud.signIn.signUp")}</button>
                 </div>
             </div>
         </header>
