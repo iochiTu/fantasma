@@ -17,7 +17,8 @@ const TAB_ICONS = { create: Plus, projects: FolderOpen, library: Images, profile
 /** What is around every page but an open canvas, in Cloud mode (REDESIGN_PLAN.md, "Where everything goes"). `children` is where the page goes. */
 export function Shell({ children }: { children: ReactNode }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
-    const { pathname } = useLocation(), place = placeOf(pathname), tab = tabOf(pathname), toolsShown = useToolsShown();
+    const { pathname, state } = useLocation(), toolsShown = useToolsShown();
+    const page = state?.fromLibrary ? PLACES.library : pathname, place = placeOf(page), tab = tabOf(page);
     const waiting = today(useVideos(true).data?.videos ?? [], Date.now()).needs.length, app = t("common:app.name");
     // The Recipes page names itself.
     useEffect(() => { if (!pathname.startsWith("/recipes")) document.title = waiting ? `(${waiting}) ${app}` : app; }, [waiting, app, pathname, i18n.language]);

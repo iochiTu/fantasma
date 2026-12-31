@@ -908,7 +908,10 @@
       "remove": "Remover arquivo",
       "removeQuestion": "Remover este arquivo?",
       "removeAction": "Remover"
-    }
+    },
+    "firstFile": "Adicione seu primeiro arquivo",
+    "firstHint": "Importe fotos, vídeos ou áudios do dispositivo. Você pode organizar tudo em pastas quando quiser.",
+    "clearFilters": "Limpar busca e filtros"
   },
   "release": {
     "view": "Ver notas da versão",
@@ -3025,7 +3028,7 @@
     },
     "files": {
       "load": "Não foi possível carregar seus arquivos.",
-      "empty": "Nenhum arquivo guardado na sua conta.",
+      "empty": "Sua conta ainda não tem arquivos",
       "more": "Mostrar mais",
       "select": "Selecionar {{name}}",
       "selected_one": "{{count}} arquivo selecionado ({{size}})",
@@ -3038,7 +3041,8 @@
       "failed_one": "Não foi possível excluir {{count}} arquivo. {{reason}}",
       "failed_other": "Não foi possível excluir {{count}} arquivos. {{reason}}",
       "notice": "A partir de {{date}}, seus arquivos na nuvem custariam {{credits}} por mês.",
-      "noticeAction": "Ver arquivos"
+      "noticeAction": "Ver arquivos",
+      "findLocal": "Veja os arquivos importados neste dispositivo em “Neste navegador”."
     },
     "transcripts": {
       "title": "Escrever o que é dito",
@@ -3388,8 +3392,8 @@
       "openingStory": "Abrindo…",
       "openFile": "Abrir em outra aba",
       "download": "Baixar",
-      "save": "Salvar na Biblioteca",
-      "saved": "Salvo na Biblioteca",
+      "save": "Salvar cópia neste navegador",
+      "saved": "Salvo neste navegador",
       "openAssets": "Abrir a Biblioteca",
       "actionFailed": "Não funcionou. Tente de novo.",
       "image": "Imagem {{number}}",
@@ -4209,7 +4213,8 @@
       "account": "Na minha conta",
       "hereNote_one": "{{count}} arquivo. Só existe aqui, a menos que você faça backup.",
       "hereNote_other": "{{count}} arquivos. Só existem aqui, a menos que você faça backup.",
-      "accountNote": "Arquivos feitos pelos seus assistentes e pelo celular."
+      "accountNote": "Arquivos salvos na sua conta pelo celular ou por um assistente.",
+      "browserHint": "Seus arquivos importados aqui ficam neste navegador."
     },
     "again": {
       "title": "E agora?",

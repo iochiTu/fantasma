@@ -908,7 +908,10 @@
       "remove": "Quitar archivo",
       "removeQuestion": "¿Quitar este archivo?",
       "removeAction": "Quitar"
-    }
+    },
+    "firstFile": "Agrega tu primer archivo",
+    "firstHint": "Importa fotos, videos o audios desde tu dispositivo. Puedes organizarlos en carpetas cuando quieras.",
+    "clearFilters": "Borrar búsqueda y filtros"
   },
   "release": {
     "view": "Ver notas de la versión",
@@ -3025,7 +3028,7 @@
     },
     "files": {
       "load": "No se pudieron cargar tus archivos.",
-      "empty": "No hay archivos guardados en tu cuenta.",
+      "empty": "Tu cuenta aún no tiene archivos",
       "more": "Mostrar más",
       "select": "Seleccionar {{name}}",
       "selected_one": "{{count}} archivo seleccionado ({{size}})",
@@ -3038,7 +3041,8 @@
       "failed_one": "No se pudo eliminar {{count}} archivo. {{reason}}",
       "failed_other": "No se pudieron eliminar {{count}} archivos. {{reason}}",
       "notice": "A partir del {{date}}, tus archivos en la nube costarían {{credits}} al mes.",
-      "noticeAction": "Ver archivos"
+      "noticeAction": "Ver archivos",
+      "findLocal": "Los archivos que importaste aquí están en «En este navegador»."
     },
     "transcripts": {
       "title": "Escribir lo que se dice",
@@ -3388,8 +3392,8 @@
       "openingStory": "Abriendo…",
       "openFile": "Abrir en otra pestaña",
       "download": "Descargar",
-      "save": "Guardar en la Biblioteca",
-      "saved": "Guardado en la Biblioteca",
+      "save": "Guardar una copia en este navegador",
+      "saved": "Guardado en este navegador",
       "openAssets": "Abrir la Biblioteca",
       "actionFailed": "No funcionó. Inténtalo de nuevo.",
       "image": "Imagen {{number}}",
@@ -4209,7 +4213,8 @@
       "account": "En mi cuenta",
       "hereNote_one": "{{count}} archivo. Solo está aquí, a menos que hagas una copia.",
       "hereNote_other": "{{count}} archivos. Solo están aquí, a menos que hagas una copia.",
-      "accountNote": "Archivos que hicieron tus asistentes y tu teléfono."
+      "accountNote": "Archivos guardados en tu cuenta desde el teléfono o por un asistente.",
+      "browserHint": "Lo que importas aquí se guarda en este navegador."
     },
     "again": {
       "title": "¿Y ahora?",

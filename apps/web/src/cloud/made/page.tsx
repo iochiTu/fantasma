@@ -2,10 +2,10 @@ import { MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, assetResponseSchema, generationJo
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { CheckCircle2, Clapperboard, Cloud, Download, ExternalLink, FileVideo, FolderOpen, FolderPlus, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clapperboard, Cloud, Download, ExternalLink, FileVideo, FolderOpen, FolderPlus, Loader2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CloudApiError, cloudJson } from "../api";
 import { isOwnKeyMode, switchWebMode } from "../mode";
@@ -42,8 +42,10 @@ export function MadeRoute() {
 
 function MadePage({ id, onFinish }: { id: string; onFinish: () => void }) {
     const { t } = useTranslation(["workbench", "common"]);
+    const { state } = useLocation();
     return <div className="studio-surface h-full overflow-y-auto">
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">
+            {state?.fromLibrary ? <Link className="inline-flex min-h-11 items-center gap-2 self-start hover:underline" to="/assets?place=account" replace><ArrowLeft aria-hidden className="size-4" />{t("nav.assets")}</Link> : null}
             {isOwnKeyMode() ? <>
                 <h1 className="studio-title">{t("cloud.made.title")}</h1>
                 <p className="max-w-prose text-sm text-muted-foreground">{t("cloud.made.ownKey")}</p>
@@ -114,6 +116,7 @@ function ReferenceUpload() {
 
 function Result({ id, onFinish }: { id: string; onFinish: () => void }) {
     const { t } = useTranslation(["workbench", "common"]);
+    const { state } = useLocation();
     const valid = madeIdSchema.safeParse(id).success;
     const [made, setMade] = useState<Made>();
     const [missing, setMissing] = useState(!valid);
@@ -159,8 +162,8 @@ function Result({ id, onFinish }: { id: string; onFinish: () => void }) {
 
     return <>
         <header className="flex flex-col gap-1">
-            <h1 className="studio-title">{made.title || t("cloud.made.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("cloud.made.askAssistant")}</p>
+            <h1 className="studio-title">{made.title || t(state?.fromLibrary ? "cloud.library.account" : "cloud.made.title")}</h1>
+            {state?.fromLibrary ? null : <p className="text-sm text-muted-foreground">{t("cloud.made.askAssistant")}</p>}
         </header>
         {made.note ? <p role="status" className="flex items-center gap-2 text-sm">
             {made.note === "making" ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}{t(`cloud.made.${made.note}`)}

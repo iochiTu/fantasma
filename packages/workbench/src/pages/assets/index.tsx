@@ -35,11 +35,12 @@ const assetPageSize = 10;
 type AssetSort = (typeof sortOptions)[number];
 type ContextMenuItem = { label: string; run: () => void; danger?: boolean } | { separator: true };
 
-export default function AssetsPage() {
+export default function AssetsPage({ embedded = false }: { embedded?: boolean }) {
     const { t } = useTranslation(["workbench", "common"]);
     const deleteDescription = useId();
     const copyText = useCopyText();
     const uploadInputRef = useRef<HTMLInputElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
     const assets = useAssetStore((state) => state.assets);
     const folders = useAssetStore((state) => state.folders);
     const updateAsset = useAssetStore((state) => state.updateAsset);
@@ -76,33 +77,37 @@ export default function AssetsPage() {
     const validAssets = useMemo(() => assets.filter((asset) => asset.kind === "text" || asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"), [assets]);
     const folderCounts = useMemo(() => assetFolderTreeCounts(validAssets, folders), [validAssets, folders]);
     const breadcrumb = useMemo(() => currentFolder === allAssetsFolderId ? [] : folderPath(folders, currentFolder), [folders, currentFolder]);
+    const firstVisit = embedded && !validAssets.length && !folders.length && currentFolder === allAssetsFolderId;
+    // Show loose files directly in the web Library. Keep Default reachable if it has subfolders.
+    const loose = embedded && !folders.some((folder) => folder.parentId === defaultAssetFolderId);
 
     useEffect(() => {
         if (currentFolder !== allAssetsFolderId && !breadcrumb.length) setCurrentFolder(allAssetsFolderId);
     }, [breadcrumb.length, currentFolder]);
 
     const visibleFolders = useMemo(() => {
-        if (currentFolder !== allAssetsFolderId && kindFilter !== "all" && kindFilter !== "folder") return [];
+        if (kindFilter !== "all" && kindFilter !== "folder") return [];
         const roots = currentFolder === allAssetsFolderId
-            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
+            ? [...(loose ? [] : [defaultAssetFolder]), ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
             : folderChildren(folders, currentFolder);
         const query = keyword.trim().toLowerCase();
         return query ? roots.filter((folder) => folder.name.toLowerCase().includes(query)) : roots;
-    }, [folders, currentFolder, keyword, kindFilter]);
+    }, [folders, currentFolder, keyword, kindFilter, loose]);
 
     const filteredAssets = useMemo(() => {
         const query = keyword.trim().toLowerCase();
         const folderOnly = kindFilter === "folder";
-        const source = currentFolder === allAssetsFolderId
-            ? (query ? validAssets : [])
-            : validAssets.filter((asset) => assetFolderId(asset, folders) === currentFolder);
+        const atRoot = currentFolder === allAssetsFolderId;
+        const folderId = atRoot ? defaultAssetFolderId : currentFolder;
+        const source = atRoot && (query || kindFilter !== "all") ? validAssets
+            : atRoot && !loose ? [] : validAssets.filter((asset) => assetFolderId(asset, folders) === folderId);
         return (folderOnly ? [] : source)
             .filter((asset) => kindFilter === "all" || asset.kind === kindFilter)
             .filter((asset) => !query || assetSearchText(asset).includes(query))
             .sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, currentLocale())
                 : sort === "oldest" ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
                     : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-    }, [validAssets, folders, currentFolder, keyword, kindFilter, sort]);
+    }, [validAssets, folders, currentFolder, keyword, kindFilter, sort, loose]);
 
     const visibleAssets = useMemo(() => filteredAssets.slice(0, visibleCount), [filteredAssets, visibleCount]);
     const hasMoreAssets = visibleCount < filteredAssets.length;
@@ -143,6 +148,12 @@ export default function AssetsPage() {
     const stopSelecting = () => {
         setSelecting(false);
         setSelected(new Set());
+    };
+
+    const clearFilters = () => {
+        setKeyword("");
+        setKindFilter("all");
+        setVisibleCount(assetPageSize);
     };
 
     const allFilteredSelected = filteredAssets.length > 0 && filteredAssets.every((asset) => selected.has(asset.id));
@@ -238,7 +249,10 @@ export default function AssetsPage() {
                 count += 1;
             }
             if (signal.aborted) return;
-            if (count) toast.success(t("assets.imported", { count }), workbenchMessageOptions.success);
+            if (count) {
+                clearFilters();
+                toast.success(t("assets.imported", { count }), workbenchMessageOptions.success);
+            }
             else toast.warning(t("assets.mediaOnly"), workbenchMessageOptions.warning);
         } catch (error) {
             if (!signal.aborted) toast.error(t("assets.saveFailed"), workbenchMessageOptions.error);
@@ -349,14 +363,19 @@ export default function AssetsPage() {
     return (
         <div className="flex h-full flex-col overflow-hidden bg-background text-stone-900 dark:text-stone-100">
             <AssetContextMenuView items={backgroundItems}>
-                <main className="min-h-0 flex-1 overflow-y-auto studio-surface px-6 py-6">
+                <main className={embedded ? "min-h-0 flex-1 overflow-y-auto p-4 sm:p-6" : "min-h-0 flex-1 overflow-y-auto studio-surface px-6 py-6"}>
                     <div className="mx-auto w-full max-w-[1600px]">
-                        <header className="asset-toolbar" onContextMenu={(event) => event.stopPropagation()} onPointerDown={(event) => { if (event.pointerType !== "mouse") event.stopPropagation(); }}>
-                            <h1 className="asset-toolbar-title studio-title">{t("composer.myAssets")}</h1>
+                        <header className="asset-toolbar" data-empty={firstVisit || undefined} onContextMenu={(event) => event.stopPropagation()} onPointerDown={(event) => { if (event.pointerType !== "mouse") event.stopPropagation(); }}>
+                            {embedded ? null : <h1 className="asset-toolbar-title studio-title">{t("composer.myAssets")}</h1>}
+                            {firstVisit ? <>
+                                <img src="/studio/first-file.webp" alt="" width={480} height={360} className="w-44 sm:w-56" />
+                                <h2 className="text-2xl font-bold">{t("assets.firstFile")}</h2>
+                                <p className="max-w-md text-base text-muted-foreground">{t("assets.firstHint")}</p>
+                            </> : <>
 
                             <label className="asset-toolbar-search">
                                 <Search aria-hidden className="size-4 shrink-0 text-(--asset-secondary)" />
-                                <Input value={keyword} placeholder={t("assets.search")} aria-label={t("assets.search")} onChange={(event) => { setKeyword(event.target.value); setVisibleCount(assetPageSize); }} />
+                                <Input ref={searchRef} value={keyword} placeholder={t("assets.search")} aria-label={t("assets.search")} onChange={(event) => { setKeyword(event.target.value); setVisibleCount(assetPageSize); }} />
                                 {keyword && <button type="button" aria-label={t("channels.editor.clearSearch")} className="asset-clear" onClick={() => { setKeyword(""); setVisibleCount(assetPageSize); }}><X aria-hidden className="size-3.5" /></button>}
                             </label>
 
@@ -374,10 +393,11 @@ export default function AssetsPage() {
                                 </SelectContent>
                             </Select>
 
+                            </>}
                             <div className="asset-toolbar-actions">
-                                <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
+                                {!firstVisit && <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
                                     <ListChecks aria-hidden className="size-4" />{t("assets.select")}
-                                </AssetButton>
+                                </AssetButton>}
                                 <AssetButton type="button" variant="outline" className="asset-toolbar-button" onClick={() => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder })}>
                                     <FolderPlus aria-hidden className="size-4" />{t("assets.newFolder")}
                                 </AssetButton>
@@ -424,7 +444,10 @@ export default function AssetsPage() {
                                 ))}
                             </div> : null}
 
-                            {!visibleFolders.length && !visibleAssets.length && <ListEmpty className="py-24" text={keyword.trim() ? t("assets.noAssetsFound") : kindFilter === "folder" ? t("assets.noFoldersFound") : currentFolder === allAssetsFolderId ? t("assets.empty") : t("assets.emptyFolder")} />}
+                            {!firstVisit && !visibleFolders.length && !visibleAssets.length && <div className="grid justify-items-center gap-4 py-12">
+                                <ListEmpty className="my-0" text={kindFilter === "folder" ? t("assets.noFoldersFound") : keyword.trim() || kindFilter !== "all" ? t("assets.noAssetsFound") : t("assets.emptyFolder")} />
+                                {keyword.trim() || kindFilter !== "all" ? <AssetButton variant="outline" onClick={() => { clearFilters(); searchRef.current?.focus(); }}>{t("assets.clearFilters")}</AssetButton> : null}
+                            </div>}
 
                             {(visibleFolders.length || filteredAssets.length) ? <p className="text-center text-[13px] text-stone-500 dark:text-stone-400">
                                 {hasMoreAssets ? t("assets.total", { count: filteredAssets.length + visibleFolders.length }) : t("assets.allShown", { count: filteredAssets.length + visibleFolders.length })}

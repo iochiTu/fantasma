@@ -908,7 +908,10 @@
       "remove": "Remove file",
       "removeQuestion": "Remove this file?",
       "removeAction": "Remove"
-    }
+    },
+    "firstFile": "Add your first file",
+    "firstHint": "Import photos, videos or audio from your device. You can organize them into folders anytime.",
+    "clearFilters": "Clear search and filters"
   },
   "release": {
     "view": "View release notes",
@@ -3024,7 +3027,7 @@
     },
     "files": {
       "load": "Couldn't load your files.",
-      "empty": "No files are kept in your account.",
+      "empty": "No files in your account yet",
       "more": "Show more",
       "select": "Select {{name}}",
       "selected_one": "{{count}} file selected ({{size}})",
@@ -3037,7 +3040,8 @@
       "failed_one": "{{count}} file couldn't be deleted. {{reason}}",
       "failed_other": "{{count}} files couldn't be deleted. {{reason}}",
       "notice": "From {{date}}, your cloud files would cost {{credits}} a month.",
-      "noticeAction": "See files"
+      "noticeAction": "See files",
+      "findLocal": "Files imported on this device are under “In this browser.”"
     },
     "transcripts": {
       "title": "Write down what is said",
@@ -3386,8 +3390,8 @@
       "openingStory": "Opening…",
       "openFile": "Open in a new tab",
       "download": "Download",
-      "save": "Save to your Library",
-      "saved": "Saved to your Library",
+      "save": "Save a copy in this browser",
+      "saved": "Saved in this browser",
       "openAssets": "Open the Library",
       "actionFailed": "That didn't work. Try again.",
       "image": "Picture {{number}}",
@@ -4207,7 +4211,8 @@
       "account": "In my account",
       "hereNote_one": "{{count}} file. Only here, unless you back it up.",
       "hereNote_other": "{{count}} files. Only here, unless you back them up.",
-      "accountNote": "Files your assistants and your phone made."
+      "accountNote": "Files saved to your account from your phone or an assistant.",
+      "browserHint": "Files you import here stay in this browser."
     },
     "again": {
       "title": "What next?",

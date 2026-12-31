@@ -879,7 +879,10 @@
       "remove": "移除素材",
       "removeQuestion": "移除该素材？",
       "removeAction": "移除"
-    }
+    },
+    "firstFile": "添加第一个文件",
+    "firstHint": "从设备导入照片、视频或音频，之后可以随时用文件夹整理。",
+    "clearFilters": "清空搜索和筛选"
   },
   "release": {
     "view": "查看版本更新",
@@ -2959,7 +2962,7 @@
     },
     "files": {
       "load": "无法加载你的文件。",
-      "empty": "账号中没有保存文件。",
+      "empty": "账户里还没有文件",
       "more": "显示更多",
       "select": "选择 {{name}}",
       "selected_one": "已选择 {{count}} 个文件（{{size}}）",
@@ -2972,7 +2975,8 @@
       "failed_one": "有 {{count}} 个文件无法删除。{{reason}}",
       "failed_other": "有 {{count}} 个文件无法删除。{{reason}}",
       "notice": "从 {{date}} 起，你的云端文件每月将花费 {{credits}}。",
-      "noticeAction": "查看文件"
+      "noticeAction": "查看文件",
+      "findLocal": "想找在这台设备上导入的文件？切换到「在这个浏览器里」查看。"
     },
     "transcripts": {
       "title": "把说的话写成文字",
@@ -3315,8 +3319,8 @@
       "openingStory": "正在打开…",
       "openFile": "在新标签页中打开",
       "download": "下载",
-      "save": "保存到素材库",
-      "saved": "已保存到素材库",
+      "save": "保存副本到当前浏览器",
+      "saved": "已保存到当前浏览器",
       "openAssets": "打开素材库",
       "actionFailed": "没有成功，请重试。",
       "image": "图片 {{number}}",
@@ -4115,7 +4119,8 @@
       "here": "在这个浏览器里",
       "account": "在我的账户里",
       "hereNote_other": "{{count}} 个文件。除非备份，否则只保存在这里。",
-      "accountNote": "助手和手机制作的文件。"
+      "accountNote": "这里显示手机或助手保存到账户的文件。",
+      "browserHint": "在这里导入的文件只保存在当前浏览器。"
     },
     "again": {
       "title": "接下来做什么？",
