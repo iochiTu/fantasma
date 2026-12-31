@@ -9,8 +9,8 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { Dialog } from "radix-ui";
-import { Clapperboard, Cloud, Film, Loader2, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Clapperboard, Cloud, Film, Loader2, Plus, RefreshCw, Smartphone, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -132,19 +132,19 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
         }
     };
 
-    return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
+    return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
                 <h1 className="studio-title">{translate("cloud.stories.title")}</h1>
                 <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
                 {!ownKey ? <Button type="button" variant="outline" onClick={() => setPhoneOpen(true)}>
                     <Smartphone className="size-4" aria-hidden />{translate("cloud.stories.phone.button")}
                 </Button> : null}
-                <Button type="button" onClick={() => setCreateOpen(true)}>
+                {stories?.length !== 0 && <Button type="button" onClick={() => setCreateOpen(true)}>
                     <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
-                </Button>
+                </Button>}
             </div>
         </header>
 
@@ -155,10 +155,10 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
             : stories.length ? <ul className="flex flex-col gap-2">
                 {stories.map((story) => <StoryItem key={story.id} story={story} onOpen={() => onOpen(story.id)} onDelete={() => setDeleteTarget(story)} />)}
             </ul>
-            : <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                <Clapperboard className="size-8 opacity-50" aria-hidden />
-                <p className="max-w-md">{translate("cloud.stories.empty")}</p>
-                <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
+            : <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card px-5 py-8 text-center">
+                <img src="/studio/storybook.webp" alt="" className="w-32 sm:w-40" />
+                <p className="max-w-md text-balance">{translate("cloud.stories.empty")}</p>
+                <Button type="button" className="min-h-11" onClick={() => setCreateOpen(true)}>
                     <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
                 </Button>
             </div>}
@@ -265,6 +265,7 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
     const [aspect, setAspect] = useState<AspectRatio>("9:16");
     const [targetSec, setTargetSec] = useState<number>(60);
     const [preset, setPreset] = useState<string>("cinematic");
+    const returnFocus = useRef<HTMLElement | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();
 
@@ -294,13 +295,15 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
     return <Dialog.Root open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next); }}>
         <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
-            <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
+            <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] flex max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl outline-none sm:p-5"
+                onOpenAutoFocus={() => { if (document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement; }}
+                onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }}>
                 <Dialog.Title className="text-base font-semibold">{translate("cloud.stories.newStory")}</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-muted-foreground">{translate("cloud.stories.newStoryHint")}</Dialog.Description>
-                <div className="mt-4 flex flex-col gap-4">
+                <div className="-mx-1 mt-3 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-1 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal">
+                    <Dialog.Description className="pr-7 text-sm text-muted-foreground">{translate("cloud.stories.newStoryHint")}</Dialog.Description>
                     <label className="flex flex-col gap-1.5 text-sm">
                         <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.ideaLabel")}</span>
-                        <Textarea rows={3} autoFocus value={idea} maxLength={STORY_LIMITS.ideaChars}
+                        <Textarea rows={3} value={idea} maxLength={STORY_LIMITS.ideaChars}
                             placeholder={translate("cloud.stories.author.ideaPlaceholder")}
                             onChange={(event) => setIdea(event.target.value)} />
                     </label>
@@ -310,18 +313,18 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
                             placeholder={translate("cloud.stories.author.titlePlaceholder")}
                             onChange={(event) => setTitle(event.target.value)} />
                     </label>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-4">
                         <div className="flex flex-col gap-1.5">
                             <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.aspectLabel")}</span>
                             <div className="flex flex-wrap gap-1.5">
-                                {ASPECTS.map((value) => <Button key={value} type="button" size="xs" variant={aspect === value ? "default" : "outline"}
+                                {ASPECTS.map((value) => <Button key={value} type="button" aria-pressed={aspect === value} size="sm" variant={aspect === value ? "default" : "outline"}
                                     onClick={() => setAspect(value)}>{translate(`story:aspect.${ASPECT_RATIO_KEYS[value]}`)}</Button>)}
                             </div>
                         </div>
                         <div className="flex flex-col gap-1.5">
                             <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.lengthLabel")}</span>
                             <div className="flex flex-wrap gap-1.5">
-                                {STORY_TARGETS_SEC.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
+                                {STORY_TARGETS_SEC.map((sec) => <Button key={sec} type="button" aria-pressed={targetSec === sec} size="sm" variant={targetSec === sec ? "default" : "outline"}
                                     onClick={() => setTargetSec(sec)}>{formatDuration(sec)}</Button>)}
                             </div>
                         </div>
@@ -329,18 +332,19 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
                     <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.cast.styleTitle")}</span>
                         <div className="flex flex-wrap gap-1.5">
-                            {STYLE_PRESETS.map((item) => <Button key={item.value} type="button" size="xs" variant={preset === item.value ? "default" : "outline"}
+                            {STYLE_PRESETS.map((item) => <Button key={item.value} type="button" aria-pressed={preset === item.value} size="sm" variant={preset === item.value ? "default" : "outline"}
                                 onClick={() => setPreset(item.value)}>{translate(`story:stylePresets.${item.key}`)}</Button>)}
                         </div>
                     </div>
                     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 </div>
-                <footer className="mt-5 flex justify-end gap-2">
+                <footer className="mt-3 flex flex-wrap justify-end gap-2 [&_button]:min-h-11">
                     <Button type="button" variant="outline" disabled={submitting} onClick={() => onOpenChange(false)}>{translate("common:actions.cancel")}</Button>
                     <Button type="button" disabled={submitting || !idea.trim()} onClick={() => void submit()}>
                         {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}{translate("cloud.stories.createStory")}
                     </Button>
                 </footer>
+                <Dialog.Close className="absolute top-1.5 right-2 grid size-11 place-items-center rounded-lg hover:bg-accent" aria-label={translate("common:actions.close")} disabled={submitting}><X className="size-5" aria-hidden /></Dialog.Close>
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>;

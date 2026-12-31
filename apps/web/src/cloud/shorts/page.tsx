@@ -301,7 +301,7 @@ export function ShortsRoute() {
         {(["easy", "pro"] as const).map((modeOption) => {
             const active = studioMode === modeOption;
             return <button key={modeOption} type="button" aria-pressed={active} onClick={() => changeStudioMode(modeOption)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+                className={`min-h-9 rounded-md px-2.5 py-1 text-sm font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
                 {t(modeOption === "easy" ? "cloud.shorts.easy.modeEasy" : "cloud.shorts.easy.modePro")}
             </button>;
         })}
@@ -323,8 +323,12 @@ export function ShortsRoute() {
                         </p>
                     </div>
 
-                    {studioMode === "easy" ? <div className="flex flex-wrap items-center gap-2">
+                    {studioMode === "easy" ? <div className="flex max-w-full flex-wrap items-center gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal">
                         {modeToggle}
+                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
+                            <Plus className="size-4" aria-hidden />
+                            {t("cloud.shorts.newShort")}
+                        </Button>
                         {!ownKey ? <Button type="button" size="sm" variant="outline" disabled={pageBusy} onClick={() => void handleSyncCloud()}>
                             {syncingCloud ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <CloudUpload className="size-3.5" aria-hidden />}
                             {t(syncingCloud ? "cloud.cloudSync.syncing" : "cloud.cloudSync.syncToCloud")}
@@ -332,10 +336,6 @@ export function ShortsRoute() {
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
-                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
-                            <Plus className="size-4" aria-hidden />
-                            {t("cloud.shorts.newShort")}
-                        </Button>
                         {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
                             <Square className="size-4" aria-hidden />
                             {t("cloud.shorts.stopPipeline")}

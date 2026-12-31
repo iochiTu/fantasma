@@ -150,6 +150,7 @@ export function EasyStudio({
     const shortOfCredits = Boolean(!ownKey && estimate && credits !== undefined && credits.available < estimate.total);
 
     const [step, setStep] = useState<EasyStep>(() => initialStepFor(project, busy));
+    const [templatesOpen, setTemplatesOpen] = useState(false);
     const [castOpen, setCastOpen] = useState(() => Boolean(project.cast?.length));
     const [openPrompts, setOpenPrompts] = useState<Record<string, boolean>>({});
     const [copiedPost, setCopiedPost] = useState(false);
@@ -164,6 +165,7 @@ export function EasyStudio({
             prevProjectIdRef.current = project.id;
             prevShotsLenRef.current = project.shots.length;
             setStep(initialStepFor(project, busy));
+            setTemplatesOpen(false);
             setCastOpen(Boolean(project.cast?.length));
             setOpenPrompts({});
             return;
@@ -297,12 +299,12 @@ export function EasyStudio({
                 const completed = (id === 1 && project.shots.length > 0)
                     || (id === 2 && (hasVisuals || Boolean(latestRender)))
                     || (id === 3 && Boolean(latestRender));
-                return <button key={id} type="button" onClick={() => setStep(id)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors sm:text-sm ${active ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                return <button key={id} type="button" aria-current={active ? "step" : undefined} onClick={() => setStep(id)}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2.5 text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:px-3 ${active ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                     <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${active ? "bg-primary text-primary-foreground" : completed ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                         {completed && !active ? <Check className="size-3" aria-hidden /> : id}
                     </span>
-                    <span className="truncate">{label}</span>
+                    <span className="max-w-full text-balance wrap-anywhere">{label}</span>
                 </button>;
             })}
         </nav>
@@ -333,14 +335,14 @@ export function EasyStudio({
                     placeholder={t("cloud.shorts.home.ideaPlaceholder")}
                     aria-label={t("cloud.shorts.easy.ideaTitle")}
                     onChange={(event) => onUpdate((current) => ({ ...current, topic: event.target.value, scriptMode: "ai" }))}
-                    className="min-h-24 text-sm"
+                    className="min-h-24 text-base"
                 />
 
                 <div className="flex flex-wrap items-center gap-1.5">
                     {STARTER_TOPIC_KEYS.map((key) => {
                         const text = t(`cloud.shorts.script.starters.${key}`);
                         return <button key={key} type="button" disabled={busy} onClick={() => onFillTopic(text)}
-                            className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50">
+                            className="min-h-10 rounded-lg border border-border px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50">
                             {text}
                         </button>;
                     })}
@@ -351,27 +353,22 @@ export function EasyStudio({
                     />
                 </div>
 
-                <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-                    <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.home.templatesLabel")}</span>
-                    <QuickTemplateChips variant="cards" project={project} disabled={busy} onCreated={onSelectProject} />
-                </div>
-
-                <div className="border-t border-border pt-3">
-                    <BuiltinBgmPicker
-                        compact
-                        activeId={builtinBgmId}
-                        hasBgm={Boolean(project.bgm)}
-                        disabled={busy}
-                        onPick={({ assetId, title, volume }) => onUpdate((current) => ({
-                            ...current,
-                            bgm: { assetId, title, volume, duck: current.bgm?.duck ?? true },
-                        }))}
-                        onClear={() => onUpdate(({ bgm: _bgm, ...rest }) => rest)}
-                    />
+                <div className="border-t border-border pt-1">
+                    <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-medium" aria-expanded={templatesOpen} onClick={() => setTemplatesOpen(!templatesOpen)}>
+                        {t("cloud.shorts.home.templatesLabel")}<ChevronDown className={`size-4 shrink-0 ${templatesOpen ? "rotate-180" : ""}`} aria-hidden />
+                    </button>
+                    {templatesOpen && <QuickTemplateChips variant="cards" project={project} disabled={busy} onCreated={onSelectProject} />}
                 </div>
             </Card>
 
-            <Card title={t("cloud.shorts.easy.lookTitle")} hint={t("cloud.shorts.easy.lookHint")}>
+            <details className="group space-y-4 rounded-xl border border-border bg-card p-4">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                    <span className="text-sm font-semibold">{t("cloud.shorts.easy.lookTitle")}
+                        <span className="mt-1 block font-normal text-muted-foreground">{t(`story:aspect.${ASPECT_RATIO_KEYS[project.aspectRatio]}`)} · {secondsText(project.targetSec)} · {t(`cloud.shorts.languages.${project.contentLocale}`)}</span>
+                    </span>
+                    <ChevronDown aria-hidden className="size-5 shrink-0 group-open:rotate-180" />
+                </summary>
+                <p className="text-sm text-muted-foreground">{t("cloud.shorts.easy.lookHint")}</p>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.settings.aspectLabel")}</span>
@@ -431,7 +428,7 @@ export function EasyStudio({
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.voiceover.enableLabel")}</span>
-                            <Switch checked={project.voiceoverEnabled} disabled={busy}
+                            <Switch aria-label={t("cloud.shorts.voiceover.enableLabel")} checked={project.voiceoverEnabled} disabled={busy}
                                 onCheckedChange={(voiceoverEnabled) => onUpdate((current) => ({ ...current, voiceoverEnabled }))} />
                         </div>
                         {project.voiceoverEnabled ? <Select value={project.voice} disabled={busy}
@@ -474,9 +471,9 @@ export function EasyStudio({
                         onClear={() => onUpdate(({ bgm: _bgm, ...rest }) => rest)}
                     />
                 </div>
-            </Card>
+            </details>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 [&_button]:min-h-11 max-sm:[&_button]:w-full">
                 {project.shots.length > 0 ? <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(2)}>
                     {t("cloud.shorts.easy.reviewScript")}
                     <ArrowRight className="size-4" aria-hidden />
