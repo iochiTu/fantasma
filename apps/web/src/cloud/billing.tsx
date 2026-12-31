@@ -349,3 +349,17 @@ export function BuyCreditsDialog() {
         </DialogContent>
     </Dialog>;
 }
+
+let packs: CreditPack[] | undefined;
+/** What the smallest pack costs in money, beside whatever offers credits. */
+export function PackPrice() {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const [known, setKnown] = useState(packs), smallest = known && [...known].sort((a, b) => a.price.amount - b.price.amount)[0];
+    useEffect(() => {
+        if (known) return;
+        let current = true;
+        cloudJson("/v1/billing", billingResponseSchema).then((result) => { packs = result.enabled ? result.packs : []; if (current) setKnown(packs); }, () => undefined);
+        return () => { current = false; };
+    }, [known]);
+    return smallest ? <span className="fm-small">{t("cloud.video.pack", { credits: t("common:credits.amount", { count: smallest.credits }), price: formatMoney(i18n.language, smallest.price.amount, smallest.price.currency) })}</span> : null;
+}

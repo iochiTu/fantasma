@@ -72,6 +72,8 @@ test("a new account gets a finished video from one sentence, within its free cre
     assert.equal(chat.requests.length, 3, "the outline, and the shots of each scene");
     assert.equal(plan.writingCredits, await spentOf(s), "what writing cost is what was charged");
     assert.equal(plan.spent, plan.writingCredits);
+    const [listed] = videosResponseSchema.parse(await (await s.call("/v1/videos")).json()).videos;
+    assert.deepEqual([listed!.frames, listed!.made], [[], { pictures: [0, 4], voices: [0, 4], clips: [0, 0] }], "a plan says what is still to be made");
     const [cheapest] = plan.versions;
     assert.deepEqual([cheapest!.version, cheapest!.clips, cheapest!.maxCredits], ["pictures", 0, cheapest!.credits + plan.writingCredits], "the button shows what is still charged");
     assert.ok(plan.versions.slice(1).every((version, index) => version.credits > plan.versions[index]!.credits));
@@ -90,6 +92,7 @@ test("a new account gets a finished video from one sentence, within its free cre
     const list = videosResponseSchema.parse(await (await s.call("/v1/videos")).json());
     assert.deepEqual(list.videos.map(({ id, title, status, finished }) => ({ id, title, status, finished })), [{ id: done.id, title: "Smoke and Honey", status: "done", finished: true }]);
     assert.ok(list.videos[0]!.coverUrl && list.usual.pictures! > 30 && list.usual.pictures! < 100, JSON.stringify(list.usual));
+    assert.equal(list.videos[0]!.frames, undefined, "a finished one has its cover");
     assert.ok(list.companies.includes("OpenRouter") && list.companies.includes("Black Forest Labs"), list.companies.join());
 });
 

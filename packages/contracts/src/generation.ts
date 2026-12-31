@@ -150,6 +150,8 @@ export const generationJobSchema = z.object({
      * finished job has no `results`.
      */
     render: z.object({ on: z.enum(["device", "server"]) }).optional(),
+    /** The whole video (pv_…) it is a part of. */
+    videoId: z.string().optional(),
     errorCode: apiErrorCodeSchema.optional(),
     createdAt: z.string(),
     updatedAt: z.string(),

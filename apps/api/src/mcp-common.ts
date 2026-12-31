@@ -120,7 +120,7 @@ const ISSUE_HINTS: Record<string, string> = {
     nothing_to_change: "The call changes nothing: give at least one field to change.",
     no_picture_yet: "Nothing here has a picture yet: run_app_project makes them.",
     nothing_to_see: "There is no finished video yet: run_app_project joins it.",
-    file_needed: "It starts from a long video. list_app_projects with what \"files\" shows what is in the web app's Assets. If it isn't there, ask the user to add it (Assets, or Clipping in the web app), then try again.",
+    file_needed: "It starts from a long video. list_app_projects with what \"files\" shows what is in the web app's Library. If it isn't there, ask the user to add it (Library, or Tools, Clips from a long video, in the web app), then try again.",
     file_not_here: "The long video itself isn't in the web app any more. Ask the user to choose it again on its page (the link), then repeat this.",
     too_short: "It is shorter than a second.",
     no_two_people: "Two people weren't found in the picture there. view_app_project shows what is.",
@@ -214,7 +214,7 @@ export function jobNext(job: GenerationJob, story?: StoryTarget): string | undef
     }
     if (job.status === "failed") return `${(job.errorCode && CODE_HINTS[job.errorCode]) ?? "It failed."} What didn't succeed wasn't charged.`;
     if (job.status === "canceled") return undefined;
-    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Assets. The link opens Assets there, in the browser that made it: say so, and ${agentHandOver("hosted")}`;
+    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Library. The link opens the Library there, in the browser that made it: say so, and ${agentHandOver("hosted")}`;
     if (story?.target === "character" || story?.target === "location") {
         return `Look at it with view_files. If it is right, pick it: update_story_cast with kind "${story.target}", id "${story.targetId}" and refAssetIds ["${job.results[0]?.id}"] (add ids already in the list that you want to keep). Until then no shot follows it.`;
     }
@@ -283,7 +283,7 @@ export const idempotencyKey = idempotencyKeySchema.optional()
 export const renderOn = renderPlaceSchema.optional().describe("Where it is made. \"auto\" (default): the user's open web app if they turned that on, else the server. "
     + "\"server\": when you need a download link. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
 export const RENDER_PRICE = `Costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s of video on the server, 1 when the user's web app makes it.`;
-export const DEVICE_NOTE = "If render.on is \"device\", the finished video is only on the user's computer (Assets in the web app): results stays empty.";
+export const DEVICE_NOTE = "If render.on is \"device\", the finished video is only on the user's computer (the Library in the web app): results stays empty.";
 
 /** For tools' `annotations`: what a call can do, so clients know when to ask their user. */
 export const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };

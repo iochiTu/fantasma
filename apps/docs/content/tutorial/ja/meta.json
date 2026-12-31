@@ -1,4 +1,9 @@
 {
   "title": "ドキュメント",
-  "pages": ["index", "canvas", "agents"]
+  "pages": [
+    "index",
+    "videos",
+    "agents",
+    "canvas"
+  ]
 }

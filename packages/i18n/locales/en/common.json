@@ -56,7 +56,7 @@
     "packName_one": "{{credits}} Fantasmai credit",
     "packName_other": "{{credits}} Fantasmai credits",
     "openBilling": "Credits balance — open billing & usage",
-    "buyAction": "Buy credits",
+    "buyAction": "Add credits",
     "tabs": {
       "buy": "Buy",
       "usage": "Usage",
@@ -267,7 +267,7 @@
     "copy": "Copy the post text",
     "copied": "Copied",
     "selected": "Selected. Copy it with your keyboard or menu.",
-    "onComputer": "The video is on your computer. In the Fantasmai web app it is in Assets.",
+    "onComputer": "The video is on your computer. In the Fantasmai web app it is in your Library.",
     "picture": "Picture of shot {{number}}",
     "unreachable": "Fantasmai couldn't be reached.",
     "refused": "That didn't work: {{reason}}",

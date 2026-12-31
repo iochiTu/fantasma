@@ -9,10 +9,12 @@
     "canvas": "画布",
     "create": "创作",
     "shorts": "短视频",
-    "assets": "资产",
-    "prompts": "素材",
+    "assets": "素材库",
+    "prompts": "提示词合集",
     "openMenu": "打开导航菜单",
-    "menuTitle": "导航"
+    "menuTitle": "导航",
+    "clipping": "剪辑",
+    "transcripts": "语音转文字"
   },
   "sidebar": {
     "collapse": "收起侧栏",
@@ -139,7 +141,7 @@
     "referencesFailed": "参考图暂时无法带入创作页，请重试。",
     "assetTypeUnsupported": "首页只能使用文本或图片资产。",
     "assetSavedPartial": "文本已加入，封面图片暂时无法保存。",
-    "assetSaved": "已加入我的资产",
+    "assetSaved": "已加入素材库",
     "assetSaveFailed": "暂时无法保存素材，请重试。",
     "promptCopied": "提示词已复制",
     "title": "无限画布",
@@ -182,7 +184,7 @@
     },
     "parameters": "生成参数",
     "promptLibrary": "提示词库",
-    "myAssets": "我的资产",
+    "myAssets": "素材库",
     "stop": "停止",
     "generate": "生成",
     "expandEditor": "放大编辑",
@@ -240,10 +242,10 @@
       "video": "生成视频",
       "audio": "生成音频"
     },
-    "assetSaved": "已加入我的资产",
+    "assetSaved": "已加入素材库",
     "assetChanged": "资产已发生变化，请重新确认。",
-    "imageSaveFailed": "图片尚未保存到我的资产，请重试。",
-    "videoSaveFailed": "视频尚未保存到我的资产，请重试。",
+    "imageSaveFailed": "图片尚未保存到素材库，请重试。",
+    "videoSaveFailed": "视频尚未保存到素材库，请重试。",
     "imageDownloadFailed": "图片暂时无法下载，请重试。",
     "audioDownloadFailed": "音频暂时无法下载，请重试。",
     "videoDownloadFailed": "视频暂时无法下载，请重试。",
@@ -262,7 +264,7 @@
     "viewResult": "查看生成结果 {{index}}",
     "reusePrompt": "复用提示词",
     "regenerate": "重新生成",
-    "addToAssets": "加入资产",
+    "addToAssets": "加入素材库",
     "addAsReference": "加入参考",
     "interruptedImage": "页面已重新打开，无法确认这张图片的结果。",
     "interruptedVideo": "页面已重新打开，无法确认这次生成的结果。",
@@ -584,7 +586,7 @@
     "refresh": "立即拉取",
     "edit": "编辑来源",
     "deleteTitle": "删除「{{name}}」？",
-    "deleteDescription": "来源配置会被移除，已经加入我的资产的内容不受影响。",
+    "deleteDescription": "来源配置会被移除，已经加入素材库的内容不受影响。",
     "deleteFailed": "来源未删除，请重试。",
     "deleteSpaced": "删 除",
     "editor": {
@@ -612,7 +614,7 @@
       "tags": "标签",
       "actions": "操作",
       "details": "详情",
-      "addToAssets": "加入我的资产",
+      "addToAssets": "加入素材库",
       "empty": "暂无提示词",
       "fetching": "正在拉取提示词",
       "pagination": "提示词内容分页",
@@ -633,19 +635,19 @@
     "cleaned_other": "已清理 {{count}} 个未使用的文件，释放 {{size}}。",
     "nothingToClean": "没有需要清理的文件。",
     "cleanFailed": "清理未使用文件失败，请稍后重试。",
-    "assets": "资产",
+    "assets": "素材库",
     "other": "其他",
     "contentSize": "占用空间",
     "used": "已使用",
     "available": "剩余空间",
     "calculating": "正在统计存储用量",
-    "assetUsage": "资产占用",
+    "assetUsage": "素材库用量",
     "openFolder": "打开存储文件夹",
     "cleanQuestion": "清理未使用的文件？",
     "cleanDescription": "将删除没有被画布、资产、生成记录、聊天和插件使用的图片与音视频。已删除内容的撤销记录可能无法再恢复其中的文件。",
     "clean": "清理未使用文件",
     "refresh": "刷新统计",
-    "chartLabel": "资产 {{assets}}，占 {{assetPercent}}；其他 {{other}}，占 {{otherPercent}}"
+    "chartLabel": "素材库 {{assets}}（{{assetPercent}}），其他 {{other}}（{{otherPercent}}）"
   },
   "externalAgent": {
     "connected": "Agent 连接已就绪",
@@ -773,25 +775,25 @@
     "folderDeleted": "文件夹已删除",
     "textCopied": "文本已复制",
     "downloadFailed": "下载失败，请稍后重试",
-    "imported_other": "已导入 {{count}} 个资产",
+    "imported_other": "已导入 {{count}} 个素材",
     "mediaOnly": "仅支持图片、视频或音频文件",
-    "saveFailed": "资产未能保存，请重试。",
-    "selectFirst": "请先选择资产",
-    "exportFileName": "我的资产.zip",
-    "exportFailed": "资产未能完整导出，请检查原文件后重试。",
-    "importInvalid": "导入失败，请选择有效的资产压缩包",
-    "importSaveFailed": "资产未能保存，请重新选择同一份压缩包重试。",
-    "deleted": "资产已删除",
+    "saveFailed": "素材未能保存，请重试。",
+    "selectFirst": "请先选择素材",
+    "exportFileName": "素材库.zip",
+    "exportFailed": "素材未能完整导出，请检查原文件后重试。",
+    "importInvalid": "导入失败，请选择有效的素材压缩包",
+    "importSaveFailed": "素材未能保存，请重新选择同一份压缩包重试。",
+    "deleted": "素材已删除",
     "deleteNotSaved": "删除结果尚未保存，请重试。",
-    "deletedMany_other": "已删除 {{count}} 个资产",
+    "deletedMany_other": "已删除 {{count}} 个素材",
     "view": "查看",
     "moveTo": "移动到…",
     "copyText": "复制文本",
     "newFolder": "新建文件夹",
-    "import": "导入资产",
+    "import": "导入素材",
     "deleteFolder": "删除文件夹",
-    "search": "搜索资产名",
-    "kind": "资产类型",
+    "search": "搜索素材名",
+    "kind": "素材类型",
     "kindFilter": {
       "all": "全部类型",
       "folder": "文件夹",
@@ -810,23 +812,23 @@
     "selectedCount_other": "已选 {{count}} 项",
     "deselectAll": "取消全选",
     "selectAll": "全选",
-    "export": "导出资产",
-    "noAssetsFound": "没有找到资产",
+    "export": "导出素材",
+    "noAssetsFound": "没有找到素材",
     "noFoldersFound": "没有找到文件夹",
-    "empty": "还没有资产，上传文件或新建文件夹开始整理",
-    "emptyFolder": "这个文件夹还没有资产",
+    "empty": "还没有素材，上传文件或新建文件夹开始整理",
+    "emptyFolder": "这个文件夹还没有素材",
     "total_other": "共 {{count}} 项",
     "allShown_other": "已显示全部 {{count}} 项",
     "renameFolder": "重命名文件夹",
     "deleteFolderQuestion": "确定删除「{{name}}」吗？文件夹里还有文件或子文件夹时不能删除。",
-    "deleteAsset": "删除资产",
-    "deleteAssetQuestion": "确定删除「{{title}}」吗？删除后会从我的资产中移除。",
-    "deleteSelected": "删除选中资产",
-    "deleteSelectedQuestion_other": "确定删除选中的 {{count}} 个资产吗？删除后会从我的资产中移除。",
+    "deleteAsset": "删除素材",
+    "deleteAssetQuestion": "确定删除「{{title}}」吗？删除后会从素材库中移除。",
+    "deleteSelected": "删除选中素材",
+    "deleteSelectedQuestion_other": "确定删除选中的 {{count}} 个素材吗？删除后会从素材库中移除。",
     "openFolder": "打开 {{name}}",
     "items_other": "{{count}} 项",
     "deselect": "取消选择",
-    "selectAsset": "选择资产",
+    "selectAsset": "选择素材",
     "actionsFor": "{{title}} 操作",
     "audioFile": "音频文件",
     "noCover": "暂无封面",
@@ -851,31 +853,31 @@
     "up": "上一级",
     "moveSpaced": "移 动",
     "moveNamedTo": "把「{{name}}」移动到：",
-    "moveSelectedTo_other": "把选中的 {{count}} 个资产移动到：",
+    "moveSelectedTo_other": "把选中的 {{count}} 个素材移动到：",
     "root": "根目录",
-    "allAssets": "全部资产",
+    "allAssets": "全部素材",
     "noSubfolders": "没有子文件夹，将移动到当前位置",
     "titleRequired": "请输入标题",
-    "changedClose": "资产已发生变化，请关闭后重试",
-    "updated": "资产已更新",
-    "editAsset": "编辑资产",
+    "changedClose": "素材已发生变化，请关闭后重试",
+    "updated": "素材已更新",
+    "editAsset": "编辑素材",
     "title": "标题",
     "textContent": "文本内容",
     "noPreview": "暂无预览",
     "picker": {
-      "title": "选择资产",
+      "title": "选择素材",
       "insert": "插入",
-      "search": "搜索资产",
-      "emptyFolder": "这个文件夹没有资产"
+      "search": "搜索素材",
+      "emptyFolder": "这个文件夹没有素材"
     },
     "side": {
-      "adding": "正在添加资产…",
-      "added_other": "已添加 {{count}} 个资产",
-      "removed": "资产已移除",
-      "empty": "暂无资产",
+      "adding": "正在添加素材…",
+      "added_other": "已添加 {{count}} 个素材",
+      "removed": "素材已移除",
+      "empty": "暂无素材",
       "insert": "插入画布",
-      "remove": "移除资产",
-      "removeQuestion": "移除该资产？",
+      "remove": "移除素材",
+      "removeQuestion": "移除该素材？",
       "removeAction": "移除"
     }
   },
@@ -1007,7 +1009,7 @@
     "info": "信息",
     "removeTitle": "移除节点",
     "retryTitle": "重新生成",
-    "saveAssetTitle": "加入我的资产",
+    "saveAssetTitle": "加入素材库",
     "saveAsset": "存资产",
     "downloadImage": "下载图片",
     "downloadAudio": "下载音频",
@@ -1691,7 +1693,7 @@
         "source": "智能体",
         "untitled": "智能体视频",
         "done": "“{{title}}”已完成，由此浏览器为你的智能体制作。",
-        "open": "打开资产",
+        "open": "打开素材库",
         "progress": "正在此处渲染 {{percent}}%"
       }
     },
@@ -1754,21 +1756,21 @@
       "cannotTitle": "它不可以"
     },
     "cloudSync": {
-      "sectionTitle": "云端同步：手机与 AI 智能体",
-      "sectionHint": "在手机端或通过 Codex / Claude 创建的短剧会自动出现在这里；网页端点击同步后即可跨设备接续创作。",
+      "sectionTitle": "来自手机和助手",
+      "sectionHint": "这里列出手机和助手制作的内容。把故事复制到账户后，就能在那边继续。",
       "homeTitle": "来自手机与 AI 智能体",
-      "syncToCloud": "同步到云端",
-      "syncing": "正在同步…",
-      "syncedBadge": "已同步",
-      "cloudOnlyBadge": "仅云端",
-      "updatedInCloudBadge": "云端有新版本",
-      "pullFromCloud": "拉取最新版",
+      "syncToCloud": "复制到我的账户",
+      "syncing": "正在复制…",
+      "syncedBadge": "已在账户中",
+      "cloudOnlyBadge": "仅在账户中",
+      "updatedInCloudBadge": "账户中有更新",
+      "pullFromCloud": "取回较新的版本",
       "openInStories": "在故事中打开",
       "openInShorts": "导入到短视频编辑",
-      "syncedToast": "已同步到云端 — 现可在手机与 AI 智能体（MCP）中继续查看和编辑。",
-      "pulledToast": "已从云端更新到本地。",
-      "syncFailed": "与云端同步失败。",
-      "empty": "云端暂无项目。在手机上新建、让 Codex / Claude 通过 MCP 创建，或点击「同步到云端」即可在此查看。"
+      "syncedToast": "已复制。现在手机和助手都能打开它。",
+      "pulledToast": "已取回账户中较新的版本。",
+      "syncFailed": "复制失败，请重试。",
+      "empty": "这里还没有内容。可以在手机上制作、请助手制作，或从这个浏览器复制一个。"
     },
     "stories": {
       "title": "故事",
@@ -1919,7 +1921,7 @@
         "continues": "衔接上一个镜头",
         "ownClipHint": "也可以在这里播放你自己的视频：实拍素材，或用代码制作的片段（Remotion、three.js、Blender）。免费，也不需要关键帧。",
         "ownClip": "上传我的片段",
-        "ownClipLibrary": "从素材中选择",
+        "ownClipLibrary": "从素材库中选择",
         "ownClipVideoOnly": "请选择视频。"
       },
       "timeline": {
@@ -2089,7 +2091,7 @@
       "notPersisted": "空间不足时，浏览器可能会清除你的作品。",
       "exportTitle": "备份",
       "exportCanvases": "导出画布",
-      "exportLibrary": "导出资产",
+      "exportLibrary": "导出素材库",
       "exportStories": "导出故事",
       "exportHint": "每一项会下载单独的 .zip 文件。",
       "exportFailed": "导出失败，请重试。",
@@ -2123,7 +2125,7 @@
       "removing": "正在移除…"
     },
     "shorts": {
-      "title": "短视频工作室",
+      "title": "$t(cloud.tools.names.shorts)",
       "subtitle": "输入主题或关键词，自动完成脚本分镜、AI 画面、旁白配音、背景音乐与样式化字幕成片。",
       "source": "短视频",
       "defaultTitle": "未命名短视频",
@@ -2153,8 +2155,8 @@
       },
       "easy": {
         "modeSwitchLabel": "工作台模式",
-        "modeEasy": "极简模式",
-        "modePro": "专业工作室",
+        "modeEasy": "简单",
+        "modePro": "完整",
         "subtitle": "只需 3 步，把一句话变成可发布的 TikTok、Instagram Reels 或竖屏短剧。",
         "stepsLabel": "制作步骤",
         "step1": "1. 创意与风格",
@@ -2163,7 +2165,7 @@
         "ideaTitle": "你想拍什么内容？",
         "ideaHint": "写一句简短的想法，或直接点选下方灵感与模板。",
         "lookTitle": "画幅、画面风格与字幕",
-        "lookHint": "系统会自动选择合适模型；需要精细调校时可随时切换到专业工作室。",
+        "lookHint": "系统会为你选择合适的模型。之后可以在“完整”里调整所有内容。",
         "captionStyleLabel": "字幕风格",
         "caption_viral": "爆款逐字跳动",
         "caption_karaoke": "卡拉 OK",
@@ -2196,7 +2198,7 @@
         "defaultHashtags": "#短剧 #短视频 #tiktok #reels",
         "backToScript": "返回修改剧本",
         "useWithAgent": "用 Codex / Claude 制作",
-        "openProStudio": "去专业工作室精修",
+        "openProStudio": "调整每个细节",
         "newVideo": "新建一条视频"
       },
       "cast": {
@@ -2235,7 +2237,7 @@
         "outfit": "服装"
       },
       "sheet": {
-        "hint": "根据描述或照片生成正面、四分之三侧面和侧面三视图，结果保存在素材库中。",
+        "hint": "根据描述或照片生成正面、四分之三侧面和侧面三视图，结果保存在素材库。",
         "use": "用作角色参考",
         "unsupported": "请选择支持 16:9 和当前参考图的图片模型。"
       },
@@ -2652,11 +2654,11 @@
         "blankButton": "添加空白分镜",
         "styleManualHint": "会附加到每个分镜的画面提示词中。",
         "replaceTitle": "替换当前分镜？",
-        "replaceBody_other": "这条短视频已有 {{count}} 个分镜。替换后，它们的文案、画面和配音会被移除，文件仍保留在资产库。",
+        "replaceBody_other": "这条短视频已有 {{count}} 个分镜。替换后，它们的文案、画面和配音会被移除，文件仍保留在素材库。",
         "replaceAction": "替换分镜",
         "appendAction": "追加到末尾",
         "redraftTitle": "让 AI 重新编写脚本？",
-        "redraftBody_other": "新脚本会替换当前 {{count}} 个分镜，包括文案、画面和配音，文件仍保留在资产库。",
+        "redraftBody_other": "新脚本会替换当前 {{count}} 个分镜，包括文案、画面和配音，文件仍保留在素材库。",
         "topicReplaceTitle": "替换你的主题？",
         "topicReplaceBody": "你输入了「{{current}}」，要替换为「{{topic}}」吗？",
         "topicReplaceAction": "替换主题"
@@ -2665,7 +2667,7 @@
         "title": "分镜列表",
         "hint": "可编辑画面提示词、字幕、时长，或从资产库替换和上传本地素材。",
         "videoTitleLabel": "视频标题",
-        "videoTitlePlaceholder": "保存至资产库与导出的标题",
+        "videoTitlePlaceholder": "保存至素材库与导出的标题",
         "empty": "暂无分镜。点击「生成脚本」或手动添加分镜。",
         "shotNumber": "分镜 {{number}}",
         "kind_video": "视频",
@@ -2789,7 +2791,7 @@
         "invalid": "未能生成开头方案，请重试。"
       },
       "tiktok": {
-        "postButton": "发往 TikTok 草稿",
+        "postButton": "保存视频并打开 TikTok",
         "openedToast": "已复制文案并下载 MP4 — 请在打开的 TikTok 发布页上传视频并粘贴文案。",
         "sharedToast": "已调起分享到 TikTok，文案也已复制。"
       },
@@ -2826,8 +2828,8 @@
         "gridGuide": "TikTok 3:4 主页网格安全框",
         "gridGuideHint": "把核心标题保持在虚线安全区内，避免主页三列封面上被裁切。",
         "downloadPng": "下载封面 PNG",
-        "saveAsset": "保存到资产",
-        "savedToast": "封面图已保存到资产库。"
+        "saveAsset": "保存到素材库",
+        "savedToast": "封面图已保存到素材库。"
       },
       "season": {
         "button": "小说/梗概 → 多集分季",
@@ -2900,17 +2902,17 @@
         "empty": "合成后的短视频将在此处展示。",
         "renderNow": "合成当前分镜",
         "rerender": "重新合成",
-        "openAssets": "查看资产库",
+        "openAssets": "查看素材库",
         "via_browser": "浏览器合成",
         "via_mcp-server": "服务端合成",
-        "finishedToast": "短视频已合成并保存至资产库"
+        "finishedToast": "短视频已合成并保存至素材库"
       },
       "history": {
         "title": "最近短视频",
         "empty": "当前浏览器暂无保存的短视频项目。",
         "delete": "删除短视频",
         "deleteTitle": "确认删除该短视频？",
-        "deleteBody": "确定要从列表中删除「{{title}}」吗？资产库中已生成的素材不会受影响。"
+        "deleteBody": "确定要从列表中删除「{{title}}」吗？素材库中已生成的素材不会受影响。"
       },
       "errors": {
         "topicRequired": "请先输入主题或关键词。",
@@ -2926,11 +2928,10 @@
         "shotEmpty": "分镜 {{number}} 是空的，请填写旁白或画面提示词，或将其删除。"
       },
       "feed": {
-        "title": "话题与资讯",
+        "title": "$t(cloud.today.allIdeas)",
         "hint": "由 Fantasmai 精选，点击即可用作主题。",
         "refresh": "检查新内容",
         "hide": "隐藏话题与资讯",
-        "openSidebar": "展开话题与资讯",
         "failed": "无法加载话题与资讯。",
         "empty": "暂时没有内容。新的话题、新闻和创意会出现在这里。",
         "filter": "显示",
@@ -2951,7 +2952,6 @@
       }
     },
     "files": {
-      "manage": "云端存储…",
       "load": "无法加载你的文件。",
       "empty": "账号中没有保存文件。",
       "more": "显示更多",
@@ -2969,14 +2969,14 @@
       "noticeAction": "查看文件"
     },
     "transcripts": {
-      "title": "语音转文字",
+      "title": "把说的话写成文字",
       "subtitle": "把视频或录音里说的话逐句转成文字。",
       "new": "新建转写",
       "yours": "你的转写",
       "notFound": "此浏览器中没有这份转写，可能已被删除。",
       "drop": "把视频或音频文件拖到这里",
       "choose": "选择文件",
-      "fromAssets": "从资产中选择",
+      "fromAssets": "从素材库中选择",
       "private": "免费。由你的电脑处理，文件不会上传。",
       "language": "说话的语言",
       "detect": "自动检测",
@@ -3022,7 +3022,7 @@
       }
     },
     "clipping": {
-      "title": "剪辑",
+      "title": "长视频剪片段",
       "subtitle": "把长视频变成带字幕的短片段。",
       "new": "新视频",
       "yours": "你的视频",
@@ -3051,7 +3051,7 @@
       "empty": "还没有片段。可以查找精彩时刻，或在预览下方自己添加。",
       "check": "推荐和字幕可能有误，发布前请看一遍每个片段。点击句子即可修改字幕。",
       "deleteTitle": "删除这个视频的片段？",
-      "deleteBody": "{{name}} 的片段和文字稿将从此浏览器中删除。原视频和资产中已完成的片段会保留。",
+      "deleteBody": "{{name}} 的片段和文字稿将从此浏览器中删除。原视频和素材库中已完成的片段会保留。",
       "count": "片段数量",
       "upTo": "最多 {{count}} 个",
       "length": "时长",
@@ -3067,7 +3067,7 @@
       "findFailed": "无法获取推荐。请重试，或在设置中选择其他文本模型。",
       "againTitle": "替换推荐？",
       "againBody_other": "将替换 {{count}} 个你未修改的推荐。你编辑或导出过的片段会保留。",
-      "buyCredits": "购买积分",
+      "buyCredits": "补充积分",
       "shape": "画面比例",
       "captions": "字幕",
       "resolution": "清晰度",
@@ -3126,7 +3126,7 @@
       "fromLater": "开头推后一句",
       "toEarlier": "结尾提前一句",
       "toLater": "结尾推后一句",
-      "inAssets": "在资产中查看",
+      "inAssets": "在素材库中查看",
       "post": "去发布",
       "postTitle": "发布这个片段",
       "postHint": "自己上传时，会复制文案、下载视频并打开平台的上传页面（手机上则打开你的应用）。在你点击发布之前，不会发布任何内容。",
@@ -3137,7 +3137,7 @@
       "exporting": "正在制作第 {{number}} 个，共 {{total}} 个：{{percent}}",
       "exportingOther": "正在制作另一个视频的片段：{{percent}}",
       "improving": "正在重新听取第 {{number}} 个片段，共 {{total}} 个：{{percent}}",
-      "exported_other": "{{count}} 个片段已保存到资产。",
+      "exported_other": "{{count}} 个片段已保存到素材库。",
       "exportCost": "需要 {{credits}}。在这台电脑上制作。",
       "exportFree": "免费。在这台电脑上制作。",
       "exportFailed": "无法制作片段。请关闭其他标签页或程序后重试。",
@@ -3165,7 +3165,7 @@
         },
         "cost": "约需 {{credits}}。你的描述会发送给 AI 模型。",
         "sends": "你的描述会发送给 AI 模型。",
-        "noModel": "请在设置中选择用于此功能的模型，或从资产中选择文件。",
+        "noModel": "请在设置中选择用于此功能的模型，或从素材库中选择文件。",
         "failed": "未能制作。请重试，或修改描述。",
         "pictureOnly": "请选择图片或视频。",
         "current": "正在这句话上显示",
@@ -3302,16 +3302,16 @@
       "making": "仍在制作中，本页会自动更新。",
       "failed": "未能制作完成，失败的部分没有扣费。",
       "canceled": "已停止。",
-      "onDevice": "这个视频是在你的电脑上制作的，在制作它的浏览器的资产里。",
+      "onDevice": "这个视频是在你的电脑上制作的，在制作它的浏览器的素材库里。",
       "noVideo": "这里没有完成的视频。如果助手是在你的电脑上合成的，它在那台电脑的 Fantasmai 文件夹里。",
       "pictures": "图片",
       "openStory": "在故事中打开",
       "openingStory": "正在打开…",
       "openFile": "在新标签页中打开",
       "download": "下载",
-      "save": "保存到资产",
-      "saved": "已保存到资产",
-      "openAssets": "打开资产",
+      "save": "保存到素材库",
+      "saved": "已保存到素材库",
+      "openAssets": "打开素材库",
       "actionFailed": "没有成功，请重试。",
       "image": "图片 {{number}}",
       "askAssistant": "想修改的话，在对话里告诉你的助手。"
@@ -3400,7 +3400,7 @@
       "loading": "正在加载…",
       "state": {
         "writing": "正在编写方案。",
-        "stillWriting": "还在编写。可以关闭这个页面，方案会出现在首页。",
+        "stillWriting": "还在编写。可以关闭这个页面，方案会出现在“$t(cloud.shell.create)”。",
         "notWritten": "方案没有写成。已收取 {{credits}}。",
         "writingStopped": "方案完成前已停止。已收取 {{credits}}。",
         "plan": "这是方案，还没有开始制作。",
@@ -3647,8 +3647,6 @@
       "enough_other": "你有 {{credits}}，大约够做 {{count}} 个由缓慢移动的静态图片组成的短视频。",
       "cutClips": "从长视频中剪出片段",
       "starting": "正在开始…",
-      "videos": "你的视频",
-      "account": "保存在你的账户中，所有设备都能看到。",
       "row": {
         "asked": "在 {{where}} 中提出",
         "writing": "正在编写方案",
@@ -3664,7 +3662,6 @@
         "plan": "查看方案",
         "pictures": "查看"
       },
-      "editors": "或者自己一步步制作",
       "photos": {
         "add": "添加照片",
         "photo": "照片 {{number}}",
@@ -3690,7 +3687,8 @@
         "free": "没有撰写费用：你的文字会原样使用。",
         "request": "请用{{language}}写一个约{{seconds}}的短视频脚本。内容：\n{{about}}\n\n请严格按下面的格式回答，前后不要加任何内容：\n\n标题：视频标题\n\n镜头1\n画面：画面里有什么\n旁白：要说的话，一两句短句\n\n镜头2\n画面：画面里有什么\n旁白：要说的话\n\n后面以此类推。每个镜头约 5 秒，所有要说的话朗读出来不能超过{{seconds}}。"
       },
-      "own": "使用我自己的助手"
+      "own": "使用我自己的助手",
+      "examples": "看个例子"
     },
     "recipes": {
       "title": "配方",
@@ -3727,7 +3725,7 @@
       "changeIt": "把题材换成你自己的。",
       "notConnected": "你的助手还没有连接 Fantasmai？",
       "connect": "去连接",
-      "openClipping": "打开剪辑",
+      "openClipping": "从长视频剪片段",
       "clippingNote": "直接在浏览器里用，不需要助手。",
       "needsCloud": "这个配方需要 Fantasmai 账户和积分，不能用你自己的 API 密钥。",
       "needs": {
@@ -4017,6 +4015,81 @@
       "go": "前往该页面",
       "guide": "完整指南",
       "news": "新功能"
+    },
+    "shell": {
+      "create": "创作",
+      "profile": "我的",
+      "usage": "付款与用量",
+      "settings": "设置",
+      "advanced": "高级",
+      "addCredits": "补充积分",
+      "theme": {
+        "title": "浅色或深色",
+        "device": "跟随设备",
+        "light": "浅色",
+        "dark": "深色"
+      },
+      "making_other": "{{count}} 个制作中",
+      "waiting_other": "{{count}} 个等你答复"
+    },
+    "today": {
+      "needs": "等你答复",
+      "planned": "方案已写好。看看内容和价格。",
+      "pictures": "图片已完成。请决定是否继续。",
+      "waiting": "制作已暂停，需要你来继续。",
+      "more_other": "还有 {{count}} 个在项目里",
+      "making": "制作中",
+      "ready": "可以发布",
+      "watch": "观看",
+      "notNow": "暂不",
+      "lately": "最近",
+      "ideas": "今日灵感",
+      "use": "用这个点子",
+      "allIdeas": "全部点子",
+      "part": {
+        "writing": "正在编写方案",
+        "cast": "正在画角色",
+        "pictures": "图片 {{done}}/{{all}}",
+        "voice": "配音 {{done}}/{{all}}",
+        "clips": "AI 视频片段 {{done}}/{{all}}",
+        "joining": "正在合成"
+      }
+    },
+    "menuNotice": {
+      "text": "菜单变短了。{{what}}都在“项目”里，编辑器在“工具”里。",
+      "shorts_other": "{{count}} 个短视频",
+      "stories_other": "{{count}} 个故事",
+      "videos_other": "{{count}} 个长视频",
+      "canvases_other": "{{count}} 个画布",
+      "show": "去看看",
+      "ok": "好的"
+    },
+    "tools": {
+      "title": "工具",
+      "intro": "想自己一个镜头一个镜头地做时用。做过的内容都在“项目”里。",
+      "names": {
+        "shorts": "短视频编辑器",
+        "stories": "故事编辑器",
+        "clipping": "$t(cloud.clipping.title)",
+        "canvas": "$t(nav.canvas)",
+        "transcripts": "$t(cloud.transcripts.title)",
+        "create": "单张图片和片段",
+        "prompts": "$t(nav.prompts)"
+      },
+      "what": {
+        "shorts": "逐个镜头编写、配图、配音，做一条短视频。",
+        "stories": "做更长的视频：有多个场景，人物前后一致。",
+        "clipping": "从你已有的视频里剪出精彩片段，并加上字幕。",
+        "canvas": "自由摆放图片、片段和文字，并把它们连接起来。"
+      },
+      "latest": "最近：{{title}}",
+      "pin": "在顶栏显示“工具”"
+    },
+    "library": {
+      "here": "在这个浏览器里",
+      "account": "在我的账户里",
+      "hereNote_other": "{{count}} 个文件。除非备份，否则只保存在这里。",
+      "accountNote": "助手和手机制作的文件。"
     }
   },
   "agent": {
@@ -4143,7 +4216,7 @@
   },
   "canvasSideTabs": {
     "canvas": "画布",
-    "assets": "资产",
+    "assets": "素材库",
     "prompts": "提示词库",
     "resize": "调整左侧面板宽度"
   },
@@ -4503,7 +4576,7 @@
     "loading": "正在读取同步设置…"
   },
   "promptsUi": {
-    "saveAssetShort": "加入资产",
+    "saveAssetShort": "存到素材库",
     "content": "提示词内容",
     "created": "创建：{{date}}",
     "updated": "更新：{{date}}",
@@ -4512,7 +4585,7 @@
     "tags": "标签",
     "loadFailed": "获取提示词失败",
     "searchTitle": "按标题查询",
-    "savedToAssets": "已加入我的资产",
+    "savedToAssets": "已加入素材库",
     "coverFailed": "文本已加入，封面图片暂时无法保存。",
     "centerTitle": "提示词中心",
     "total_other": "当前共 {{count}} 条提示词",
@@ -4535,10 +4608,10 @@
   "referenceImages": {
     "limit": "参考图数量已达上限，请先移除参考图。",
     "addFailed": "参考图片暂时无法添加，请检查原图后重试。",
-    "addedToAssets_other": "已添加 {{count}} 张参考图，可在「我的资产 / 默认素材」查看",
+    "addedToAssets_other": "已添加 {{count}} 张参考图，可在「素材库 / 默认素材」查看",
     "saveFailed": "参考图片未能添加，请确认可以读取并保存文件。",
     "clipboardUnreadable": "剪切板里的图片无法读取，请点击 + 添加图片",
-    "pastedToAssets_other": "已读取 {{count}} 张参考图，可在「我的资产 / 默认素材」查看",
+    "pastedToAssets_other": "已读取 {{count}} 张参考图，可在「素材库 / 默认素材」查看",
     "pasted_other": "已读取 {{count}} 张参考图",
     "clipboardFailed": "剪切板图片未能添加，请确认可以读取并保存文件。"
   },
@@ -4654,7 +4727,7 @@
   },
   "syncDomains": {
     "canvas": "画布",
-    "assets": "我的资产",
+    "assets": "素材库",
     "imageWorkbench": "图片创作",
     "videoWorkbench": "视频创作",
     "audioWorkbench": "音频创作",

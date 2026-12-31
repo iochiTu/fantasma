@@ -88,16 +88,16 @@ export function newsOf(before: Video["status"] | undefined, now: Video["status"]
     return now === "done" ? "done" : now === "planned" || now === "waiting" || now === "failed" ? "needs" : undefined;
 }
 
-/** In a list, what the user should answer comes first; else the newest. A plan is waited for too. */
-/** The versions of a video as one: shown is the one that waits for an answer, else the newest. The list comes newest first and stays so. */
+/** The versions of a video as one: shown is the one that waits for an answer, else the newest that wasn't stopped and didn't fail, so that a finished video stays in sight. The list comes newest first and stays so. */
 export function asOne<V extends Pick<VideoSummary, "id" | "versionOf" | "status" | "createdAt">>(videos: readonly V[]): { shown: V; all: V[] }[] {
     const groups = new Map<string, V[]>();
     for (const video of videos) groups.set(video.versionOf ?? video.id, [...groups.get(video.versionOf ?? video.id) ?? [], video]);
     return [...groups.values()].map((all) => {
         const newest = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        return { shown: newest.find(needsAnswer) ?? newest[0]!, all };
+        return { shown: newest.find(needsAnswer) ?? newest.find(({ status }) => status !== "stopped" && status !== "failed") ?? newest[0]!, all };
     });
 }
+/** A plan is waited for too. */
 export const needsAnswer = ({ status }: Pick<VideoSummary, "status">): boolean => status === "planned" || status === "waiting";
 
 /** How many short videos of still pictures the credits are good for; rather too few than too many. */

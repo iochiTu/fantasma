@@ -17,13 +17,13 @@ export const navigationTools = [
     {
         slug: "clipping",
         label: "Clipping",
-        labelKey: "cloud.clipping.title",
+        labelKey: "nav.clipping",
         icon: Scissors,
     },
     {
         slug: "transcripts",
         label: "Transcripts",
-        labelKey: "cloud.transcripts.title",
+        labelKey: "nav.transcripts",
         icon: Captions,
     },
     ...(cloudEnabled ? [{

@@ -9,10 +9,12 @@
     "canvas": "キャンバス",
     "create": "つくる",
     "shorts": "ショート動画",
-    "assets": "アセット",
-    "prompts": "インスピレーション",
+    "assets": "ライブラリ",
+    "prompts": "プロンプト集",
     "openMenu": "ナビゲーションメニューを開く",
-    "menuTitle": "ナビゲーション"
+    "menuTitle": "ナビゲーション",
+    "clipping": "切り抜き",
+    "transcripts": "文字起こし"
   },
   "sidebar": {
     "collapse": "サイドバーを折りたたむ",
@@ -139,7 +141,7 @@
     "referencesFailed": "参照画像を「つくる」に取り込めませんでした。もう一度お試しください。",
     "assetTypeUnsupported": "ホームページで使えるのはテキストまたは画像のアセットのみです。",
     "assetSavedPartial": "テキストは追加しましたが、カバー画像を保存できませんでした。",
-    "assetSaved": "マイアセットに追加しました",
+    "assetSaved": "ライブラリに追加しました",
     "assetSaveFailed": "この項目を保存できませんでした。もう一度お試しください。",
     "promptCopied": "プロンプトをコピーしました",
     "title": "無限キャンバス",
@@ -182,7 +184,7 @@
     },
     "parameters": "生成の設定",
     "promptLibrary": "プロンプトライブラリ",
-    "myAssets": "マイアセット",
+    "myAssets": "ライブラリ",
     "stop": "停止",
     "generate": "生成",
     "expandEditor": "エディタを広げる",
@@ -240,10 +242,10 @@
       "video": "生成した動画",
       "audio": "生成した音声"
     },
-    "assetSaved": "マイアセットに追加しました",
+    "assetSaved": "ライブラリに追加しました",
     "assetChanged": "このアセットは変更されています。確認してもう一度お試しください。",
-    "imageSaveFailed": "画像をマイアセットに保存できませんでした。もう一度お試しください。",
-    "videoSaveFailed": "動画をマイアセットに保存できませんでした。もう一度お試しください。",
+    "imageSaveFailed": "画像をライブラリに保存できませんでした。もう一度お試しください。",
+    "videoSaveFailed": "動画をライブラリに保存できませんでした。もう一度お試しください。",
     "imageDownloadFailed": "画像をダウンロードできませんでした。もう一度お試しください。",
     "audioDownloadFailed": "音声をダウンロードできませんでした。もう一度お試しください。",
     "videoDownloadFailed": "動画をダウンロードできませんでした。もう一度お試しください。",
@@ -262,7 +264,7 @@
     "viewResult": "生成結果 {{index}} を表示",
     "reusePrompt": "プロンプトを再利用",
     "regenerate": "再生成",
-    "addToAssets": "アセットに追加",
+    "addToAssets": "ライブラリに追加",
     "addAsReference": "参照として使う",
     "interruptedImage": "ページが開き直されたため、この画像の結果を確認できません。",
     "interruptedVideo": "ページが開き直されたため、この生成の結果を確認できません。",
@@ -584,7 +586,7 @@
     "refresh": "今すぐ取得",
     "edit": "ソースを編集",
     "deleteTitle": "「{{name}}」を削除しますか？",
-    "deleteDescription": "ソースの設定が削除されます。すでにマイアセットに追加した項目には影響しません。",
+    "deleteDescription": "ソースの設定が削除されます。すでにライブラリに追加した項目には影響しません。",
     "deleteFailed": "ソースを削除できませんでした。もう一度お試しください。",
     "deleteSpaced": "削除",
     "editor": {
@@ -612,7 +614,7 @@
       "tags": "タグ",
       "actions": "操作",
       "details": "詳細",
-      "addToAssets": "マイアセットに追加",
+      "addToAssets": "ライブラリに追加",
       "empty": "プロンプトはまだありません",
       "fetching": "プロンプトを取得中",
       "pagination": "プロンプトのページ",
@@ -633,19 +635,19 @@
     "cleaned_other": "未使用のファイル {{count}} 件を整理し、{{size}} を解放しました。",
     "nothingToClean": "整理が必要なファイルはありません。",
     "cleanFailed": "未使用のファイルを整理できませんでした。しばらくしてからもう一度お試しください。",
-    "assets": "アセット",
+    "assets": "ライブラリ",
     "other": "その他",
     "contentSize": "コンテンツのサイズ",
     "used": "使用中",
     "available": "空き",
     "calculating": "ストレージの使用量を計算中",
-    "assetUsage": "アセットの使用量",
+    "assetUsage": "ライブラリの使用量",
     "openFolder": "保存先フォルダを開く",
     "cleanQuestion": "未使用のファイルを整理しますか？",
     "cleanDescription": "どのキャンバス、アセット、生成記録、チャット、プラグインにも使われていない画像、音声、動画が削除されます。削除したコンテンツの取り消し履歴では、それらのファイルを復元できなくなる場合があります。",
     "clean": "未使用のファイルを整理",
     "refresh": "更新",
-    "chartLabel": "アセット {{assets}}（{{assetPercent}}）、その他 {{other}}（{{otherPercent}}）"
+    "chartLabel": "ライブラリ {{assets}}（{{assetPercent}}）、その他 {{other}}（{{otherPercent}}）"
   },
   "externalAgent": {
     "connected": "エージェントの接続準備ができました",
@@ -773,25 +775,25 @@
     "folderDeleted": "フォルダを削除しました",
     "textCopied": "テキストをコピーしました",
     "downloadFailed": "ダウンロードに失敗しました。しばらくしてからもう一度お試しください。",
-    "imported_other": "{{count}} 件のアセットをインポートしました",
+    "imported_other": "{{count}} 件のファイルをインポートしました",
     "mediaOnly": "画像、動画、音声ファイルのみ対応しています",
-    "saveFailed": "アセットを保存できませんでした。もう一度お試しください。",
-    "selectFirst": "先にアセットを選択してください",
-    "exportFileName": "マイアセット.zip",
-    "exportFailed": "一部のアセットをエクスポートできませんでした。元のファイルを確認して、もう一度お試しください。",
-    "importInvalid": "インポートに失敗しました。有効なアセットアーカイブを選んでください。",
-    "importSaveFailed": "アセットを保存できませんでした。同じアーカイブをもう一度選んで再試行してください。",
-    "deleted": "アセットを削除しました",
+    "saveFailed": "ファイルを保存できませんでした。もう一度お試しください。",
+    "selectFirst": "先にファイルを選択してください",
+    "exportFileName": "ライブラリ.zip",
+    "exportFailed": "一部のファイルをエクスポートできませんでした。元のファイルを確認して、もう一度お試しください。",
+    "importInvalid": "インポートに失敗しました。有効なファイルアーカイブを選んでください。",
+    "importSaveFailed": "ファイルを保存できませんでした。同じアーカイブをもう一度選んで再試行してください。",
+    "deleted": "ファイルを削除しました",
     "deleteNotSaved": "削除を保存できませんでした。もう一度お試しください。",
-    "deletedMany_other": "{{count}} 件のアセットを削除しました",
+    "deletedMany_other": "{{count}} 件のファイルを削除しました",
     "view": "表示",
     "moveTo": "移動先…",
     "copyText": "テキストをコピー",
     "newFolder": "新しいフォルダ",
-    "import": "アセットをインポート",
+    "import": "ファイルをインポート",
     "deleteFolder": "フォルダを削除",
-    "search": "アセット名を検索",
-    "kind": "アセットの種類",
+    "search": "ファイル名を検索",
+    "kind": "ファイルの種類",
     "kindFilter": {
       "all": "すべての種類",
       "folder": "フォルダ",
@@ -810,23 +812,23 @@
     "selectedCount_other": "{{count}} 件を選択中",
     "deselectAll": "すべて選択解除",
     "selectAll": "すべて選択",
-    "export": "アセットをエクスポート",
-    "noAssetsFound": "アセットが見つかりません",
+    "export": "ファイルをエクスポート",
+    "noAssetsFound": "ファイルが見つかりません",
     "noFoldersFound": "フォルダが見つかりません",
-    "empty": "アセットはまだありません。ファイルをアップロードするか、フォルダを作成して始めましょう。",
-    "emptyFolder": "このフォルダにはまだアセットがありません",
+    "empty": "ファイルはまだありません。ファイルをアップロードするか、フォルダを作成して始めましょう。",
+    "emptyFolder": "このフォルダにはまだファイルがありません",
     "total_other": "{{count}} 件",
     "allShown_other": "全 {{count}} 件を表示中",
     "renameFolder": "フォルダの名前を変更",
     "deleteFolderQuestion": "「{{name}}」を削除しますか？ ファイルやサブフォルダが残っているフォルダは削除できません。",
-    "deleteAsset": "アセットを削除",
-    "deleteAssetQuestion": "「{{title}}」を削除しますか？ マイアセットから削除されます。",
-    "deleteSelected": "選択したアセットを削除",
-    "deleteSelectedQuestion_other": "選択した {{count}} 件のアセットを削除しますか？ マイアセットから削除されます。",
+    "deleteAsset": "ファイルを削除",
+    "deleteAssetQuestion": "「{{title}}」を削除しますか？ ライブラリから削除されます。",
+    "deleteSelected": "選択したファイルを削除",
+    "deleteSelectedQuestion_other": "選択した {{count}} 件のファイルを削除しますか？ ライブラリから削除されます。",
     "openFolder": "{{name}} を開く",
     "items_other": "{{count}} 件",
     "deselect": "選択解除",
-    "selectAsset": "アセットを選択",
+    "selectAsset": "ファイルを選択",
     "actionsFor": "{{title}} の操作",
     "audioFile": "音声ファイル",
     "noCover": "カバーなし",
@@ -840,7 +842,7 @@
       "nameRequired": "フォルダ名を入力してください。",
       "cycle": "フォルダをそれ自身やそのサブフォルダに移動することはできません。",
       "missing": "移動先のフォルダはもう存在しません。更新してもう一度お試しください。",
-      "default": "既定のアセットフォルダは削除できません。",
+      "default": "既定のファイルフォルダは削除できません。",
       "failed": "フォルダの操作に失敗しました。もう一度お試しください。"
     },
     "folderNameRequired": "フォルダ名を入力してください",
@@ -851,31 +853,31 @@
     "up": "1 つ上へ",
     "moveSpaced": "移動",
     "moveNamedTo": "「{{name}}」の移動先：",
-    "moveSelectedTo_other": "選択した {{count}} 件のアセットの移動先：",
+    "moveSelectedTo_other": "選択した {{count}} 件のファイルの移動先：",
     "root": "ルート",
-    "allAssets": "すべてのアセット",
+    "allAssets": "すべてのファイル",
     "noSubfolders": "サブフォルダはありません。項目は現在の場所に移動されます。",
     "titleRequired": "タイトルを入力してください",
-    "changedClose": "このアセットは変更されています。閉じてもう一度お試しください。",
-    "updated": "アセットを更新しました",
-    "editAsset": "アセットを編集",
+    "changedClose": "このファイルは変更されています。閉じてもう一度お試しください。",
+    "updated": "ファイルを更新しました",
+    "editAsset": "ファイルを編集",
     "title": "タイトル",
     "textContent": "テキストの内容",
     "noPreview": "プレビューなし",
     "picker": {
-      "title": "アセットを選択",
+      "title": "ファイルを選択",
       "insert": "挿入",
-      "search": "アセットを検索",
-      "emptyFolder": "このフォルダにはアセットがありません"
+      "search": "ファイルを検索",
+      "emptyFolder": "このフォルダにはファイルがありません"
     },
     "side": {
-      "adding": "アセットを追加中…",
-      "added_other": "{{count}} 件のアセットを追加しました",
-      "removed": "アセットを削除しました",
-      "empty": "アセットはまだありません",
+      "adding": "ファイルを追加中…",
+      "added_other": "{{count}} 件のファイルを追加しました",
+      "removed": "ファイルを削除しました",
+      "empty": "ファイルはまだありません",
       "insert": "キャンバスに挿入",
-      "remove": "アセットを削除",
-      "removeQuestion": "このアセットを削除しますか？",
+      "remove": "ファイルを削除",
+      "removeQuestion": "このファイルを削除しますか？",
       "removeAction": "削除"
     }
   },
@@ -1007,7 +1009,7 @@
     "info": "情報",
     "removeTitle": "ノードを削除",
     "retryTitle": "再生成",
-    "saveAssetTitle": "マイアセットに追加",
+    "saveAssetTitle": "ライブラリに追加",
     "saveAsset": "アセットを保存",
     "downloadImage": "画像をダウンロード",
     "downloadAudio": "音声をダウンロード",
@@ -1691,7 +1693,7 @@
         "source": "エージェント",
         "untitled": "エージェントの動画",
         "done": "「{{title}}」ができました。エージェントのためにこのブラウザでつくりました。",
-        "open": "アセットを開く",
+        "open": "ライブラリを開く",
         "progress": "ここでレンダリング中 {{percent}}%"
       }
     },
@@ -1754,21 +1756,21 @@
       "cannotTitle": "できないこと"
     },
     "cloudSync": {
-      "sectionTitle": "クラウド：モバイル・AI エージェント",
-      "sectionHint": "モバイルや Codex / Claude で作成したストーリーがここに自動表示されます。Web から同期するとどの端末でも続きから編集できます。",
+      "sectionTitle": "スマートフォンとアシスタントから",
+      "sectionHint": "スマートフォンやアシスタントで作ったものがここに並びます。ストーリーをアカウントにコピーすると、そちらで続けられます。",
       "homeTitle": "モバイル・AI エージェントから",
-      "syncToCloud": "クラウドに同期",
-      "syncing": "同期中…",
-      "syncedBadge": "同期済み",
-      "cloudOnlyBadge": "クラウド",
-      "updatedInCloudBadge": "クラウドに更新あり",
-      "pullFromCloud": "最新を取得",
+      "syncToCloud": "アカウントにコピー",
+      "syncing": "コピー中…",
+      "syncedBadge": "アカウントにあり",
+      "cloudOnlyBadge": "アカウントのみ",
+      "updatedInCloudBadge": "アカウントの方が新しい",
+      "pullFromCloud": "新しい方を取り込む",
       "openInStories": "ストーリーを開く",
       "openInShorts": "ショートで編集",
-      "syncedToast": "クラウドに同期しました — モバイルや AI エージェント（MCP）から利用できます。",
-      "pulledToast": "クラウドから最新を取り込みました。",
-      "syncFailed": "クラウドとの同期に失敗しました。",
-      "empty": "クラウドにストーリーがまだありません。モバイルまたは Codex / Claude MCP で作成するか、「クラウドに同期」を押してください。"
+      "syncedToast": "コピーしました。スマートフォンやアシスタントからも開けます。",
+      "pulledToast": "アカウントの新しい方を取り込みました。",
+      "syncFailed": "コピーできませんでした。もう一度お試しください。",
+      "empty": "まだありません。スマートフォンで作るか、アシスタントに頼むか、このブラウザからコピーしてください。"
     },
     "stories": {
       "title": "ストーリー",
@@ -1919,7 +1921,7 @@
         "continues": "前のショットから続く",
         "ownClipHint": "自分の動画も使えます。撮影した動画や、コードで作ったクリップ（Remotion、three.js、Blender）を選べます。無料で、キーフレームは不要です。",
         "ownClip": "クリップをアップロード",
-        "ownClipLibrary": "アセットから選ぶ",
+        "ownClipLibrary": "ライブラリから選ぶ",
         "ownClipVideoOnly": "動画を選んでください。"
       },
       "timeline": {
@@ -2089,7 +2091,7 @@
       "notPersisted": "空き容量が少なくなると、ブラウザが作品を削除することがあります。",
       "exportTitle": "バックアップ",
       "exportCanvases": "キャンバスをエクスポート",
-      "exportLibrary": "アセットをエクスポート",
+      "exportLibrary": "ライブラリを書き出す",
       "exportStories": "ストーリーをエクスポート",
       "exportHint": "それぞれ別の.zipファイルとしてダウンロードされます。",
       "exportFailed": "エクスポートできませんでした。もう一度お試しください。",
@@ -2123,7 +2125,7 @@
       "removing": "削除しています…"
     },
     "shorts": {
-      "title": "ショート動画スタジオ",
+      "title": "$t(cloud.tools.names.shorts)",
       "subtitle": "トピックやキーワードから、台本・AI映像・ナレーション・BGM・スタイル付き字幕まで自動でショート動画を生成します。",
       "source": "ショート動画",
       "defaultTitle": "無題のショート動画",
@@ -2153,8 +2155,8 @@
       },
       "easy": {
         "modeSwitchLabel": "スタジオ表示",
-        "modeEasy": "かんたん",
-        "modePro": "Pro スタジオ",
+        "modeEasy": "シンプル",
+        "modePro": "すべて",
         "subtitle": "1 文のアイデアから、TikTok・Reels 向けのショート動画やドラマを 3 ステップで完成させます。",
         "stepsLabel": "作成ステップ",
         "step1": "1. アイデアとスタイル",
@@ -2163,7 +2165,7 @@
         "ideaTitle": "どんな動画にしますか？",
         "ideaHint": "短いアイデアを入力するか、下の例やテンプレートから選んでください。",
         "lookTitle": "比率・スタイル・字幕",
-        "lookHint": "最適なモデルは自動で選ばれます。あとから Pro スタジオで細かく調整することもできます。",
+        "lookHint": "最適なモデルは自動で選ばれます。あとから「すべて」で細かく変えられます。",
         "captionStyleLabel": "字幕スタイル",
         "caption_viral": "バズポップ",
         "caption_karaoke": "カラオケ",
@@ -2196,7 +2198,7 @@
         "defaultHashtags": "#shorts #reels #tiktok #ショートドラマ",
         "backToScript": "台本に戻る",
         "useWithAgent": "Codex / Claude で使う",
-        "openProStudio": "Pro スタジオで微調整",
+        "openProStudio": "細かく変える",
         "newVideo": "新しい動画"
       },
       "cast": {
@@ -2235,7 +2237,7 @@
         "outfit": "衣装"
       },
       "sheet": {
-        "hint": "説明文や写真から正面・斜め・側面の設定画を生成し、素材に保存します。",
+        "hint": "説明文や写真から正面・斜め・側面の設定画を生成し、ライブラリに保存します。",
         "use": "参考画像に追加",
         "unsupported": "16:9と選択した参考画像に対応する画像モデルを選んでください。"
       },
@@ -2303,7 +2305,7 @@
         "volume": "効果音の音量",
         "outside": "動画の終了後に始まるため、開始位置を前に移動してください。",
         "add": "再生位置に音声を追加",
-        "empty": "先に素材に音声を追加してください",
+        "empty": "先にライブラリに音声を追加してください",
         "link": "ショットに合わせる"
       },
       "templates": {
@@ -2442,7 +2444,7 @@
         "extendHint": "トリミング後の最終フレームから新しいショットを生成します。確認してからこのクリップの直後に挿入できます。",
         "channel": "自分の API キーを使うモードで、Vidu 動画スクリプトを使うモデルと公開オブジェクトストレージを設定してください。",
         "voice": "先に音声を有効にして、このショットのナレーションを生成してください。",
-        "saved": "素材に保存しました。閉じると絵コンテは変更されません。",
+        "saved": "ライブラリに保存しました。閉じると絵コンテは変更されません。",
         "insert": "続きを挿入",
         "prompt": "次の動きとカメラワークを説明してください。"
       },
@@ -2510,7 +2512,7 @@
         "selectOne": "アスペクト比を 1 つ以上選択してください。",
         "ownKeyNote": "ブラウザ内でローカルレンダリングされるためクレジットはかかりません。",
         "start_other": "{{count}} 種類を書き出す",
-        "finishedToast": "{{count}} 種類の動画を素材に書き出しました。"
+        "finishedToast": "{{count}} 種類の動画をライブラリに書き出しました。"
       },
       "batch": {
         "button": "一括・配信",
@@ -2652,11 +2654,11 @@
         "blankButton": "空のカットを追加",
         "styleManualHint": "各カットの映像プロンプトに追加されます。",
         "replaceTitle": "現在のカットを置き換えますか？",
-        "replaceBody_other": "このショートにはすでに {{count}} カットあります。置き換えるとテキスト・映像・音声が外れます。ファイルはアセットに残ります。",
+        "replaceBody_other": "このショートにはすでに {{count}} カットあります。置き換えるとテキスト・映像・音声が外れます。ファイルはライブラリに残ります。",
         "replaceAction": "カットを置き換える",
         "appendAction": "末尾に追加",
         "redraftTitle": "AIに新しい台本を書かせますか？",
-        "redraftBody_other": "現在の {{count}} カットが、テキスト・映像・音声ごと新しい台本に置き換わります。ファイルはアセットに残ります。",
+        "redraftBody_other": "現在の {{count}} カットが、テキスト・映像・音声ごと新しい台本に置き換わります。ファイルはライブラリに残ります。",
         "topicReplaceTitle": "トピックを置き換えますか？",
         "topicReplaceBody": "入力した「{{current}}」を「{{topic}}」に置き換えますか？",
         "topicReplaceAction": "トピックを置き換える"
@@ -2665,7 +2667,7 @@
         "title": "カット一覧",
         "hint": "映像プロンプト・字幕・長さを編集したり、アセットから素材を差し替えたりできます。",
         "videoTitleLabel": "動画タイトル",
-        "videoTitlePlaceholder": "アセットや書き出し時に表示されるタイトル",
+        "videoTitlePlaceholder": "ライブラリや書き出し時に表示されるタイトル",
         "empty": "まだカットがありません。「台本を作成」を押すか手動で追加してください。",
         "shotNumber": "カット {{number}}",
         "kind_video": "動画",
@@ -2789,7 +2791,7 @@
         "invalid": "フック案を生成できませんでした。もう一度お試しください。"
       },
       "tiktok": {
-        "postButton": "TikTok に投稿",
+        "postButton": "動画を保存してTikTokを開く",
         "openedToast": "投稿文をコピーし MP4 を保存しました — TikTok Studio の下書きにアップロードして貼り付けてください。",
         "sharedToast": "投稿文をコピーして TikTok へ共有しました。"
       },
@@ -2826,8 +2828,8 @@
         "gridGuide": "TikTok 3:4 グリッド切り抜きガイド",
         "gridGuideHint": "点線枠内に文字を収めるとプロフィール一覧で見切れません。",
         "downloadPng": "PNG をダウンロード",
-        "saveAsset": "アセットに保存",
-        "savedToast": "カバー画像をアセットに保存しました。"
+        "saveAsset": "ライブラリに保存",
+        "savedToast": "カバー画像をライブラリに保存しました。"
       },
       "season": {
         "button": "原作 → 連続シリーズ",
@@ -2900,17 +2902,17 @@
         "empty": "書き出されたショート動画がここに表示されます。",
         "renderNow": "現在のカットで書き出し",
         "rerender": "再書き出し",
-        "openAssets": "アセットを開く",
+        "openAssets": "ライブラリを開く",
         "via_browser": "ブラウザ書き出し",
         "via_mcp-server": "サーバー書き出し",
-        "finishedToast": "ショート動画を書き出してアセットに保存しました"
+        "finishedToast": "ショート動画を書き出してライブラリに保存しました"
       },
       "history": {
         "title": "最近のショート",
         "empty": "このブラウザに保存されたショート動画はまだありません。",
         "delete": "ショートを削除",
         "deleteTitle": "このショートを削除しますか？",
-        "deleteBody": "リストから「{{title}}」を削除しますか？アセット内のクリップは残ります。"
+        "deleteBody": "リストから「{{title}}」を削除しますか？ライブラリ内のクリップは残ります。"
       },
       "errors": {
         "topicRequired": "先にトピックまたはキーワードを入力してください。",
@@ -2926,11 +2928,10 @@
         "shotEmpty": "カット {{number}} が空です。ナレーションか映像プロンプトを入力するか、削除してください。"
       },
       "feed": {
-        "title": "トピックとニュース",
+        "title": "$t(cloud.today.allIdeas)",
         "hint": "Fantasmai が選んだ話題です。クリックするとトピックになります。",
         "refresh": "新しい項目を確認",
         "hide": "トピックとニュースを隠す",
-        "openSidebar": "トピックとニュースを表示",
         "failed": "トピックとニュースを読み込めませんでした。",
         "empty": "今は何もありません。新しいトピック、ニュース、アイデアはここに表示されます。",
         "filter": "表示",
@@ -2951,7 +2952,6 @@
       }
     },
     "files": {
-      "manage": "クラウドストレージ…",
       "load": "ファイルを読み込めませんでした。",
       "empty": "アカウントに保存されているファイルはありません。",
       "more": "さらに表示",
@@ -2969,14 +2969,14 @@
       "noticeAction": "ファイルを見る"
     },
     "transcripts": {
-      "title": "文字起こし",
+      "title": "話した内容を文字に",
       "subtitle": "動画や録音で話されている内容を、一文ずつテキストにします。",
       "new": "新しい文字起こし",
       "yours": "文字起こし一覧",
       "notFound": "この文字起こしはこのブラウザーにありません。削除された可能性があります。",
       "drop": "動画または音声ファイルをここにドロップ",
       "choose": "ファイルを選択",
-      "fromAssets": "アセットから選択",
+      "fromAssets": "ライブラリから選択",
       "private": "無料です。処理はお使いのコンピューターで行われ、ファイルはアップロードされません。",
       "language": "話されている言語",
       "detect": "自動で検出",
@@ -3022,7 +3022,7 @@
       }
     },
     "clipping": {
-      "title": "切り抜き",
+      "title": "長い動画からクリップ",
       "subtitle": "長い動画から字幕付きの短いクリップを作ります。",
       "new": "新しい動画",
       "yours": "あなたの動画",
@@ -3051,7 +3051,7 @@
       "empty": "クリップはまだありません。見どころを探すか、プレビューの下から自分で追加してください。",
       "check": "提案や字幕には間違いがあることがあります。投稿する前に各クリップを確認してください。文をクリックすると字幕を直せます。",
       "deleteTitle": "この動画のクリップを削除しますか？",
-      "deleteBody": "{{name}} のクリップと文字起こしをこのブラウザから削除します。元の動画と、アセットにある完成したクリップは残ります。",
+      "deleteBody": "{{name}} のクリップと文字起こしをこのブラウザから削除します。元の動画と、ライブラリにある完成したクリップは残ります。",
       "count": "クリップの数",
       "upTo": "最大 {{count}} 本",
       "length": "長さ",
@@ -3067,7 +3067,7 @@
       "findFailed": "提案を取得できませんでした。もう一度試すか、設定で別のテキストモデルを選んでください。",
       "againTitle": "提案を置き換えますか？",
       "againBody_other": "変更していない提案 {{count}} 件を置き換えます。編集または書き出したクリップは残ります。",
-      "buyCredits": "クレジットを購入",
+      "buyCredits": "クレジットを追加",
       "shape": "形",
       "captions": "字幕",
       "resolution": "画質",
@@ -3126,7 +3126,7 @@
       "fromLater": "開始を 1 文遅らせる",
       "toEarlier": "終了を 1 文早める",
       "toLater": "終了を 1 文遅らせる",
-      "inAssets": "アセットを見る",
+      "inAssets": "ライブラリを見る",
       "post": "投稿する",
       "postTitle": "このクリップを投稿",
       "postHint": "自分でアップロードする場合は、文章がコピーされ、動画がダウンロードされ、アップロード画面（スマートフォンではアプリ）が開きます。あなたが投稿を押すまで、何も投稿されません。",
@@ -3137,7 +3137,7 @@
       "exporting": "{{total}} 本中 {{number}} 本目を作成中：{{percent}}",
       "exportingOther": "別の動画のクリップを作成中：{{percent}}",
       "improving": "{{total}} 本中 {{number}} 本目を聞き直し中：{{percent}}",
-      "exported_other": "{{count}} 本のクリップをアセットに保存しました。",
+      "exported_other": "{{count}} 本のクリップをライブラリに保存しました。",
       "exportCost": "{{credits}}かかります。このパソコンで作成します。",
       "exportFree": "無料。このパソコンで作成します。",
       "exportFailed": "クリップを作成できませんでした。ほかのタブやアプリを閉じてから、もう一度お試しください。",
@@ -3165,7 +3165,7 @@
         },
         "cost": "約 {{credits}} かかります。説明文は AI モデルに送信されます。",
         "sends": "説明文は AI モデルに送信されます。",
-        "noModel": "設定でモデルを選ぶか、アセットのファイルを使ってください。",
+        "noModel": "設定でモデルを選ぶか、ライブラリのファイルを使ってください。",
         "failed": "作成できませんでした。もう一度試すか、説明文を変えてください。",
         "pictureOnly": "画像か動画を選んでください。",
         "current": "このセリフに重ねている映像",
@@ -3302,16 +3302,16 @@
       "making": "作成中です。このページは自動で更新されます。",
       "failed": "作成できませんでした。失敗した分は請求されていません。",
       "canceled": "停止されました。",
-      "onDevice": "この動画はあなたのコンピューターで作成されました。作成したブラウザのアセットにあります。",
+      "onDevice": "この動画はあなたのコンピューターで作成されました。作成したブラウザのライブラリにあります。",
       "noVideo": "ここには完成した動画がありません。アシスタントがコンピューターで仕上げた場合は、そのコンピューターの Fantasmai フォルダにあります。",
       "pictures": "画像",
       "openStory": "ストーリーで開く",
       "openingStory": "開いています…",
       "openFile": "新しいタブで開く",
       "download": "ダウンロード",
-      "save": "アセットに保存",
-      "saved": "アセットに保存しました",
-      "openAssets": "アセットを開く",
+      "save": "ライブラリに保存",
+      "saved": "ライブラリに保存しました",
+      "openAssets": "ライブラリを開く",
       "actionFailed": "うまくいきませんでした。もう一度お試しください。",
       "image": "画像 {{number}}",
       "askAssistant": "変更したいときは、チャットでアシスタントに伝えてください。"
@@ -3400,7 +3400,7 @@
       "loading": "読み込み中…",
       "state": {
         "writing": "プランを書いています。",
-        "stillWriting": "まだ書いています。このページを閉じても大丈夫です。プランはホームに届きます。",
+        "stillWriting": "まだ書いています。このページを閉じても大丈夫です。プランは「$t(cloud.shell.create)」に届きます。",
         "notWritten": "プランを書けませんでした。料金は {{credits}} です。",
         "writingStopped": "プランができる前に停止しました。料金は {{credits}} です。",
         "plan": "これがプランです。まだ何も作っていません。",
@@ -3647,8 +3647,6 @@
       "enough_other": "残高は {{credits}}。ゆっくり動く静止画のショート動画なら約 {{count}} 本分です。",
       "cutClips": "長い動画からクリップを切り出す",
       "starting": "開始しています…",
-      "videos": "あなたの動画",
-      "account": "アカウントに保存され、どの端末でも見られます。",
       "row": {
         "asked": "{{where}}で依頼",
         "writing": "プランを作成中",
@@ -3664,7 +3662,6 @@
         "plan": "プランを見る",
         "pictures": "見る"
       },
-      "editors": "自分で一歩ずつ作る",
       "photos": {
         "add": "写真を追加",
         "photo": "写真 {{number}}",
@@ -3690,7 +3687,8 @@
         "free": "執筆の料金はかかりません。あなたの言葉をそのまま使います。",
         "request": "約{{seconds}}の短い動画の台本を、{{language}}で書いてください。内容：\n{{about}}\n\n前後に何も付けず、次の形のとおりに答えてください。\n\nタイトル：題名\n\nショット1\n映像：画面に見えるもの\nナレーション：話す言葉。短い文を1つか2つ\n\nショット2\n映像：画面に見えるもの\nナレーション：話す言葉\n\n同じ形で続けてください。1つのショットは約5秒です。話す言葉は全部で、声に出して読んで{{seconds}}に収まるようにしてください。"
       },
-      "own": "自分のアシスタントを使う"
+      "own": "自分のアシスタントを使う",
+      "examples": "例を見る"
     },
     "recipes": {
       "title": "レシピ",
@@ -3727,7 +3725,7 @@
       "changeIt": "題材はあなたのものに変えてください。",
       "notConnected": "アシスタントをまだ Fantasmai に接続していませんか？",
       "connect": "接続する",
-      "openClipping": "切り抜きを開く",
+      "openClipping": "長い動画からクリップを切り出す",
       "clippingNote": "アシスタントなしで、このブラウザーで使えます。",
       "needsCloud": "このレシピには Fantasmai のアカウントとクレジットが必要です。ご自身の API キーでは使えません。",
       "needs": {
@@ -4017,6 +4015,81 @@
       "go": "このページへ",
       "guide": "詳しいガイド",
       "news": "新着情報"
+    },
+    "shell": {
+      "create": "つくる",
+      "profile": "プロフィール",
+      "usage": "支払いと利用状況",
+      "settings": "設定",
+      "advanced": "詳細",
+      "addCredits": "クレジットを追加",
+      "theme": {
+        "title": "明るさ",
+        "device": "端末に合わせる",
+        "light": "ライト",
+        "dark": "ダーク"
+      },
+      "making_other": "{{count}} 件を作成中",
+      "waiting_other": "{{count}} 件が返事を待っています"
+    },
+    "today": {
+      "needs": "返事を待っています",
+      "planned": "プランができました。内容と料金を見てください。",
+      "pictures": "画像ができました。続けるかどうかを決めてください。",
+      "waiting": "途中で止まっています。続けるにはあなたの確認が必要です。",
+      "more_other": "ほか {{count}} 件はプロジェクトにあります",
+      "making": "作成中",
+      "ready": "投稿できます",
+      "watch": "見る",
+      "notNow": "今はしない",
+      "lately": "最近",
+      "ideas": "今日のアイデア",
+      "use": "このアイデアを使う",
+      "allIdeas": "すべてのアイデア",
+      "part": {
+        "writing": "プランを書いています",
+        "cast": "登場人物を描いています",
+        "pictures": "画像 {{done}}/{{all}}",
+        "voice": "音声 {{done}}/{{all}}",
+        "clips": "AI動画 {{done}}/{{all}}",
+        "joining": "つなげています"
+      }
+    },
+    "menuNotice": {
+      "text": "メニューが短くなりました。{{what}}は「プロジェクト」に、エディターは「ツール」にあります。",
+      "shorts_other": "ショート {{count}} 件",
+      "stories_other": "ストーリー {{count}} 件",
+      "videos_other": "長い動画 {{count}} 件",
+      "canvases_other": "キャンバス {{count}} 件",
+      "show": "見る",
+      "ok": "OK"
+    },
+    "tools": {
+      "title": "ツール",
+      "intro": "ショットごとに自分で作るときに使います。作ったものはすべて「プロジェクト」にあります。",
+      "names": {
+        "shorts": "ショート動画エディター",
+        "stories": "ストーリーエディター",
+        "clipping": "$t(cloud.clipping.title)",
+        "canvas": "$t(nav.canvas)",
+        "transcripts": "$t(cloud.transcripts.title)",
+        "create": "画像・クリップ単品",
+        "prompts": "$t(nav.prompts)"
+      },
+      "what": {
+        "shorts": "短い動画の言葉、画像、声をショットごとに作ります。",
+        "stories": "場面があり、登場人物が変わらない長めの動画を作ります。",
+        "clipping": "手持ちの動画の見どころを、字幕つきで切り出します。",
+        "canvas": "画像やクリップ、文字を自由に並べてつなげます。"
+      },
+      "latest": "最新: {{title}}",
+      "pin": "上のバーに「ツール」を表示する"
+    },
+    "library": {
+      "here": "このブラウザ",
+      "account": "マイアカウント",
+      "hereNote_other": "{{count}} 件のファイル。バックアップしない限り、ここにしかありません。",
+      "accountNote": "アシスタントやスマートフォンで作ったファイルです。"
     }
   },
   "agent": {
@@ -4143,7 +4216,7 @@
   },
   "canvasSideTabs": {
     "canvas": "キャンバス",
-    "assets": "アセット",
+    "assets": "ライブラリ",
     "prompts": "プロンプトライブラリ",
     "resize": "左パネルのサイズを変更"
   },
@@ -4503,7 +4576,7 @@
     "loading": "同期の設定を読み込み中…"
   },
   "promptsUi": {
-    "saveAssetShort": "アセットに保存",
+    "saveAssetShort": "ライブラリに保存",
     "content": "プロンプトの内容",
     "created": "{{date}} に作成",
     "updated": "{{date}} に更新",
@@ -4512,7 +4585,7 @@
     "tags": "タグ",
     "loadFailed": "プロンプトを読み込めませんでした",
     "searchTitle": "タイトルで検索",
-    "savedToAssets": "マイアセットに追加しました",
+    "savedToAssets": "ライブラリに追加しました",
     "coverFailed": "テキストは追加しましたが、カバー画像を保存できませんでした。",
     "centerTitle": "プロンプトセンター",
     "total_other": "{{count}} 件のプロンプト",
@@ -4535,10 +4608,10 @@
   "referenceImages": {
     "limit": "参照画像の上限に達しました。先に 1 枚削除してください。",
     "addFailed": "参照画像を追加できませんでした。元の画像を確認して、もう一度お試しください。",
-    "addedToAssets_other": "{{count}} 枚の参照画像を追加しました。「マイアセット / 既定」にあります。",
+    "addedToAssets_other": "{{count}} 枚の参照画像を追加しました。「ライブラリ / 既定」にあります。",
     "saveFailed": "参照画像を追加できませんでした。ファイルを読み込み・保存できることを確認してください。",
     "clipboardUnreadable": "クリップボードの画像を読み込めません。+ をクリックして画像を追加してください。",
-    "pastedToAssets_other": "{{count}} 枚の参照画像を貼り付けました。「マイアセット / 既定」にあります。",
+    "pastedToAssets_other": "{{count}} 枚の参照画像を貼り付けました。「ライブラリ / 既定」にあります。",
     "pasted_other": "{{count}} 枚の参照画像を貼り付けました",
     "clipboardFailed": "貼り付けた画像を追加できませんでした。ファイルを読み込み・保存できることを確認してください。"
   },
@@ -4654,7 +4727,7 @@
   },
   "syncDomains": {
     "canvas": "キャンバス",
-    "assets": "マイアセット",
+    "assets": "ライブラリ",
     "imageWorkbench": "画像の作成",
     "videoWorkbench": "動画の作成",
     "audioWorkbench": "音声の作成",
@@ -4782,7 +4855,7 @@
       "agentRecords": "エージェントの記録",
       "chats": "アシスタントのメッセージ",
       "promptCache": "プロンプトのキャッシュ",
-      "library": "アセットライブラリ",
+      "library": "ライブラリ",
       "scripts": "呼び出しスクリプト",
       "pluginPackages": "インストール済みのプラグイン",
       "pluginData": "プラグインのデータ",

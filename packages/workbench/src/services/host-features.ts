@@ -61,6 +61,8 @@ export type HostFeatures = {
     sidebarTopAction?: ComponentType<{ collapsed: boolean; folded: boolean }>;
     sidebarSection?: ComponentType;
     rightSidebar?: ComponentType;
+    /** What is around every page but an open canvas, in place of the sidebar and top bar. `children` is where the page goes. */
+    shell?: ComponentType<{ children: ReactNode }>;
     homeHero?: HostHomeHero;
     homeModes?: readonly HostHomeMode[];
     defaultHomeMode?: string;

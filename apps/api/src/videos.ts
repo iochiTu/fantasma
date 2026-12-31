@@ -1,7 +1,7 @@
 import {
-    MAX_WAIT_SEC, VIDEO_LOOKS, changeVideoRequestSchema, chooseClips, clipsToMake, createVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
+    LISTED_FRAMES, LISTED_WITH_FRAMES, MAX_WAIT_SEC, VIDEO_LOOKS, changeVideoRequestSchema, chooseClips, clipsToMake, createVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
     storyImageModel, storySpeechModel, storyVideoModel, updateVideoSchema, voicesToMake,
-    type ModelCatalogEntry, type ProductionPlan, type Shot, type StoryRecord, type Video, type VideoShot, type VideosResponse,
+    type ModelCatalogEntry, type ProductionPlan, type Shot, type StoryRecord, type Video, type VideoShot, type VideoSummary, type VideosResponse,
 } from "@fantasmai/contracts";
 import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
@@ -43,6 +43,12 @@ function playsAs(shot: Shot, plan: ProductionPlan, clips: ReadonlySet<string>): 
     if (shot.id === plan.cardShotId) return "card";
     if (clips.has(shot.id) || shot.clipTakes.some((take) => take.assetId && take.assetId === shot.clipAssetId)) return "clip";
     return shot.clipAssetId || plan.ownShotIds.includes(shot.id) ? "own" : "picture";
+}
+
+/** How many of each part are there, of how many. */
+function madeOf(story: StoryRecord, plan: ProductionPlan): Video["made"] {
+    const shots = videoShots(story), lines = shots.filter((shot) => shotVoiceLine(shot)).length, drawn = shots.length - plan.ownShotIds.length, clips = plan.clipShotIds.length;
+    return { pictures: [drawn - picturesToMake(story, plan).length, drawn], voices: [lines - voicesToMake(story).length, lines], clips: [clips - clipsToMake(story, plan).length, clips] };
 }
 
 /** Where a shot's words are: said by somebody in it, or by the narrator. */
@@ -150,7 +156,6 @@ export class VideoService {
         const file = finished[0] ? await assetToContract(finished[0], sign) : undefined;
         const { spent, script } = productionMoney(row, usage);
         const clips = new Set(clipsToMake(story, plan).map((shot) => shot.id)), lengths = plannedShotLengths(story, plan, models);
-        const lines = shots.filter((shot) => shotVoiceLine(shot)), drawn = shots.length - plan.ownShotIds.length;
         const written = !state.writing && shots.length > 0, open = written && row.status !== "running" && row.status !== "done";
         const price = (of: ProductionPlan) => { const found = open ? productionPrice(story, of, models) : null; return found && { credits: found.total, maxCredits: Math.max(1, spent + found.total) }; };
         const goOn = price(plan), stills = price({ ...plan, clipShotIds: [] });
@@ -173,9 +178,7 @@ export class VideoService {
                     ...(picture ? { picture } : {}), ...gaveUp(shot), ...missing(shot),
                 };
             }),
-            made: {
-                pictures: [drawn - picturesToMake(story, plan).length, drawn], voices: [lines.length - voicesToMake(story).length, lines.length], clips: [plan.clipShotIds.length - clips.size, plan.clipShotIds.length],
-            },
+            made: madeOf(story, plan),
             versions: written && row.status === "planned" ? this.versions(story, plan, balance.available).map((version) => ({ ...version, maxCredits: Math.max(1, version.credits + script) })) : [],
             ...(goOn ? { goOn } : {}), ...(stills && clips.size ? { goOnWithPictures: stills } : {}),
             spent, writingCredits: state.draftCredits,
@@ -221,6 +224,7 @@ export class VideoService {
         ]);
         const covers = new Map((await store.assetsByIds(user.id, stories.flatMap((story) => story.coverAssetId ?? []))).map((asset) => [asset.id, asset]));
         const usualPictures = usualPictureCredits(models);
+        const open = new Set(rows.filter(({ status }) => status === "running" || status === "planned" || status === "waiting").slice(0, LISTED_WITH_FRAMES));
         return {
             videos: await Promise.all(rows.map(async (row) => {
                 const story = stories.find((item) => item.id === row.storyId), cover = story?.coverAssetId ? covers.get(story.coverAssetId) : undefined;
@@ -230,10 +234,19 @@ export class VideoService {
                     ...(row.madeByKeyId ? { askedIn: names.get(row.madeByKeyId) ?? "" } : {}), marks: row.marks, createdAt: row.createdAt, updatedAt: row.updatedAt,
                     ...(key ? { coverUrl: (await sign(key)).url } : {}), finished: Boolean(finishedVideo(row.state)),
                     number: row.plan.versionNumber ?? 1, ...(row.plan.versionOf ? { versionOf: row.plan.versionOf } : {}),
+                    ...(open.has(row) ? await this.glance(user, row, sign) : {}),
                 };
             })),
             photos: this.deps.photos, companies: this.companies(models), usual: { writing: writing ?? USUAL_WRITING_CREDITS, ...(usualPictures ? { pictures: usualPictures } : {}) },
         };
+    }
+
+    /** What a list shows of a video that isn't finished. */
+    private async glance(user: UserRow, row: ProductionRow, sign: Signer): Promise<Pick<VideoSummary, "frames" | "made">> {
+        const story = await this.deps.stories.get(user.id, row.storyId), ids = videoShots(story).flatMap(({ keyframeAssetId }) => keyframeAssetId ?? []).slice(0, LISTED_FRAMES);
+        const pictures = new Map((await this.deps.store.assetsByIds(user.id, ids)).map((asset) => [asset.id, asset]));
+        const frames = await Promise.all(ids.flatMap((id) => pictures.get(id) ?? []).map(async (asset) => (await sign(asset.thumbnailKey ?? asset.storageKey)).url));
+        return { frames, made: madeOf(story, row.plan) };
     }
 
     /** Everyone the user's words may go to: whoever writes, and each provider that may make a picture, a voice or a clip, those that step in included. */

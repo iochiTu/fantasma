@@ -1,7 +1,6 @@
 import { assetListSchema, storageSize, storageStatusSchema, type Asset, type StorageStatus } from "@fantasmai/contracts";
 import { formatDate, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { AudioLines, Image as ImageIcon, Loader2, Trash2, Video } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +11,7 @@ import { cloudFetch, cloudJson } from "./api";
 import { isOwnKeyMode } from "./mode";
 
 /**
- * Account menu → Cloud storage: how much the account keeps on the server, what that costs (storage.ts in contracts) and
+ * Library → In my account: how much the account keeps on the server, what that costs (storage.ts in contracts) and
  * its files, to delete the ones no longer wanted. The web's own work isn't here: it stays in the browser.
  */
 
@@ -75,7 +74,8 @@ function StorageSummary({ storage }: { storage: StorageStatus }) {
     </div>;
 }
 
-export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** The account's files, to look through and delete: Library → In my account (shell/library.tsx). */
+export function CloudFiles() {
     const { t } = useTranslation(["workbench", "common"]);
     const storage = useStorageStatus();
     const [assets, setAssets] = useState<Asset[]>();
@@ -96,13 +96,9 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
             .finally(() => setLoading(false));
     }, []);
     useEffect(() => {
-        if (!open) return;
-        setAssets(undefined);
-        setSelected(new Set());
-        setConfirming(false);
         void refreshStorage();
         load(null);
-    }, [open, load]);
+    }, [load]);
 
     const chosen = (assets ?? []).filter((asset) => selected.has(asset.id));
     const toggle = (id: string) => {
@@ -131,20 +127,15 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
         if (left) toast.error(t("cloud.files.failed", { count: left, reason: problem }), workbenchMessageOptions.error);
     };
 
-    return <Dialog open={open} onOpenChange={(next) => { if (!deleting) onOpenChange(next); }}>
-        <DialogContent className="workbench-dialog flex max-h-[85vh] flex-col sm:max-w-2xl">
-            <DialogHeader>
-                <DialogTitle>{t("common:storage.title")}</DialogTitle>
-                <DialogDescription>{t("common:storage.what")}</DialogDescription>
-            </DialogHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+    return <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
+            <div className="flex flex-col gap-3">
                 {storage ? <StorageSummary storage={storage} /> : null}
                 {failed && !assets ? <div className="flex flex-col items-start gap-2">
                     <p role="alert" className="text-sm text-destructive">{t("cloud.files.load")}</p>
                     <Button type="button" size="sm" variant="outline" onClick={() => load(null)}>{t("common:actions.retry")}</Button>
                 </div> : !assets ? <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{t("common:status.loading")}</p>
                     : !assets.length && !cursor ? <p className="py-6 text-center text-sm text-muted-foreground">{t("cloud.files.empty")}</p>
-                        : <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        : <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                             {assets.map((asset) => {
                                 const Icon = asset.kind === "video" ? Video : asset.kind === "audio" ? AudioLines : ImageIcon;
                                 const name = asset.prompt || t(`assetSources.untitled.${asset.kind}`);
@@ -167,7 +158,7 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
                 </Button> : null}
                 {assets && failed ? <p role="alert" className="text-sm text-destructive">{t("cloud.files.load")}</p> : null}
             </div>
-            {chosen.length ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            {chosen.length ? <div className="flex flex-wrap items-center justify-between gap-2 sticky bottom-0 border-t border-border bg-background py-3">
                 <p className="min-w-0 flex-1 basis-60 text-sm" aria-live="polite">
                     {confirming ? t("cloud.files.confirm", { count: chosen.length })
                         : t("cloud.files.selected", { count: chosen.length, size: sizeText(chosen.reduce((sum, asset) => sum + asset.bytes, 0)) })}
@@ -180,6 +171,5 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
                     </Button>
                 </div>
             </div> : null}
-        </DialogContent>
-    </Dialog>;
+    </div>;
 }

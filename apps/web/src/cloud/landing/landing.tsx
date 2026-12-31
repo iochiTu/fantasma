@@ -47,7 +47,7 @@ const WAVE = [28, 52, 80, 44, 66, 96, 58, 34, 72, 90, 48, 30, 62, 84, 40, 56, 76
 const DUB_BEATS = 14;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sun)]";
-const sunButton = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--sun)] font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--sun-hover)] ${focusRing} [&_svg]:size-4`;
+const sunButton = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--sun)] font-semibold text-[var(--on-sun)] transition-colors hover:bg-[var(--sun-hover)] ${focusRing} [&_svg]:size-4`;
 const navButton = `inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white ${focusRing} [&_svg]:size-4`;
 const heading = "landing-display text-[clamp(2rem,4.3vw,3.45rem)] leading-[1.06] tracking-[-0.025em] text-balance";
 const container = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
@@ -113,7 +113,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
     const startButton = <button type="button" onClick={start} className={`${sunButton} h-12 px-6 text-base`}>{t("cloud.landing.start")}<ArrowRight aria-hidden /></button>;
 
     return <div className="landing h-dvh overflow-x-hidden overflow-y-auto bg-background text-foreground">
-        <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[var(--ink)]/95 text-white backdrop-blur-xl">
+        <header className="on-film sticky top-0 z-20 border-b border-white/[0.08] bg-[var(--ink)]/95 text-white backdrop-blur-xl">
             <div className={`${container} flex h-16 items-center gap-2`}>
                 <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
                     <span className="size-6 shrink-0 bg-[var(--sun)]" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />
@@ -135,7 +135,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
         </header>
 
         <main>
-            <section className="relative isolate -mt-16 overflow-hidden bg-[var(--ink)] pt-16 text-white">
+            <section className="on-film relative isolate -mt-16 overflow-hidden bg-[var(--ink)] pt-16 text-white">
                 <img src="/landing/hero-bg.webp" alt="" fetchPriority="high"
                     className="absolute inset-0 -z-20 size-full object-cover object-[74%_center] opacity-50 sm:opacity-90" />
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-[var(--ink)]/80 via-[var(--ink)]/45 to-[var(--ink)]" />
@@ -170,8 +170,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
                 </ul>
             </section>
 
-            <section id="assistants" tabIndex={-1} className={`${section} relative isolate overflow-hidden border-t border-white/[0.08] bg-[var(--ink)] text-white`}>
-                <div className="landing-grid pointer-events-none absolute inset-0 -z-10" />
+            <section id="assistants" tabIndex={-1} className={`on-film ${section} relative isolate overflow-hidden border-t border-white/[0.08] bg-[var(--ink)] text-white`}>
                 {/* On phones the example comes right after the promise, before the small print. */}
                 <div className={`${container} grid gap-x-14 gap-y-10 lg:grid-cols-[0.95fr_1.15fr] lg:grid-rows-[auto_1fr]`}>
                     <div>
@@ -310,7 +309,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
 
                         <Feature className="lg:col-span-2" title={t("cloud.landing.features.hooks.title")} body={t("cloud.landing.features.hooks.body")}>
                             <ol className="flex h-full flex-col justify-center gap-2 text-sm">
-                                {(["one", "two", "three"] as const).map((id, index) => <li key={id} className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 leading-snug ${index === 1 ? "bg-[var(--sun)] font-medium text-[var(--ink)]" : "bg-foreground/6"}`}>
+                                {(["one", "two", "three"] as const).map((id, index) => <li key={id} className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 leading-snug ${index === 1 ? "bg-[var(--sun)] font-medium text-[var(--on-sun)]" : "bg-foreground/6"}`}>
                                     {t(`cloud.landing.features.hooks.${id}`)}
                                     {index === 1 ? <span className="flex shrink-0 items-center gap-1 text-xs"><Check className="size-3.5" strokeWidth={2.5} aria-hidden />{t("cloud.landing.features.hooks.pick")}</span> : null}
                                 </li>)}
@@ -367,7 +366,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
                 </div>
             </section>
 
-            <section className="relative isolate overflow-hidden bg-[var(--ink)] text-white">
+            <section className="on-film relative isolate overflow-hidden bg-[var(--ink)] text-white">
                 <img src="/landing/final-bg.webp" alt="" loading="lazy" className="absolute inset-0 -z-20 size-full object-cover object-[78%_center]" />
                 <div className="absolute inset-0 -z-10 bg-linear-to-r from-[var(--ink)]/95 via-[var(--ink)]/70 to-[var(--ink)]/15 max-sm:to-[var(--ink)]/60" />
                 <div className={`${container} py-20 sm:py-32`}>
@@ -377,7 +376,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
             </section>
         </main>
 
-        <footer className="border-t border-white/[0.08] bg-[var(--ink)] py-10 text-sm text-white/65">
+        <footer className="on-film border-t border-white/[0.08] bg-[var(--ink)] py-10 text-sm text-white/65">
             <div className={`${container} flex flex-col gap-4`}>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                     <a className={`rounded transition-colors hover:text-white ${focusRing}`} href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer">{t("cloud.landing.footer.terms")}</a>
@@ -396,7 +395,7 @@ function IdeaForm({ idea, onChange, onSubmit, box, className }: {
 }) {
     const { t } = useTranslation("workbench");
     return <form className={`w-full max-w-2xl ${className}`} onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
-        <div className="flex flex-col gap-2 rounded-[1.65rem] bg-white p-2.5 text-left text-[var(--ink)] shadow-2xl shadow-black/50 focus-within:outline-3 focus-within:outline-[var(--sun)] sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-2 on-paper rounded-lg bg-white p-2.5 text-left text-[var(--ink)] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[#8ccbf2] sm:flex-row sm:items-end">
             <textarea ref={box} rows={2} maxLength={1000} value={idea} onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
                     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -417,13 +416,13 @@ function AssistantDemo() {
     const panel = useId();
     const demo = DEMOS.find((item) => item.id === chosen) ?? DEMOS[0];
     const text = (key: "user" | "reply" | "where" | "step1" | "step2" | "step3" | "step4") => t(`cloud.landing.assistants.demos.${demo.id}.${key}`);
-    return <figure aria-label={t("cloud.landing.assistants.chat.label")} className="m-0 self-start overflow-hidden rounded-[1.75rem] border border-white/14 bg-[var(--ink-elevated)] lg:row-span-2">
+    return <figure aria-label={t("cloud.landing.assistants.chat.label")} className="m-0 self-start overflow-hidden rounded-lg border border-white/14 bg-[var(--ink-elevated)] lg:row-span-2">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-white/10 px-5 py-3 sm:px-6">
             <span className="flex items-center gap-2 text-sm font-medium text-white/80"><Bot className="size-4 text-[var(--sun)]" aria-hidden />{t("cloud.landing.assistants.chat.assistant")}</span>
             <div role="group" aria-label={t("cloud.landing.assistants.presetsLabel")} className="-mx-1.5 flex gap-1">
                 {DEMOS.map(({ id }) => <button key={id} type="button" aria-pressed={id === demo.id} aria-controls={panel} onClick={() => setChosen(id)}
                     className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${focusRing} ${id === demo.id
-                        ? "bg-[var(--sun)] text-[var(--ink)]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
+                        ? "bg-[var(--sun)] text-[var(--on-sun)]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
                     {t(`cloud.landing.assistants.demos.${id}.tab`)}
                 </button>)}
             </div>
@@ -459,7 +458,7 @@ function DubbedReel({ first }: { first: Locale }) {
     return <div className="flex h-full items-center gap-5">
         <Phone lazy image="reel-ad" lang={spoken} line={i18n.getFixedT(spoken, "workbench")("cloud.landing.phones.ad.line")} captionClassName="text-xs" className="h-full shrink-0" />
         <ul className="flex flex-col items-start gap-1 text-sm">
-            {locales.map((locale) => <li key={locale} lang={locale} className={`rounded-full px-3 py-1 transition-colors ${locale === spoken ? "bg-[var(--sun)] font-medium text-[var(--ink)]" : "text-muted-foreground"}`}>{LOCALE_NAMES[locale]}</li>)}
+            {locales.map((locale) => <li key={locale} lang={locale} className={`rounded-full px-3 py-1 transition-colors ${locale === spoken ? "bg-[var(--sun)] font-medium text-[var(--on-sun)]" : "text-muted-foreground"}`}>{LOCALE_NAMES[locale]}</li>)}
         </ul>
     </div>;
 }

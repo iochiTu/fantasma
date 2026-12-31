@@ -11,7 +11,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 - `apps/docs` is now ours: the user tutorial (infinite canvas, AI agents & MCP) in every app locale, under
-  `content/tutorial/<lang>/` with the same files in each (English is the source; "docs" in `.claude/launch.json`, port 3300).
+  `content/tutorial/<lang>/` (sections `videos`, `agents`, `canvas`) with the same files in each (English is the source; "docs" in `.claude/launch.json`, port 3300).
   Name buttons with `<UI k="…" />`, which the build replaces with the app's label from `packages/i18n/locales`;
   `pnpm --dir apps/docs test` keeps the translations in step (see `apps/docs/README.md`). Upstream's Chinese site is gone and
   `apps/docs/index.md` no longer exists; `apps/docs/content/docs/` (the todo, pending-test, features and development notes
@@ -104,9 +104,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
   drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
   Shorts Studio (web, `/shorts`, `apps/web/src/cloud/shorts/`): projects live in this browser (`store.ts`; a change made while typing must be
-  applied synchronously, or React puts the field's old text back). Web Home defaults to the Shorts launcher (`defaultHomeMode: "shorts"`,
-  `homeModesFirst: true` on `HostFeatures`, `widgets.tsx`; sidebar puts Shorts and Stories first in `apps/web/src/navigation.ts`).
-  `/shorts` defaults to a 3-step Easy Mode (`components/easy-studio.tsx`: Idea & Style → Story & Cast → Preview & Export, with `CAPTION_PRESETS`,
+  applied synchronously, or React puts the field's old text back). With own keys, Home defaults to the Shorts launcher (`defaultHomeMode: "shorts"`,
+  `homeModesFirst: true` on `HostFeatures`, `widgets.tsx`) and `apps/web/src/navigation.ts` orders its sidebar; Cloud mode has its own Home and menu ("The shell" below).
+  `/shorts` defaults to a 3-step Easy Mode ("Simple" in the app; the other is "Full"; `components/easy-studio.tsx`: Idea & Style → Story & Cast → Preview & Export, with `CAPTION_PRESETS`,
   quick templates with animated 9:16 preview cards in `components/template-preview.tsx`, built-in royalty-free PCM WAV BGM & SFX (`audio-library.ts`, `components/builtin-audio-picker.tsx`), a toggleable 9:16 TikTok/Reels safe-zone overlay (`components/safe-zone-overlay.tsx`), multi-episode series continuation carrying over cast/style/BGM (`series.ts`, `components/series-controls.tsx`), native dialogue lip-sync speaking mode (`shot.speaking` in `pipeline.ts`), 3-hook A/B opening generator (`components/hook-variants.tsx`), 1-click TikTok draft handoff (`sendToTikTokDraft` in `publish.ts`), and `?autodraft=1` auto-drafting from Home) with a 1-click toggle to the 3-column Pro Studio persisted in
   `localStorage["fantasmai:shorts-studio-mode"]`. A script comes from the AI draft or is written by hand
   (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
@@ -118,13 +118,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Paid Cloud requests there go through `runPaidJob` (`paid-jobs.ts`): what was sent is kept in localStorage with its Idempotency-Key until the
   result is saved, so trying again after a lost answer picks up the same job. A new paid call needs it too, with a `request` that is the
   same on every try (local file ids, never the uploads').
-  Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
+  "Ideas for today" on Create shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
   gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
   (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
-  publish time, end time, language and genre (`FEED_GENRES`, names in `common:feed.genres`; an item has one type and at most one genre). The web
-  sidebar (`news-sidebar.tsx`, `shorts/components/feed-panel.tsx`) and the phone's drawer (`apps/mobile/src/components/newsSidebar.tsx`) have one
+  publish time, end time, language and genre (`FEED_GENRES`, names in `common:feed.genres`; an item has one type and at most one genre). The web's
+  sheet of all ideas (`Ideas` in `create/page.tsx`, `shorts/components/feed-panel.tsx`) and the phone's drawer (`apps/mobile/src/components/newsSidebar.tsx`) have one
   filter over types and genres, offering only those with items (`feedFilters` in contracts `feed.ts`); a new type or genre also needs its icon and
-  color in `LOOKS` in both. Own-key mode has no sidebar and asks for nothing.
+  color in `LOOKS` in both. Own-key mode shows no ideas and asks for nothing.
   Drafts for it come from the feed collector (`pnpm feed:collect`, `apps/api/scripts/collect-feed.ts`, `src/feed-collector.ts`), run on a staff
   member's computer, never by the API: it reads `FEED_SOURCES`, has the local Claude Code (`claude -p`, no tools or connectors, since feed text is
   untrusted) pick and write items in every language, saves them under `apps/api/.data/feed-collector` and uploads them to `POST /v1/feed/drafts`, signed with
@@ -224,7 +224,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Hourly, `meterStorage` adds a day's use to `storage_meters` (each file from when it was saved; temporary files never) and every 30 days takes the
   whole credits (ledger reason `storage`), at most what the account has: the rest isn't owed, and files are never deleted for it. Without credits,
   new files past the free amount get `STORAGE_NEEDS_CREDITS`. Every route that saves a user's file asks `StorageBilling.checkRoom` first; results of
-  paid jobs are always saved. `GET /v1/storage` gives use, limit and price (web: account menu → Cloud storage, `cloud-files.tsx`, which also deletes
+  paid jobs are always saved. `GET /v1/storage` gives use, limit and price (web: Library → In my account, `cloud-files.tsx`, which also deletes
   files; phone: Profile; agents: `get_account`). The limits (`ASSET_QUOTA_MB`, `ASSET_QUOTA_PAID_MB`) still apply.
   Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
   (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
@@ -271,7 +271,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Idempotency-Key, and `canvas-jobs.ts` follows it as `ModelAdapter.mediaTasks`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
   model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
   Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
-  Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
+  Add credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
   variables it is upstream's local-only workbench.
   Signed out, `/` shows the landing page (`apps/web/src/cloud/landing/`, texts in `workbench:cloud.landing`) with sign-in one step behind it
   (`PagesThenSignIn` in `sign-in.tsx`); the Recipes page (`/recipes`) is public too, and every other address goes straight to sign-in. An idea typed there waits in sessionStorage and, after sign-in, in the box on Home (Cloud mode),
@@ -285,8 +285,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   restore exports canvases and assets in upstream's archive formats (`backup.tsx`). A workspace copy synced before this
   (`/v1/sync/*`) is brought down once per account and browser (`pullCloudCopyOnce`, `sync.ts`) and deleted on request
   (`DELETE /v1/sync`; `GET /v1/sync` gives its size).
-  The web's stories (available in both Cloud mode and Own-key mode, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
-  `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the script, cast, Storyboard and Clips steps: takes to pick,
+  The web's stories (available in both Cloud mode and Own-key mode, `apps/web/src/cloud/stories/`): a page under Tools (`/stories/<id>`; `registerStoriesPage()` keeps the old address
+  `/extensions/builtin%3Afantasmai-stories?story=<id>` going) with the script, cast, Storyboard and Clips steps: takes to pick,
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
   The web's stories live only in this browser, apart from the phone's: IndexedDB `fantasmai-stories` (`local-store.ts`; other tabs
   hear changes on a BroadcastChannel), as `LocalStory` documents whose files are the workbench Library's assets (`files.ts`).
@@ -338,9 +338,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   under the same lease (`ProductionService`, `state.writing`), charged like any draft; nothing else is made before `/start` names a `maxCredits`. `GET /v1/videos/:id` takes a `pv_…` or `st_…` id and holds with `?since=<updatedAt>&wait=`, so `updated_at` moves only when something changed. `marks` keeps what the user posted where. What had to change is a code
   (`warnings`, texts in `common:videoWarnings`), not a sentence. Web: `apps/web/src/cloud/create/` (the box and "Your videos", Cloud mode's Home; `wish.ts` pure) and `cloud/video/` (`/made/<st_…>`: `page.tsx`, `strip.tsx`, `post.tsx`, `state.ts` pure and tested, `api.ts` follows it). `fm.css` holds the new look, only inside `.fm`.
   Changing a finished video: `POST /v1/videos/:id/change` (`changeVideoRequestSchema`, with an `Idempotency-Key`; `video/change.tsx`, `waysToChange` and `changeRequest` in `state.ts`) makes a new version, an ordinary production with `plan.versionOf` and `versionNumber`, and answers its price; the version before stays and keeps playing. `copy()` in `productions.ts`
-  takes over every take that still fits (`story_takes.copied`: pictures, clips, voice lines with the same words and voice), so only what changed is paid for. Lists show one row for all versions (`asOne`).
+  takes over every take that still fits (`story_takes.copied`: pictures, clips, voice lines with the same words and voice), so only what changed is paid for. Lists show one row for all versions (`asOne`: the one that waits for an answer, else the newest that wasn't stopped and didn't fail).
   Photos in the box (`create/photos.tsx`, up to `MAX_VIDEO_PHOTOS`): uploaded as they are added, named in `photos`, and put on a cast member that every picture is drawn after. New pictures are drawn, so the page says to compare them. Off in production unless `VIDEO_PHOTOS=1`; `GET /v1/videos` tells the web.
   A script from another chat (`create/paste.tsx`): `splitScript` (contracts `script-split.ts`, labels per language in `script-labels.json`, shared with Shorts) reads it in the browser, and `script` in `createVideoSchema` makes the plan from exactly those words, without a text request or a charge.
+  The shell (web, Cloud mode, `apps/web/src/cloud/shell/`; release 4 of `REDESIGN_PLAN.md`): `HostFeatures.shell` replaces the workbench's sidebar and top bar (`user-layout.tsx`), and own-key mode keeps those and its Home. The menu is Create, Projects, Library, Assistants, Learn and Tools; on a phone four tabs, with the rest under Profile (`/profile`).
+  `state.ts` (pure, tested in `tests/shell.test.ts`) says which entry an address lights up and what Create shows: a new page needs its address there and in that test. The editors are under `/tools`, which is in the menu only for those who made something by hand or opened one (`tools-shown.ts`), else in the account menu. An open canvas fills the screen, with the credits and account in its own bar.
+  Create (`create/page.tsx`): what needs an answer, the box, what is being made, what is ready to post, the last projects, ideas. The list of videos is asked for once for the whole app (`video/api.ts`). `theme.css` puts the `.fm` colors on the workbench's own tokens, so use tokens, never fixed colors; `startTheme()` follows the device until the user picks one, as the inline script in `index.html` does before.
+  Say Library, never Assets, and Create, Projects, Tools… as `nav.*` and `cloud.tools.names.*` name them, in tool texts, the guide and the skills too.
   Projects (web, `/projects`, both modes, `apps/web/src/cloud/projects/`): one list of everything, in the account and in this browser. `merge.ts` (pure, tested) joins copies and versions into a row; `state.ts` reads the stores and renames, deletes and copies. With own keys it asks the server nothing. A new kind of project needs an entry there and in the backup.
   Backup: "Back up everything" (`backup-all.ts`, `packEverything`/`restoreEverything`; `backup-records.ts` pure, tested; `zip.ts` stores without compressing, over 4 GB too) puts every store and its files in one .zip. Restoring puts back what is missing under its old id and changes nothing that is there, so doing it twice is harmless.
   After something the user did, call the hook's `show`: it starts following afresh. A story that isn't a production falls back to the old `/made` page. An idea from the landing page waits in the box; with own keys it still opens as a Short.

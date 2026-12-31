@@ -37,9 +37,14 @@ export const videoMarksSchema = z.object({
     posted: z.array(z.object({ platform: z.enum(VIDEO_PLATFORMS), at: z.string().datetime() })).max(40).optional(),
     post: videoPostSchema.optional(),
     notes: videoNotesSchema.nullish(),
+    /** They don't want to post it now: Create stops offering it. */
+    notNow: z.boolean().optional(),
 }).strict();
 export type VideoMarks = z.infer<typeof videoMarksSchema>;
 
+/** So many videos of the list, and so many pictures of each, come with their pictures. */
+export const LISTED_WITH_FRAMES = 6;
+export const LISTED_FRAMES = 6;
 /** At most this many plans are written at the same time for one account. */
 export const MAX_PLANS_AT_ONCE = 3;
 /** Photos of the thing a video is about, given with the wish. */
@@ -200,6 +205,9 @@ export const videoSummarySchema = videoSchema.pick({ id: true, storyId: true, ti
         coverUrl: z.string().optional(), finished: z.boolean(), number: z.number().int().positive(),
         /** The first version's id, on the others. */
         versionOf: z.string().optional(),
+        /** Of the newest that are being made or wait for an answer: their first pictures, and how far they are. */
+        frames: z.array(z.string()).optional(),
+        made: videoSchema.shape.made.optional(),
     });
 export type VideoSummary = z.infer<typeof videoSummarySchema>;
 

@@ -11,14 +11,14 @@
     "openEditor": "打开编辑器",
     "startShort": "创作短视频",
     "startImage": "创作图片",
-    "agentsHint": "一键复制 MCP 地址与 Claude、ChatGPT、Gemini、Grok 专用提示词",
+    "agentsHint": "连接 Claude、ChatGPT、Gemini 或 Grok，附可直接使用的例句",
     "howItWorks": {
       "step1": "写创意",
       "step2": "改分镜",
       "step3": "竖屏成片"
     },
     "heroHeadline": "自动化生成抖音、TikTok 与 Reels",
-    "heroSubtitle": "通过 MCP 让 Claude、ChatGPT 或 Gemini 全自动出片，或轻点几步完成 9:16 竖屏短视频。",
+    "heroSubtitle": "让 Claude、ChatGPT 或 Gemini 做一整条视频，或者在这里点几下做一条竖屏视频。",
     "replaceHint": "要将已编辑的提示词替换为这个场景吗？",
     "title": "今天想创作什么？",
     "image": {
@@ -359,7 +359,7 @@
     "animaticRunning": "正在生成动态分镜…",
     "animaticFailed": "上一次动态分镜生成失败。",
     "animaticSaved": "它也已保存到你的素材库。",
-    "madeOnComputer": "智能体最新的视频是在你的电脑上制作的。可在那台电脑上的 Fantasmai“资产”中找到。",
+    "madeOnComputer": "助手最新的视频是在你的电脑上做的。请在电脑上打开 Fantasmai 的“素材库”查看。",
     "animaticSkipped_other": "{{count}} 个镜头还没有关键帧，未包含在内。",
     "animaticUnvoiced_other": "{{count}} 句台词尚未朗读，仅以字幕显示。",
     "animaticNoKeyframes": "请先生成关键帧：动态分镜由它们组成。",
@@ -495,17 +495,17 @@
       "dark": "深色"
     },
     "agents": {
-      "sectionTitle": "AI 智能体",
+      "sectionTitle": "助手",
       "title": "用 Claude、ChatGPT、Gemini 或 Grok 制作",
-      "description": "通过 MCP 连接你常用的 AI 智能体并粘贴下方提示词，即可自动生成 9:16 竖屏 TikTok / Reels 短片。",
-      "copyPrompt": "复制智能体专用提示词",
-      "copyMcpUrl": "复制 MCP 地址",
+      "description": "助手只需连接一次。然后说出你的想法，它会先给你看方案和价格。",
+      "copyPrompt": "复制这句话",
+      "copyMcpUrl": "复制地址",
       "copied": "已复制！",
-      "spotlightBadge": "MCP · AI 智能体",
+      "spotlightBadge": "助手",
       "spotlightTitle": "让 Claude、ChatGPT 或 Gemini 自动帮你做视频",
-      "spotlightSubtitle": "一键复制带有 MCP 地址的提示词，自动产出 TikTok、Reels 与 YouTube Shorts。",
-      "setupMcp": "MCP 配置",
-      "mcpBadge": "MCP",
+      "spotlightSubtitle": "在你常用的聊天里说一句就行。价格由你同意，发布由你来点。",
+      "setupMcp": "连接",
+      "mcpBadge": "助手",
       "connect": {
         "title": "只需连接一次",
         "hint": "选择你的助手。在它的网站上完成设置后，通常也能在它的应用里使用。",
@@ -523,23 +523,23 @@
       "presets": {
         "drama": {
           "label": "30秒竖屏短剧",
-          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），帮我制作一条 30 秒的 9:16 TikTok / Reels 竖屏短剧，题材为「看似普通的咖啡店店员其实是集团新来的继承人，当场打脸傲慢 VIP 顾客」。请自动写好剧本和分镜、生成角色连贯的画面与地道配音、添加醒目易读的字幕，并在服务端合成 MP4 后把下载链接和适合直接发布的标题文案、话题标签发给我。"
+          "prompt": "用 Fantasmai 做一条 30 秒短剧：安静的咖啡师其实是公司老板，无礼的顾客后来才知道。"
         },
         "season": {
           "label": "三集连载短剧",
-          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），使用 create_story（在第 1→2→3 集间传入 previousStoryId 继承角色与场景）为我制作一部 3 集连载 9:16 竖屏短剧。先锁定主角形象设定表，配好逐字跳动字幕（captionStyle.animation: \"pop\"），第 1、2 集结尾留强悬念反转，全部在服务端合成为 MP4 并返回 3 个下载链接和对应发布文案。"
+          "prompt": "用 Fantasmai 做一部三集短剧，人物和场景前后一致，前两集结尾留悬念。先给我看方案和价格。"
         },
         "storytime": {
           "label": "故事口播短片",
-          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），制作一条 30 秒的 9:16 竖屏旁白短片，讲一家只在午夜后营业、只有一种秘密配方的深夜面包店。请写好吸睛开头和分镜，生成画面和配音，加上居中的爆款黄色大字幕，在服务端渲染成 MP4 并返回下载链接与发布文案。"
+          "prompt": "用 Fantasmai 讲一个 30 秒的故事：一家只在午夜后营业的小面包店。"
         },
         "promo": {
           "label": "15秒产品宣传",
-          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），制作一条干脆利落的 15 秒 9:16 竖屏产品短片，展示智能台灯点亮温馨桌面的过程。生成各镜头画面并配上亲切旁白与干净字幕，在服务端渲染成 MP4 后给我下载链接和推广文案。"
+          "prompt": "用 Fantasmai 为我的台灯做一条 15 秒广告。它小巧、光线温暖，还会自动调暗。"
         },
         "recipe": {
           "label": "我自己的栏目",
-          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}）。设计一个每日猜谜栏目：一座城市，三条由难到易的线索，最后揭晓答案。把它作为配方保存到我的账号，再给我看今天里斯本这一集的脚本和价格。先不要制作视频。"
+          "prompt": "用 Fantasmai 设计一个每日猜谜栏目：一座城市，三条由难到易的线索，最后揭晓答案。存成配方，再给我看今天里斯本这一集的脚本和价格。先不要制作视频。"
         }
       }
     },
@@ -783,7 +783,7 @@
     "none": "还没有片段",
     "noneHint": "打开“说了什么”，点一下精彩部分的第一行和最后一行，或者让你的助手来挑选。",
     "noWords": "这个视频里没有人说话。",
-    "onComputer": "视频在你的电脑上。要查看片段并生成视频，请在电脑上打开网页版的“剪辑”：你的修改已经在里面了。",
+    "onComputer": "视频在你的电脑上。要查看片段并生成视频，请在电脑上打开网页版的“项目”：你的修改已经在里面了。",
     "delete": "删除项目",
     "deleteBody": "“{{name}}”的文字和片段会从你的账号中删除。存有它们的浏览器会保留自己的副本。",
     "search": "搜索说过的话",

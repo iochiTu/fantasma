@@ -6,6 +6,7 @@ import { openPendingIdea } from "./landing/idea";
 import { claimLocalData, clearLocalDataIfRequested, replaceLocalData } from "./local-data";
 import { getStoredMode, readStoredCloudSession, setActiveMode, setStoredMode } from "./mode";
 import { capturePurchaseFromUrl } from "./purchase-link";
+import "./shell/theme.css";
 
 /** Lightweight branded boot shell while checking session, preparing storage, and loading the catalog. */
 function showBootShell() {
@@ -14,7 +15,7 @@ function showBootShell() {
     const dark = document.documentElement.classList.contains("dark");
     root.textContent = "";
     const wrap = document.createElement("div");
-    wrap.style.cssText = `min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;background:${dark ? "#131313" : "#faf9f6"};color:${dark ? "#f5f5f4" : "#1c1917"};`;
+    wrap.style.cssText = `min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;background:${dark ? "#171b1f" : "#eef2f4"};color:${dark ? "#edf1f3" : "#14181c"};`;
     const brand = document.createElement("div");
     brand.style.cssText = "display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:-0.01em;";
     const mark = document.createElement("span");
@@ -22,7 +23,7 @@ function showBootShell() {
     brand.append(mark, document.createTextNode(t("common:app.name")));
     const status = document.createElement("p");
     status.setAttribute("role", "status");
-    status.style.cssText = `margin:0;font-size:13px;color:${dark ? "#a8a29e" : "#78716c"};`;
+    status.style.cssText = `margin:0;font-size:13px;color:${dark ? "#a7b2ba" : "#4e5a64"};`;
     status.textContent = t("workbench:cloud.boot.loading");
     wrap.append(brand, status);
     root.append(wrap);
@@ -60,6 +61,8 @@ async function startOwnKey() {
 export async function startCloud() {
     showBootShell();
     await clearLocalDataIfRequested();
+    // Light or dark, before the first page: those for visitors, the permission page and the app alike.
+    (await import("./shell/theme")).startTheme();
     const invited = captureInviteFromUrl();
     const returning = SOCIAL_PLATFORMS.find((platform) => socialReturnPath(platform) === location.pathname);
     if (location.pathname === OAUTH_CONSENT_PATH || returning) {
@@ -114,7 +117,7 @@ export async function startCloud() {
         models: async (browser) => (await import("./this-computer/adapter")).withLocalModels((await import("./models")).cloudModels(browser)),
         plugins: async (browser) => (await import("./plugins")).cloudPlugins(browser),
         features: {
-            hiddenSettingsTabs: ["builtin:local-proxy", "builtin:object-storage", "builtin:plugins"],
+            hiddenSettingsTabs: ["builtin:external-agent", "builtin:local-proxy", "builtin:object-storage", "builtin:plugins"],
             hideConfigImportExport: true,
             hideGenerationOptionEditor: true,
             disableUrlChannelImport: true,

@@ -5,7 +5,7 @@ import { Captions, Clapperboard, Film, Maximize2, MessageSquare, MoreHorizontal,
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BackupDialog } from "../backup";
 import { LessonSlot } from "../learn/lesson";
 import { AskDialog, type Question } from "../shorts/components/ask-dialog";
@@ -20,7 +20,8 @@ const itemClass = "flex min-h-11 cursor-pointer items-center rounded px-3 text-s
 export function ProjectsRoute() {
     const { t } = useTranslation(["workbench", "common", "errors"]);
     const navigate = useNavigate(), { projects, signedIn, accountRead, problem, again } = useProjects();
-    const [filter, setFilter] = useState<ProjectFilter>("all"), [kind, setKind] = useState<ProjectKind>(), [words, setWords] = useState("");
+    const [params] = useSearchParams(), asked = PROJECT_FILTERS.find((one) => one === params.get("show"));
+    const [filter, setFilter] = useState<ProjectFilter>(asked ?? "all"), [kind, setKind] = useState<ProjectKind>(), [words, setWords] = useState("");
     const [backingUp, setBackingUp] = useState(false), [question, setQuestion] = useState<Question | null>(null), [busy, setBusy] = useState<string>();
     const shown = useMemo(() => projects && chosenProjects(projects, { filter, kind, words }), [projects, filter, kind, words]);
     const kinds = PROJECT_KINDS.filter((one) => projects?.some((project) => project.kind === one));
@@ -108,7 +109,7 @@ function Row({ project, signedIn, busy, onRename, onDelete, onCopy }: { project:
     </li>;
 }
 
-function Cover({ project: { cover, kind } }: { project: Project }) {
+export function Cover({ project: { cover, kind } }: { project: Project }) {
     const file = useFile(cover && "assetId" in cover ? cover.assetId : undefined), Icon = ICONS[kind];
     const url = cover && "url" in cover ? cover.url : file?.thumbnailUrl ?? (file?.kind === "image" ? file.url : undefined);
     return url ? <img className="fm-thumb" src={url} alt="" loading="lazy" draggable={false} /> : <span className="fm-thumb" aria-hidden><Icon className="size-5" /></span>;

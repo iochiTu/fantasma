@@ -1,5 +1,16 @@
 {
-  "title": "无限画布",
+  "title": "自己动手：画布",
   "defaultOpen": true,
-  "pages": ["getting-started", "navigation", "nodes", "generate", "references", "media-tools", "assistant", "library-and-saving", "shortcuts", "workflows"]
+  "pages": [
+    "getting-started",
+    "navigation",
+    "nodes",
+    "generate",
+    "references",
+    "media-tools",
+    "assistant",
+    "library-and-saving",
+    "shortcuts",
+    "workflows"
+  ]
 }

@@ -1,5 +1,5 @@
-import { PRODUCTION_KINDS, STORY_LIMITS, languageName, type CreateVideo, type ProductionKind, type ApiKey, type VideoSummary, type VideosResponse } from "@fantasmai/contracts";
-import { LOCALE_NAMES, SUPPORTED_LOCALES, formatList, formatNumber, formatRelativeTime, isLocale } from "@fantasmai/i18n";
+import { PRODUCTION_KINDS, STORY_LIMITS, languageName, type CreateVideo, type ProductionKind, type ApiKey, type VideosResponse } from "@fantasmai/contracts";
+import { LOCALE_NAMES, SUPPORTED_LOCALES, formatList, formatNumber, isLocale } from "@fantasmai/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -15,14 +15,13 @@ import { LessonSlot } from "../learn/lesson";
 import { REFUSED } from "../shorts/paid-jobs";
 import { videosApi } from "../video/api";
 import "../video/fm.css";
-import { PLATFORM_NAMES } from "../video/post";
-import { asOne, enoughFor, needsAnswer } from "../video/state";
+import { enoughFor } from "../video/state";
 import { PasteScript } from "./paste";
 import { PhotoRow, usePhotos } from "./photos";
 import { STARTERS, STARTER_KINDS, WISH_LENGTHS, WISH_SHAPES, agreeTo, answered, keyFor, needsConsent, saysTooLittle, type Starter, type WishShape } from "./wish";
 
-/** The box on Home: one sentence becomes a plan with its price. Nothing but writing that plan costs credits here. `known`: what the server says, once it is there. */
-export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse; problem?: Error; onRetry: () => void }) {
+/** The box on Create: one sentence becomes a plan with its price. Nothing but writing that plan costs credits here. `known`: what the server says, once it is there. */
+export function CreateBox({ known, problem, onRetry, small, idea }: { known?: VideosResponse; problem?: Error; onRetry: () => void; /** For someone who has been here before. */ small?: boolean; /** Put into the box when it is picked. */ idea?: { text: string } }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const navigate = useNavigate(), balance = useCredits(), hint = useId();
     const box = useRef<HTMLTextAreaElement>(null);
@@ -41,6 +40,12 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
     const fills = (starter: Starter) => t(`cloud.box.fill.${starter}`);
     const enough = known && balance ? enoughFor(balance.available, known.usual) : 0;
 
+    const put = (text: string) => {
+        setBrief(text);
+        setTooShort(false);
+        requestAnimationFrame(() => { box.current?.focus(); box.current?.scrollIntoView({ block: "center" }); });
+    };
+    useEffect(() => { if (idea) put(idea.text); }, [idea]);
     const begin = (starter: Starter) => {
         setKind(STARTER_KINDS[starter]);
         // What the user wrote themself isn't replaced.
@@ -114,10 +119,10 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
         writing={known ? credits(known.usual.writing) : undefined} onSend={(said) => void send(said)} onBack={() => setPasting(false)} />;
 
     return <section className="fm fm-create" aria-labelledby={`${hint}-title`}>
-        <div className="fm-title"><h2 id={`${hint}-title`} className="fm-ask">{t("cloud.box.title")}</h2><LessonSlot screen="create" onUse={(sentence) => { setBrief(sentence); setTooShort(false); requestAnimationFrame(() => box.current?.focus()); }} /></div>
+        <div className="fm-title"><h1 id={`${hint}-title`}>{t("cloud.box.title")}</h1><LessonSlot screen="create" onUse={put} /></div>
         {arrived ? <p>{t("cloud.box.arrived")}</p> : null}
         <div className="fm-box">
-            <textarea ref={box} rows={3} maxLength={STORY_LIMITS.ideaChars} value={brief} disabled={busy} placeholder={t("cloud.box.placeholder")} aria-labelledby={`${hint}-title`} aria-describedby={hint} aria-invalid={tooShort || undefined}
+            <textarea ref={box} rows={small ? 2 : 3} data-small={small || undefined} autoFocus={!small} maxLength={STORY_LIMITS.ideaChars} value={brief} disabled={busy} placeholder={t("cloud.box.placeholder")} aria-labelledby={`${hint}-title`} aria-describedby={hint} aria-invalid={tooShort || undefined}
                 onChange={({ target }) => { setBrief(target.value); setTooShort(false); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !consent) write(); }} />
             {picks}
         </div>
@@ -136,32 +141,9 @@ export function CreateBox({ known, problem, onRetry }: { known?: VideosResponse;
             {enough >= 1 ? <p>{t("cloud.box.enough", { count: enough, credits: credits(balance!.available) })}</p> : null}
         </div>
         <div className="fm-row" style={{ gap: "0 22px" }}>
+            <Link to="/recipes" className="fm-link">{t("cloud.box.examples")}</Link>
             <Link to="/clipping" className="fm-link">{t("cloud.box.cutClips")}</Link>
             <button type="button" className="fm-link" disabled={busy} onClick={() => setPasting(true)}>{t("cloud.box.paste.link")}</button>
         </div>
     </section>;
-}
-
-/** The videos of the account, those that wait for an answer first. */
-export function YourVideos({ videos }: { videos: VideoSummary[] }) {
-    const { t } = useTranslation(["workbench"]);
-    if (!videos.length) return null;
-    const rows = asOne(videos), sorted = [...rows.filter(({ shown }) => needsAnswer(shown)), ...rows.filter(({ shown }) => !needsAnswer(shown))];
-    return <section className="fm fm-create">
-        <div><h2>{t("cloud.box.videos")}</h2><p className="fm-quiet fm-small">{t("cloud.box.account")}</p></div>
-        <ul className="fm-list">{sorted.map(({ shown, all }) => <li key={shown.id}><Row video={shown} versions={all.length} /></li>)}</ul>
-        <div><Link to="/projects" className="fm-link">{t("cloud.projects.all")}</Link></div>
-    </section>;
-}
-
-function Row({ video, versions }: { video: VideoSummary; versions: number }) {
-    const { t, i18n } = useTranslation(["workbench"]);
-    const posted = video.marks.posted?.at(-1);
-    const state = posted && video.status === "done" ? t("cloud.box.row.posted", { platform: PLATFORM_NAMES[posted.platform] }) : t(`cloud.box.row.${video.status}`);
-    return <Link to={`/made/${encodeURIComponent(video.storyId)}`} className="fm-item">
-        {video.coverUrl ? <img className="fm-thumb" src={video.coverUrl} alt="" loading="lazy" draggable={false} /> : <span className="fm-thumb" aria-hidden />}
-        <span className="min-w-0 flex-1"><strong className="line-clamp-2">{video.title}</strong>
-            <span className="fm-quiet fm-small">{[...(versions > 1 ? [t("cloud.projects.versions", { count: versions })] : []), ...(video.askedIn === undefined ? [] : [t("cloud.box.row.asked", { where: video.askedIn || t("cloud.video.yourAssistant") })]), formatRelativeTime(i18n.language, video.createdAt)].join(" · ")}</span></span>
-        <span className={needsAnswer(video) ? "fm-mark" : "fm-small"}>{state}</span>
-    </Link>;
 }

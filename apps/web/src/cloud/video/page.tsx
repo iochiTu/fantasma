@@ -73,7 +73,12 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
     /** Pictures whose links ran out while the page was open; not again and again for a file that is broken. */
     const renew = () => { if (Date.now() - renewed.current > 60_000) { renewed.current = Date.now(); again(); } };
     const openPost = (open: boolean) => setParams(open ? { do: "post" } : {}, { replace: true });
-    useEffect(() => { if (posting) document.getElementById("post-title")?.focus(); }, [posting]);
+    useEffect(() => {
+        if (!posting) return;
+        const title = document.getElementById("post-title");
+        title?.focus({ preventScroll: true });
+        title?.closest("section")?.scrollIntoView({ block: "start" });
+    }, [posting]);
 
     return <>
         <header className="fm-stack">

@@ -156,7 +156,7 @@ export function registerFileTools({ server, run, runForCard, runWithImages, serv
 
     server.registerTool("delete_asset", {
         title: "Delete file",
-        description: "Deletes a file from the account for good: links to it stop working and it drops out of stories. Only files this key or connected app made; the user deletes the rest in the app (account menu, Cloud storage). Ask the user first. Refused while an unfinished job uses it.",
+        description: "Deletes a file from the account for good: links to it stop working and it drops out of stories. Only files this key or connected app made; the user deletes the rest in the app (Library, In my account). Ask the user first. Refused while an unfinished job uses it.",
         inputSchema: { id: assetId.describe("The asset id.") },
         annotations: { ...ADDS, destructiveHint: true },
     }, ({ id }) => run(async () => {

@@ -108,12 +108,12 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     });
     const mount = useCallback((slot: HTMLDivElement | null) => { if (slot) slot.appendChild(pageRoot); }, [pageRoot]);
     const page = <div ref={mount} className="h-full min-h-0 min-w-0 flex-1 overflow-hidden" />;
-    const RightSidebar = useHostFeatures().rightSidebar;
+    const { rightSidebar: RightSidebar, shell: Shell } = useHostFeatures();
     const workspaceRow = <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {page}
         {RightSidebar ? <RightSidebar /> : null}
     </div>;
-    const standard = <div className="flex h-full min-h-0 min-w-0">
+    const standard = Shell && !canvas ? <Shell>{page}</Shell> : <div className="flex h-full min-h-0 min-w-0">
         {sidebar && isDesktop ? <AppSidebar items={items} brand={brand} collapsed={sidebarCollapsed} onToggle={toggleSidebar} /> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {sidebar && isDesktop ? <AppTopBar actions={actions} title={pathname === "/create/history" ? t("create.history") : items.find((item) => item.active)?.title} /> : sidebar && !isDesktop ? <div>{navigation}</div> : null}

@@ -9,7 +9,6 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
-import { registerShortsTopicPicker } from "../news-sidebar";
 import { syncShortToCloud } from "../stories/cloud-sync";
 import { AskDialog, type Question } from "./components/ask-dialog";
 import { EasyStudio } from "./components/easy-studio";
@@ -194,11 +193,6 @@ export function ShortsRoute() {
             actions: [{ label: t("cloud.shorts.script.topicReplaceAction"), run: fill }],
         });
     }, [project, t, updateProject]);
-
-    useEffect(() => {
-        registerShortsTopicPicker(suggestTopic);
-        return () => registerShortsTopicPicker(null);
-    }, [suggestTopic]);
 
     if (!id || listLoading || itemLoading) {
         return <div className="studio-surface flex h-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground">

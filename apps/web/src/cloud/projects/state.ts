@@ -1,4 +1,4 @@
-import { storyListResponseSchema, storyResponseSchema, type StorySummary, type VideoSummary } from "@fantasmai/contracts";
+import { storyListResponseSchema, storyResponseSchema, type StorySummary } from "@fantasmai/contracts";
 import { deleteProjects, renameProject } from "@workbench/lib/canvas/project-actions";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useCreateSessionStore } from "@workbench/stores/use-create-session-store";
@@ -12,7 +12,7 @@ import { syncShortToCloud, syncStoryToCloud } from "../stories/cloud-sync";
 import type { LocalStory } from "../stories/local-model";
 import { onStoryChange, readStories } from "../stories/local-store";
 import { deleteTranscript, patchTranscript, useTranscripts } from "../transcripts/store";
-import { videosApi } from "../video/api";
+import { lookAtVideos, useVideos, videosApi } from "../video/api";
 import { isInAccount, mergeProjects, type Part, type Project } from "./merge";
 
 const LOOK_EVERY_MS = 45_000;
@@ -30,28 +30,32 @@ async function accountStories(signal: AbortSignal): Promise<StorySummary[]> {
 
 /** What the account has, looked at again now and then. With the user's own keys nothing is asked. */
 function useAccount(enabled: boolean) {
-    const [found, setFound] = useState<{ videos: VideoSummary[]; stories: StorySummary[] }>(), [problem, setProblem] = useState<Error>(), [round, setRound] = useState(0);
+    const videos = useVideos(enabled), [stories, setStories] = useState<StorySummary[]>(), [problem, setProblem] = useState<Error>(), [round, setRound] = useState(0);
     useEffect(() => {
         if (!enabled) return;
         const controller = new AbortController(), { signal } = controller;
         const look = async () => {
             if (document.hidden) return;
             try {
-                const [{ videos }, stories] = await Promise.all([videosApi.list(signal, 50), accountStories(signal)]);
+                const found = await accountStories(signal);
                 if (signal.aborted) return;
-                setFound({ videos, stories });
+                setStories(found);
                 setProblem(undefined);
             } catch (error) { if (!signal.aborted) setProblem(error instanceof Error ? error : new Error(String(error))); }
         };
+        // The videos may be the menu's, read a while ago.
+        lookAtVideos();
         void look();
         const timer = setInterval(() => void look(), LOOK_EVERY_MS), back = () => void look();
         document.addEventListener("visibilitychange", back);
         return () => { controller.abort(); clearInterval(timer); document.removeEventListener("visibilitychange", back); };
     }, [enabled, round]);
-    return { found, problem, again: useCallback(() => setRound((count) => count + 1), []) };
+    const found = useMemo(() => (videos.data && stories ? { videos: videos.data.videos, stories } : undefined), [videos.data, stories]);
+    return { found, problem: problem ?? videos.problem, again: useCallback(() => setRound((count) => count + 1), []) };
 }
 
-function useLocalStories(): LocalStory[] | undefined {
+/** The stories in this browser, once they are read. */
+export function useLocalStories(): LocalStory[] | undefined {
     const [stories, setStories] = useState<LocalStory[]>();
     useEffect(() => {
         let live = true;

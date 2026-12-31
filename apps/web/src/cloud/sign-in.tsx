@@ -78,13 +78,13 @@ function SignInScreen({ invited, idea, recipe, onSignedIn, onOwnKey, onBack }: {
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
     return <div className="relative grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
-        <div className="relative isolate flex min-h-36 flex-col justify-end overflow-hidden bg-[#09152d] p-6 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-2xl lg:p-12">
+        <div className="relative isolate flex min-h-36 flex-col justify-end overflow-hidden bg-[#0c0d0f] p-6 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-md lg:p-12">
             <img src="/studio/sky.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[83%_center] lg:object-[76%_center]" />
-            <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#09152d] via-[#09152d]/20 to-transparent" />
+            <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#0c0d0f] via-[#0c0d0f]/20 to-transparent" />
             <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight lg:gap-4 lg:text-5xl">
                 <span className="size-7 shrink-0 bg-current lg:size-12" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
             </div>
-            <p className="mt-5 hidden max-w-md text-balance font-serif text-3xl leading-tight text-white/90 lg:block">{t("common:app.tagline")}</p>
+            <p className="mt-5 hidden max-w-md text-balance text-2xl leading-snug font-medium text-white/90 lg:block">{t("common:app.tagline")}</p>
         </div>
         <div className="absolute top-3 left-3 flex items-center gap-1 rounded-xl bg-background/95 p-0.5 lg:right-3 lg:left-auto">
             <PageControls buttonClassName={iconButton} />

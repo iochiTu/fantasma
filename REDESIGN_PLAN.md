@@ -1,6 +1,6 @@
 # Redesign: assistants first, tools second
 
-**Approved on 2026-12-30. Releases 1 to 3 are built on `feat/redesign-one-sentence-video`; releases 4 and 5 are not started. No lesson has a film yet.**
+**Approved on 2026-12-30. Releases 1 to 4 are built on `feat/redesign-one-sentence-video`; release 5 is not started. No lesson has a film yet.**
 Decided: videos from the box are kept in the account, the landing page says "You press post.", and the owner applies for direct posting to
 TikTok and YouTube now. Not in release 1 as built: timing 20 real plans on staging, the Schibsted Grotesk typeface (the system's is used),
 direct posting from the new page, "Add photos" and "See an example" in the box.
@@ -52,16 +52,16 @@ Each comes with what I recommend.
 
 ## Where everything goes
 
-**Desktop (640 px and wider): one top bar, 56 px, no sidebar.**
+**Desktop (900 px and wider; planned as 640, but Spanish and Portuguese don't fit there): one top bar, 56 px, no sidebar.**
 
 `Fantasmai` · **Create · Projects · Library · Assistants · Learn** · *(Tools)* — right: *(2 being made)* · **195 credits** · account circle
 
 - *Tools* appears by itself in any browser that already holds Shorts, Stories, clips, transcripts or canvases. The user can pin or unpin it on the Tools page.
 - *2 being made* appears only when true, and opens a list with Stop.
 - Projects carries a yellow count when something needs an answer. The browser tab then reads "(1) Fantasmai".
-- Below 860 px, Learn and Tools move into the account menu.
+- Below 1120 px, Learn and Tools move into the account menu.
 
-**Phone width (under 640 px):** bottom tabs, 64 px high: **Create · Projects · Library · Profile**. Profile holds credits, Assistants, Learn, Tools and settings. The tabs must stay under 80 px, because the assistant bar sits 80 px above the bottom.
+**Phone and tablet width (under 900 px):** bottom tabs, 64 px high: **Create · Projects · Library · Profile**. Profile holds credits, Assistants, Learn, Tools and settings. The tabs must stay under 80 px, because the assistant bar sits 80 px above the bottom.
 
 **An open canvas** (`/canvas/:id`) stays full screen as today.
 

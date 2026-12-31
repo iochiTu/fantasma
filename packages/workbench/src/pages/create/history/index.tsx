@@ -59,7 +59,7 @@ export default function CreateHistoryPage() {
             <FadeContent y={6} duration={0.22}>
                 <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
                     <div>
-                        <p className="text-xs text-muted-foreground">{t("nav.create")}</p>
+                        <p className="text-xs text-muted-foreground">{t("cloud.tools.names.create")}</p>
                         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{t("create.historyPage.title")}</h1>
                         <p className="mt-2 text-sm text-muted-foreground">{hydrated ? t("create.historyPage.count", { count: sessions.length }) : t("create.historyPage.loading")}</p>
                     </div>

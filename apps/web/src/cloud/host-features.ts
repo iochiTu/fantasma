@@ -9,7 +9,7 @@ import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
-import { GlobalNewsSidebar } from "./news-sidebar";
+import { Shell } from "./shell/shell";
 import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
 import { describeLocalModel, localConstraints, thisComputerFeatures } from "./this-computer/features";
@@ -29,7 +29,7 @@ const VOICE_KEYS = {
     "patient-man": "workbench:cloud.stories.voices.patientMan",
 } as const satisfies Record<SpeechVoice, string>;
 
-const HIDDEN_SETTINGS_TABS = ["builtin:local-proxy", "builtin:object-storage", "builtin:plugins"] as const;
+const HIDDEN_SETTINGS_TABS = ["builtin:external-agent", "builtin:local-proxy", "builtin:object-storage", "builtin:plugins"] as const;
 
 /** Safe early features passed to startBrowser() in Cloud mode before workbench stores finish loading. */
 export function initialCloudHostFeatures(): HostFeatures {
@@ -127,12 +127,7 @@ export function registerCloudHostFeatures() {
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
         readMediaInfo,
-        sidebarSection: SidebarStoriesSection,
-        rightSidebar: GlobalNewsSidebar,
-        homeHero: cloudHomeHero,
-        homeModes: [shortsHomeMode, storiesHomeMode],
-        defaultHomeMode: "shorts",
-        homeModesFirst: true,
+        shell: Shell,
     });
 }
 

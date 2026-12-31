@@ -4,7 +4,7 @@
 { "what": "files" }
 ```
 
-The video is there, `file/bees`, 42 minutes. (If it weren't: "Add the video to Assets here: <the link>. Then tell me.")
+The video is there, `file/bees`, 42 minutes. (If it weren't: "Add the video to your Library here: <the link>. Then tell me.")
 
 ```json create_app_project
 { "kind": "clips", "title": "Interview with a beekeeper", "file": "file/bees" }
@@ -56,4 +56,4 @@ They say yes:
 
 Repeated until `making` is 0, then one last look at them.
 
-> All five are in Assets in your web app (keep the tab, it is where the files are). For each: the title, a caption to post and hashtags. … Please check the captions before you post: names are often misheard.
+> All five are in the Library in your web app (keep the tab, it is where the files are). For each: the title, a caption to post and hashtags. … Please check the captions before you post: names are often misheard.

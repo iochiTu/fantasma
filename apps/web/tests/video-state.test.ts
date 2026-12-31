@@ -89,4 +89,7 @@ test("versions are shown as one video", () => {
     const rows = asOne([one("c", "3", "done", "a"), one("x", "2", "done"), one("a", "1", "done")]);
     assert.deepEqual(rows.map(({ shown, all }) => [shown.id, all.length]), [["c", 2], ["x", 1]]);
     assert.equal(asOne([one("c", "3", "done", "a"), one("b", "2", "planned", "a")])[0]!.shown.id, "b");
+    // A version that was stopped or failed doesn't hide the finished video.
+    for (const ended of ["stopped", "failed"] as const) assert.equal(asOne([one("b", "2", ended, "a"), one("a", "1", "done")])[0]!.shown.id, "a");
+    assert.equal(asOne([one("b", "2", "stopped", "a"), one("a", "1", "failed")])[0]!.shown.id, "b");
 });

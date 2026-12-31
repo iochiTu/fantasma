@@ -1,9 +1,7 @@
-import { billingResponseSchema, type CreditPack, type Video } from "@fantasmai/contracts";
-import { formatMoney } from "@fantasmai/i18n";
+import type { Video } from "@fantasmai/contracts";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cloudJson } from "../api";
-import { openBuyCredits } from "../billing";
+import { PackPrice, openBuyCredits } from "../billing";
 import { refreshCredits } from "../credits";
 
 /** What the parts of a video's page share (page.tsx, change.tsx). */
@@ -29,18 +27,15 @@ export function Ask({ label, question, yes, no, disabled, onYes }: { label: stri
 
 /** Offers credits with what the smallest pack costs in money. */
 export function AddCredits({ missing, credits }: { missing: number; credits: Credits }) {
-    const { t, i18n } = useTranslation(["workbench"]);
-    const [pack, setPack] = useState<CreditPack>();
+    const { t } = useTranslation(["workbench"]);
     useEffect(() => {
-        const controller = new AbortController();
-        void cloudJson("/v1/billing", billingResponseSchema, { signal: controller.signal }).then(({ packs }) => setPack([...packs].sort((a, b) => a.price.amount - b.price.amount)[0]), () => undefined);
         // The user comes back from paying, in this tab or another.
         const back = () => { if (!document.hidden) void refreshCredits(); };
         document.addEventListener("visibilitychange", back);
-        return () => { controller.abort(); document.removeEventListener("visibilitychange", back); };
+        return () => document.removeEventListener("visibilitychange", back);
     }, []);
     return <>
         <button type="button" className="fm-b" data-main onClick={() => openBuyCredits()}>{t("cloud.video.addCredits", { credits: credits(missing) })}</button>
-        {pack ? <span className="fm-small">{t("cloud.video.pack", { credits: credits(pack.credits), price: formatMoney(i18n.language, pack.price.amount, pack.price.currency) })}</span> : null}
+        <PackPrice />
     </>;
 }

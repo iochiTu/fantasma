@@ -54,7 +54,7 @@
     "held": "{{credits}} 正被进行中的任务占用",
     "packName_other": "{{credits}} Fantasmai 积分",
     "openBilling": "积分余额 — 查看充值与明细",
-    "buyAction": "购买积分",
+    "buyAction": "补充积分",
     "tabs": {
       "buy": "充值",
       "usage": "使用明细",
@@ -260,7 +260,7 @@
     "copy": "复制发布文案",
     "copied": "已复制",
     "selected": "已选中，请用键盘或菜单复制。",
-    "onComputer": "视频在你的电脑上，可在 Fantasmai 网页版的“资产”中找到。",
+    "onComputer": "视频在你的电脑上，可在 Fantasmai 网页版的“素材库”中找到。",
     "picture": "镜头 {{number}} 的图片",
     "unreachable": "无法连接 Fantasmai。",
     "refused": "没有成功：{{reason}}",

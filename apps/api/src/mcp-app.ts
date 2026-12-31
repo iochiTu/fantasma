@@ -22,7 +22,7 @@ function nextForShort(result: Result): string {
     if (wrong.length) return `First look at "problem" in ${wrong.map(({ id }) => id).join(", ")} and fix it with edit_short.`;
     if (failed.length) return `${failed.map(({ id }) => id).join(", ")} failed (see "failed"); what failed wasn't charged. Change the words if it was refused, then run_app_project makes only what is missing.`;
     if (Object.values(missing).some((count) => count > 0)) return "run_app_project makes what is missing and joins the video. Without maxCredits it only names the price: tell the user, once.";
-    return listed(result.videos) ? "Its newest video is videos[0], in the web app's Assets; view_app_project with ids [\"video\"] shows it. A shot whose words you changed keeps its old picture until run_app_project makes it again (its id in ids), which also joins a new video; for other changes, make [\"video\"] does." : "Everything is made: run_app_project with make [\"video\"] joins it.";
+    return listed(result.videos) ? "Its newest video is videos[0], in the web app's Library; view_app_project with ids [\"video\"] shows it. A shot whose words you changed keeps its old picture until run_app_project makes it again (its id in ids), which also joins a new video; for other changes, make [\"video\"] does." : "Everything is made: run_app_project with make [\"video\"] joins it.";
 }
 
 function nextForClips(result: Result): string {
@@ -33,14 +33,14 @@ function nextForClips(result: Result): string {
     if (!listed(result.clips) && !result.lines && !result.nobodySpeaks) return "It was written down before: read_app_project shows what is said. Read all of it, then choose the moments.";
     if (!listed(result.clips)) return result.nobodySpeaks ? "Nobody speaks in it. Look with view_app_project, then add clips by the second with edit_clips (exactTimes true)." : "Choose the strongest moments, each a whole thought that starts with a hook and makes sense by itself, and add them with edit_clips.";
     if (listed(result.madeWithOldLook)) return "The clips in madeWithOldLook still look the old way: run_app_project with their ids makes them again.";
-    return (result.clips as { made?: string }[]).some(({ made }) => !made) ? "Look at them with view_app_project, then run_app_project makes the videos (it names the price first)." : "All of them are made, in the web app's Assets. Tell the user what each is about; Clipping, on the page behind the link, has a post text for each.";
+    return (result.clips as { made?: string }[]).some(({ made }) => !made) ? "Look at them with view_app_project, then run_app_project makes the videos (it names the price first)." : "All of them are made, in the web app's Library. Tell the user what each is about; the page behind the link has a post text for each.";
 }
 
 /** A long video read or changed in the account, because the web app isn't open. */
 function nextInAccount(result: Result): string {
     if (result.nextFromSec !== undefined) return `There is more: read on with fromSec ${String(result.nextFromSec)} before you choose moments.`;
     if (!listed(result.clips)) return result.nobodySpeaks ? "Nobody speaks in it, so its moments have to be seen: give the user the link, and look with view_app_project once the web app is open." : "Choose the strongest moments, each a whole thought that starts with a hook and makes sense by itself, and add them with edit_clips. The web app needn't be open for that.";
-    return (result.clips as { made?: boolean }[]).some(({ made }) => !made) ? "The clips are saved in the account; the user sees them on their phone and in the web app. Only seeing them and making the videos needs the web app and the long video, which is on the user's computer: give them the link, then run_app_project." : "All of them are made: the videos are in the web app's Assets, in the user's browser.";
+    return (result.clips as { made?: boolean }[]).some(({ made }) => !made) ? "The clips are saved in the account; the user sees them on their phone and in the web app. Only seeing them and making the videos needs the web app and the long video, which is on the user's computer: give them the link, then run_app_project." : "All of them are made: the videos are in the web app's Library, in the user's browser.";
 }
 
 /** What to do with a tab's answer. */
@@ -56,7 +56,7 @@ const NEXT: Record<AppTool, (result: Result) => string | undefined> = {
     run_app_project: (result) => result.status === "needs_ok"
         ? "Nothing has started. If the user already agreed to at least this much, repeat with maxCredits. Otherwise tell them the price and ask once."
         : kindOf(result) === "canvas" ? `They are being made on the canvas, in front of the user. ${WAIT}, then view_app_project. The tab must stay open.`
-            : `It is being made in the user's browser, which must stay open; they can go on using it. ${WAIT}, then ${kindOf(result) === "clips" ? "view_app_project shows them" : "view_app_project with ids [\"video\"] shows the finished video"}. The files are in the web app's Assets.`,
+            : `It is being made in the user's browser, which must stay open; they can go on using it. ${WAIT}, then ${kindOf(result) === "clips" ? "view_app_project shows them" : "view_app_project with ids [\"video\"] shows the finished video"}. The files are in the web app's Library.`,
 };
 
 /** Working in the user's open web app: canvases, Shorts, stories and clips of long videos (app-link.ts). Stories are changed with the story tools (mcp-stories.ts). */
@@ -89,7 +89,7 @@ export function registerAppTools({ server, run, runWithImages, services, user, a
 
     server.registerTool("list_app_projects", {
         title: "List what is in the web app",
-        description: `What the user has in their web app, newest first: canvases (infinite boards), Shorts, stories written there, and long videos with the clips made of them; or the files in its Library (Assets); or tried image prompts to learn from. ${OPEN} Free. Look here when the user speaks of "my short", "my canvas" or a video they added in the app. What was made in the account isn't here: get_video without id lists its videos, list_stories and list_files the rest.`,
+        description: `What the user has in their web app, newest first: canvases (infinite boards), Shorts, stories written there, and long videos with the clips made of them; or the files in its Library; or tried image prompts to learn from. ${OPEN} Free. Look here when the user speaks of "my short", "my canvas" or a video they added in the app. What was made in the account isn't here: get_video without id lists its videos, list_stories and list_files the rest.`,
         inputSchema: appCommandInputs.list_app_projects.shape, annotations: READS,
     }, (input) => run(async () => {
         const result: Result = (await ask("list_app_projects", input)).result, words = input.search?.toLowerCase();

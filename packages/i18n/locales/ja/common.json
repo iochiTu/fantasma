@@ -54,7 +54,7 @@
     "held": "{{credits}} を実行中のジョブ用に確保中",
     "packName_other": "Fantasmai {{credits}} クレジット",
     "openBilling": "クレジット残高 — 購入と利用状況を開く",
-    "buyAction": "クレジットを購入",
+    "buyAction": "クレジットを追加",
     "tabs": {
       "buy": "購入",
       "usage": "利用状況",
@@ -260,7 +260,7 @@
     "copy": "投稿文をコピー",
     "copied": "コピーしました",
     "selected": "選択しました。キーボードかメニューでコピーしてください。",
-    "onComputer": "動画はお使いのコンピューターにあります。Fantasmai の Web アプリでは「アセット」にあります。",
+    "onComputer": "動画はお使いのコンピューターにあります。Fantasmai の Web アプリでは「ライブラリ」にあります。",
     "picture": "ショット {{number}} の画像",
     "unreachable": "Fantasmai に接続できませんでした。",
     "refused": "うまくいきませんでした: {{reason}}",

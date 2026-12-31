@@ -11,14 +11,14 @@
     "openEditor": "Open editor",
     "startShort": "Create short",
     "startImage": "Create image",
-    "agentsHint": "Copy MCP link & ready-to-use prompts for Claude, ChatGPT, Gemini or Grok",
+    "agentsHint": "Connect Claude, ChatGPT, Gemini or Grok, with sentences to try",
     "howItWorks": {
       "step1": "Idea",
       "step2": "Shots",
       "step3": "9:16 Video"
     },
     "heroHeadline": "Automate TikTok, Reels & Shorts",
-    "heroSubtitle": "Run full short dramas with Claude, ChatGPT or Gemini via MCP or craft 9:16 videos in taps.",
+    "heroSubtitle": "Ask Claude, ChatGPT or Gemini for a whole video, or make an upright one here in a few taps.",
     "replaceHint": "Use this scene in place of the prompt you edited?",
     "title": "What do you want to make?",
     "image": {
@@ -371,7 +371,7 @@
     "animaticRunning": "Making the animatic…",
     "animaticFailed": "The last animatic couldn't be made.",
     "animaticSaved": "It's also in your Library.",
-    "madeOnComputer": "Your agent's latest video was made on your computer. You'll find it there, in Fantasmai under Assets.",
+    "madeOnComputer": "Your assistant's latest video was made on your computer. You'll find it there, in Fantasmai's Library.",
     "animaticSkipped_one": "{{count}} shot has no keyframe yet and is left out.",
     "animaticSkipped_other": "{{count}} shots have no keyframe yet and are left out.",
     "animaticUnvoiced_one": "{{count}} line isn't read yet: it shows as a caption only.",
@@ -514,17 +514,17 @@
       "dark": "Dark"
     },
     "agents": {
-      "sectionTitle": "AI Agents",
+      "sectionTitle": "Assistants",
       "title": "Use with Claude, ChatGPT, Gemini or Grok",
-      "description": "Connect your favorite AI agent via MCP and paste this prompt to make 9:16 TikTok/Reels videos automatically.",
-      "copyPrompt": "Copy prompt for AI agent",
-      "copyMcpUrl": "Copy MCP URL",
+      "description": "Connect your assistant once. Then say what you want; it shows you the plan and the price first.",
+      "copyPrompt": "Copy the request",
+      "copyMcpUrl": "Copy the address",
       "copied": "Copied!",
-      "spotlightBadge": "MCP · AI AGENTS",
+      "spotlightBadge": "Assistants",
       "spotlightTitle": "Let Claude, ChatGPT or Gemini make your videos",
-      "spotlightSubtitle": "Copy a prompt with our MCP link to automate TikTok, Reels & YouTube Shorts.",
-      "setupMcp": "MCP Setup",
-      "mcpBadge": "MCP",
+      "spotlightSubtitle": "Say it in the chat you already use. You agree to the price, and you press post.",
+      "setupMcp": "Connect",
+      "mcpBadge": "Assistants",
       "connect": {
         "title": "Connect it once",
         "hint": "Choose your assistant. This is done on its website; afterwards you can usually use it in its app too.",
@@ -542,23 +542,23 @@
       "presets": {
         "drama": {
           "label": "30s Short Drama",
-          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Create a 30-second 9:16 vertical short drama for TikTok/Reels about an undercover CEO working as a quiet barista who surprises an arrogant VIP customer. Draft the script, generate consistent visuals and expressive voiceover, burn in bold readable subtitles, render on the server to MP4, and send me the download link plus a ready-to-post caption and hashtags."
+          "prompt": "With Fantasmai, make a 30-second short drama: a quiet barista turns out to own the company, and a rude customer finds out."
         },
         "season": {
           "label": "3-Ep Drama Season",
-          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Produce a connected 3-episode 9:16 vertical mini-drama series using create_story (passing previousStoryId between Ep 1 -> Ep 2 -> Ep 3 so cast and locations stay identical). Lock character sheets, add bold animated subtitles (captionStyle.animation: \"pop\"), end Episodes 1 and 2 on cliffhangers, render each episode on the server to MP4, and return all 3 download links plus TikTok/Reels captions."
+          "prompt": "With Fantasmai, make a drama in three episodes with the same people and places. The first two end on a cliffhanger. Show me the plan and the price first."
         },
         "storytime": {
           "label": "TikTok Storytime",
-          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Create a 30-second 9:16 vertical narrated storytime video for Instagram Reels/TikTok about a tiny late-night bakery that only opens after midnight. Write the hook and shots, generate visuals and voiceover, burn in viral yellow center subtitles, render to MP4 on the server, and reply with the download URL and post caption."
+          "prompt": "With Fantasmai, tell a 30-second story about a tiny bakery that only opens after midnight."
         },
         "promo": {
           "label": "15s Product Ad",
-          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Make a crisp 15-second 9:16 vertical promo video showcasing a sleek smart desk lamp transforming a cozy workspace. Generate the shots, add friendly voiceover and clean subtitles, render on the server to MP4, and share the download link and social copy."
+          "prompt": "With Fantasmai, make a 15-second ad for my desk lamp. It is small, warm and dims by itself."
         },
         "recipe": {
           "label": "My own format",
-          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Design a daily guessing game: a city, three clues from hard to easy, the answer at the end. Save it as a recipe in my account, then show me today's script and price for Lisbon. Don't make the video yet."
+          "prompt": "With Fantasmai, design a daily guessing game: a city, three clues from hard to easy, the answer at the end. Save it as a recipe and show me today's script and price for Lisbon. Don't make the video yet."
         }
       }
     },
@@ -803,7 +803,7 @@
     "none": "No clips yet",
     "noneHint": "Open “What is said” and tap the first and last line of a good moment, or ask your assistant to choose.",
     "noWords": "Nobody speaks in this video.",
-    "onComputer": "The video is on your computer. To see the clips and make the videos, open Clipping in the web app there: your changes are already in it.",
+    "onComputer": "The video is on your computer. To see the clips and make the videos, open Projects in the web app there: your changes are already in it.",
     "delete": "Delete project",
     "deleteBody": "The words and clips of “{{name}}” will be deleted from your account. A browser that has them keeps its copy.",
     "search": "Search what is said",

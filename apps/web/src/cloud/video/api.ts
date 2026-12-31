@@ -1,5 +1,5 @@
 import { videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse } from "@fantasmai/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloudApiError, cloudFetch, cloudJson } from "../api";
 import { refreshCredits } from "../credits";
 import { keepLinks, lookAgain } from "./state";
@@ -61,7 +61,7 @@ export function useVideo(id: string) {
                 try {
                     const now = await videosApi.get(id, { signal, ...(how && "waitSec" in how ? { since: known!.updatedAt, waitSec: how.waitSec } : {}) });
                     if (signal.aborted) return;
-                    if (known?.spent !== now.spent || known?.status !== now.status) void refreshCredits();
+                    if (known?.spent !== now.spent || known?.status !== now.status) { void refreshCredits(); lookAtVideos(); }
                     keep(now);
                     setProblem(undefined);
                     first = false;
@@ -84,32 +84,49 @@ export function useVideo(id: string) {
     return { video, missing, problem, show, again };
 }
 
-/** The user's videos for Home; `undefined` until they are known. */
+const LISTED = 50, BUSY_MS = 10_000, QUIET_MS = 45_000;
+type Listed = { data?: VideosResponse; problem?: Error };
+const NOTHING: Listed = {};
+let listed: Listed = NOTHING, asking: AbortController | undefined, next: ReturnType<typeof setTimeout> | undefined;
+const watchers = new Set<() => void>();
+
+async function look() {
+    clearTimeout(next);
+    asking?.abort();
+    const controller = asking = new AbortController();
+    if (!document.hidden) {
+        try {
+            const data = await videosApi.list(controller.signal, LISTED);
+            if (controller.signal.aborted) return;
+            listed = { data };
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            listed = { ...listed, problem: error instanceof Error ? error : new Error(String(error)) };
+        }
+        watchers.forEach((watcher) => watcher());
+    }
+    const busy = !listed.data || listed.data.videos.some(({ status }) => status === "writing" || status === "running");
+    if (watchers.size) next = setTimeout(() => void look(), busy ? BUSY_MS : QUIET_MS);
+}
+const lookWhenBack = () => { if (!document.hidden) void look(); };
+function watch(watcher: () => void) {
+    watchers.add(watcher);
+    if (watchers.size === 1) { document.addEventListener("visibilitychange", lookWhenBack); void look(); }
+    return () => {
+        watchers.delete(watcher);
+        if (watchers.size) return;
+        document.removeEventListener("visibilitychange", lookWhenBack);
+        clearTimeout(next);
+        asking?.abort();
+    };
+}
+
+/** Reads the list again now, where one is shown: after something changed. */
+export function lookAtVideos() { if (watchers.size) void look(); }
+
+const never = () => () => undefined;
+/** The user's newest videos, one list for the menu and the pages; `data` is there once they are known. With `enabled` off nothing is asked. */
 export function useVideos(enabled: boolean) {
-    const [data, setData] = useState<VideosResponse>();
-    const [problem, setProblem] = useState<Error>();
-    const [round, setRound] = useState(0);
-    useEffect(() => {
-        if (!enabled) return;
-        const controller = new AbortController();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const look = async () => {
-            let busy = true;
-            if (!document.hidden) try {
-                const now = await videosApi.list(controller.signal);
-                setData(now);
-                setProblem(undefined);
-                busy = now.videos.some(({ status }) => status === "writing" || status === "running");
-            } catch (error) {
-                if (controller.signal.aborted) return;
-                setProblem(error instanceof Error ? error : new Error(String(error)));
-            }
-            if (!controller.signal.aborted) timer = setTimeout(() => void look(), busy ? 10_000 : 45_000);
-        };
-        const back = () => { if (!document.hidden) { clearTimeout(timer); void look(); } };
-        void look();
-        document.addEventListener("visibilitychange", back);
-        return () => { controller.abort(); clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-    }, [enabled, round]);
-    return { data, problem, again: useCallback(() => setRound((count) => count + 1), []) };
+    const now = useSyncExternalStore(enabled ? watch : never, () => (enabled ? listed : NOTHING));
+    return { ...now, again: lookAtVideos };
 }

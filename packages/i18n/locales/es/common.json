@@ -56,7 +56,7 @@
     "packName_one": "{{credits}} crédito de Fantasmai",
     "packName_other": "{{credits}} créditos de Fantasmai",
     "openBilling": "Saldo de créditos — abrir facturación y uso",
-    "buyAction": "Comprar créditos",
+    "buyAction": "Agregar créditos",
     "tabs": {
       "buy": "Comprar",
       "usage": "Uso",
@@ -267,7 +267,7 @@
     "copy": "Copiar el texto",
     "copied": "Copiado",
     "selected": "Seleccionado. Cópialo con el teclado o el menú.",
-    "onComputer": "El video está en tu computadora. En la app web de Fantasmai está en Recursos.",
+    "onComputer": "El video está en tu computadora. En la app web de Fantasmai está en la Biblioteca.",
     "picture": "Imagen del plano {{number}}",
     "unreachable": "No se pudo conectar con Fantasmai.",
     "refused": "No funcionó: {{reason}}",
