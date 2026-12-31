@@ -1,8 +1,9 @@
 import { THIS_BROWSER_HASH, apiKeyResponseSchema, type ApiKey } from "@fantasmai/contracts";
 import { formatRelativeTime } from "@fantasmai/i18n";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CodeXml, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AgentSetup } from "../agent-setup";
 import { AppLinkSetting, CreatedKey, CreateKeyForm, ExampleGallery, KeyRow, RenderHereSetting, disconnectAssistant } from "../agents";
 import { cloudJson } from "../api";
@@ -19,6 +20,7 @@ import { CHAT_PATHS, assistantsOf, isConnecting, limitFrom, limitOf, noted, prog
 
 /** Soon enough that the page changes while the user still looks at it. */
 const WATCH_MS = 4_000;
+const ICONS = { claude: "/agents/claude-color.svg", chatgpt: "/icons/openai.svg", gemini: "/agents/gemini-color.svg", grok: "/icons/grok.svg" };
 
 /** Assistants (REDESIGN_PLAN.md): connecting one, what each may spend and has done, and what they may do in this browser. */
 export function AssistantsRoute() {
@@ -40,10 +42,19 @@ function Assistants() {
     const [created, setCreated] = useState<{ key: ApiKey; secret: string }>(), [adding, setAdding] = useState(false), [hello, setHello] = useState<string>();
     const open = (what?: Connecting) => { setCreated(undefined); setHello(undefined); setParams(what ? { connect: what } : {}); };
 
-    const before = useRef<Before>(undefined);
-    useEffect(() => { before.current = undefined; }, [connecting]);
-    if (connecting && keys && !before.current) before.current = noted(keys);
-    const progress = connecting && keys && before.current ? progressOf(keys, before.current, connecting) : undefined, said = progress?.standing === "connected" ? progress.key.name : undefined;
+    const before = useRef<Before>(undefined), back = useRef<HTMLButtonElement>(null), previous = useRef<Connecting>(undefined);
+    useEffect(() => {
+        if (connecting) {
+            back.current?.scrollIntoView({ block: "start" });
+            back.current?.focus({ preventScroll: true });
+        } else if (previous.current) document.getElementById(`choose-${previous.current}`)?.focus();
+        previous.current = connecting;
+    }, [connecting]);
+    useEffect(() => {
+        if (!connecting) before.current = undefined;
+        else if (keys && !before.current) before.current = noted(keys);
+    }, [connecting, keys]);
+    const progress = connecting && keys ? progressOf(keys, before.current ?? noted(keys), connecting) : undefined, said = progress?.standing === "connected" ? progress.key.name : undefined;
     useEffect(() => {
         if (said === undefined) return;
         setHello(said || t("cloud.consent.unnamedApp"));
@@ -51,11 +62,12 @@ function Assistants() {
         setParams({}, { replace: true });
     }, [said, setParams, t]);
 
-    const browser = useRef<HTMLElement>(null), ready = Boolean(keys || problem);
+    const browser = useRef<HTMLDetailsElement>(null), ready = Boolean(keys || problem);
     useEffect(() => {
-        if (hash !== THIS_BROWSER_HASH || !ready) return;
-        browser.current?.scrollIntoView({ block: "center" });
-        browser.current?.querySelector<HTMLElement>("[role=switch]:not(:disabled)")?.focus({ preventScroll: true });
+        if (hash !== THIS_BROWSER_HASH || !ready || !browser.current) return;
+        browser.current.open = true;
+        browser.current.scrollIntoView({ block: "center" });
+        (browser.current.querySelector<HTMLElement>("[role=switch]:not(:disabled)") ?? browser.current.querySelector("summary"))?.focus({ preventScroll: true });
     }, [hash, ready]);
 
     const keep = (key: ApiKey, secret: string) => { setCreated({ key, secret }); void load(); };
@@ -68,7 +80,7 @@ function Assistants() {
             <p>{t("cloud.connect.allowed", { name: nameOf(allowed) })}</p><blockquote className="fm-said">{question}</blockquote><div><CopyAndOpen name={allowed.name} text={question} main /></div>
         </div> : <p role="status">{name ? t("cloud.connect.waiting", { name }) : t("cloud.connect.waitingOther")}</p>;
         return <>
-            <div><button type="button" className="fm-link" onClick={() => open()}>{t("cloud.connect.back")}</button></div>
+            <div><button ref={back} type="button" className="fm-link gap-2 scroll-mt-6" onClick={() => open()}><ArrowLeft className="size-4" aria-hidden />{t("cloud.connect.back")}</button></div>
             <div className="fm-title"><h1>{name ? t("cloud.connect.heading", { name }) : t("cloud.connect.headingOther")}</h1>{connecting === "claude" ? <LessonSlot screen="assistants.claude" /> : null}</div>
             {problem ? <Unread problem={problem} onRetry={() => void load()} /> : null}
             {connecting === "other" ? <><AgentSetup secret={created?.secret} keyForm={keyForm} />{waiting}</>
@@ -79,11 +91,19 @@ function Assistants() {
     const assistants = assistantsOf(keys ?? []), apiKeys = keys?.filter(({ kind }) => kind !== "app") ?? [], some = assistants.length > 0;
     const which = <section className="fm-stack" aria-labelledby="which-assistant">
         <h2 id="which-assistant">{t("cloud.connect.which")}</h2>
-        <div className="fm-row">{CHAT_PATHS.map((chat) => <button key={chat} type="button" className="fm-b" onClick={() => open(chat)}>{CHAT_NAMES[chat]}</button>)}
-            <button type="button" className="fm-b" onClick={() => open("other")}>{t("cloud.connect.other")}</button></div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">{CHAT_PATHS.map((chat) =>
+            <button key={chat} id={`choose-${chat}`} type="button" className="fm-b min-w-0 !px-2 !py-4 sm:!px-4" onClick={() => open(chat)}>
+                <img src={ICONS[chat]} alt="" className={`size-6 shrink-0 ${chat === "chatgpt" || chat === "grok" ? "dark:invert" : ""}`} />
+                {CHAT_NAMES[chat]}<ChevronRight className="ml-auto hidden size-4 sm:block" aria-hidden />
+            </button>)}</div>
+        <button id="choose-other" type="button" className="fm-link fm-small justify-self-start gap-2 text-left" onClick={() => open("other")}>{t("cloud.connect.other")}<ArrowRight className="size-4 shrink-0" aria-hidden /></button>
     </section>;
     return <>
-        <header className="fm-stack"><div className="fm-title"><h1>{some ? t("cloud.agents.title") : t("cloud.connect.title")}</h1>{some ? <LessonSlot screen="assistants.connected" /> : null}</div><p>{t(some ? "cloud.connect.yoursIntro" : "cloud.connect.intro")}</p></header>
+        <header className={some ? "fm-stack" : "grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2"}>
+            <div className="fm-title"><h1>{some ? t("cloud.agents.title") : t("cloud.connect.title")}</h1>{some ? <LessonSlot screen="assistants.connected" /> : null}</div>
+            {!some && <img src="/studio/assistants.webp" alt="" width={384} height={288} className="w-24 sm:row-span-2 sm:w-44" />}
+            <p className="fm-quiet col-span-full max-w-prose sm:col-span-1">{t(some ? "cloud.connect.yoursIntro" : "cloud.connect.intro")}</p>
+        </header>
         {hello ? <p className="fm-state" role="status">{t("cloud.connect.connected", { name: hello })}</p> : null}
         {!keys ? problem ? <Unread problem={problem} onRetry={() => void load()} /> : <p role="status" className="fm-quiet">{t("common:status.loading")}</p> : some ? <>
             <section className="fm-stack" aria-labelledby="your-assistants">
@@ -93,20 +113,22 @@ function Assistants() {
             {adding ? which : <div><button type="button" className="fm-b" onClick={() => setAdding(true)}>{t("cloud.connect.add")}</button></div>}
         </> : <>
             {which}
-            <div className="fm-stack"><p>{t("cloud.connect.none")}</p><div><button type="button" className="fm-link" onClick={() => navigate("/")}>{t("cloud.connect.here")}</button></div></div>
+            <div className="fm-panel !flex flex-wrap items-center justify-between"><p>{t("cloud.connect.none")}</p>
+                <Link className="fm-b" to="/">{t("cloud.connect.here")}<ArrowRight className="size-4" aria-hidden /></Link>
+            </div>
         </>}
-        <section id={THIS_BROWSER_HASH.slice(1)} ref={browser} className="fm-panel" aria-labelledby="this-browser-title">
-            <h2 id="this-browser-title">{t("cloud.connect.browser")}</h2>
-            <AppLinkSetting /><RenderHereSetting />
-        </section>
-        <details><summary>{t("cloud.connect.developers")}</summary><div className="fm-stack pb-4" style={{ gap: 20 }}>
+        <div><details id={THIS_BROWSER_HASH.slice(1)} ref={browser} className="group">
+            <summary className="gap-3 py-2"><ShieldCheck className="size-5 shrink-0" aria-hidden />{t("cloud.connect.browser")}<ChevronDown className="ml-auto size-5 shrink-0 group-open:rotate-180" aria-hidden /></summary>
+            <div className="fm-panel mb-4"><AppLinkSetting /><RenderHereSetting /></div>
+        </details>
+        <details className="group"><summary className="gap-3 py-2"><CodeXml className="size-5 shrink-0" aria-hidden />{t("cloud.connect.developers")}<ChevronDown className="ml-auto size-5 shrink-0 group-open:rotate-180" aria-hidden /></summary><div className="fm-stack pb-4" style={{ gap: 20 }}>
             <p className="fm-quiet">{t("cloud.connect.developersIntro")}</p>
             <div><button type="button" className="fm-b" onClick={() => open("other")}>{t("cloud.connect.headingOther")}</button></div>
             <h2>{t("cloud.agents.keys")}</h2>
             {apiKeys.length ? <ul className="fm-list">{apiKeys.map((key) => <KeyRow key={key.id} apiKey={key} onRevoked={() => { if (created?.key.id === key.id) setCreated(undefined); void load(); }} onChanged={() => void load()} />)}</ul> : keys ? <p className="fm-quiet">{t("cloud.agents.noKeys")}</p> : null}
             {created ? <CreatedKey name={created.key.name} secret={created.secret} /> : null}
             <CreateKeyForm onCreated={keep} />
-        </div></details>
+        </div></details></div>
     </>;
 }
 

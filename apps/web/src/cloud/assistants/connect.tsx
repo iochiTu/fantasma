@@ -1,4 +1,5 @@
 import { ASSISTANT_PAGES, claudeConnectorLink } from "@fantasmai/contracts";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DESKTOP_FILE, GEMINI_SKILL_FILE, PLUGIN_FILE, agentCommands } from "../agent-setup-commands";
@@ -30,7 +31,7 @@ export function ConnectChat({ chat, waiting, keyForm, onMake, onWrite }: { chat:
             <li><div className="fm-stack flex-1">
                 <div><Go href={claudeConnectorLink(address)} main>{t("cloud.connect.claude.open")}</Go></div>
                 <p>{t("cloud.connect.claude.filled")}</p>
-                <details><summary>{t("cloud.connect.claude.empty")}</summary><div className="fm-stack pb-4"><p>{t("cloud.agents.connect.claude.add")}</p><Address value={address} /></div></details>
+                <details className="group"><summary className="gap-2">{t("cloud.connect.claude.empty")}<ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden /></summary><div className="fm-stack pb-4"><p>{t("cloud.agents.connect.claude.add")}</p><Address value={address} /></div></details>
             </div></li>
             {consent}{last}
         </ol>
@@ -98,7 +99,7 @@ export function ConnectChat({ chat, waiting, keyForm, onMake, onWrite }: { chat:
 }
 
 function Go({ href, main, children }: { href: string; main?: boolean; children: ReactNode }) {
-    return <a className="fm-b" data-main={main || undefined} href={href} target="_blank" rel="noreferrer">{children}</a>;
+    return <a className="fm-b" data-main={main || undefined} href={href} target="_blank" rel="noreferrer">{children}<ExternalLink className="size-4 shrink-0" aria-hidden /></a>;
 }
 function Get({ file, children }: { file: string; children: ReactNode }) {
     return <a className="fm-b" href={`${import.meta.env.BASE_URL}${file}`} download={file}>{children}</a>;
@@ -112,7 +113,7 @@ function Address({ value }: { value: string }) {
     const { t } = useTranslation(["workbench"]);
     const [copied, setCopied] = useState(false);
     return <div className="fm-row">
-        <input className="fm-field" style={{ flex: "1 1 240px", width: "auto" }} readOnly value={value} aria-label={t("cloud.connect.address")} onFocus={({ target }) => target.select()} />
+        <input className="fm-field min-w-0" style={{ flex: "1 1 240px", width: "auto" }} readOnly value={value} aria-label={t("cloud.connect.address")} onFocus={({ target }) => target.select()} />
         <button type="button" className="fm-b" onClick={() => void copyText(value).then(setCopied)}><span aria-live="polite">{t(copied ? "cloud.agents.copied" : "cloud.agents.copy")}</span></button>
     </div>;
 }
