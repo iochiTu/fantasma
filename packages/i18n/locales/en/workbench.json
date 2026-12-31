@@ -3604,9 +3604,9 @@
       "started": "Started {{time}}",
       "longNote": "Your computer puts this one together at the end, so open Fantasmai on a computer then.",
       "onDevice": "This video was put together on your computer. It is there, and not in your account.",
-      "saveVideo": "Save video",
-      "saving": "Saving…",
-      "postIt": "Post it",
+      "saveVideo": "Download video",
+      "saving": "Preparing download…",
+      "postIt": "Prepare a post",
       "changed": "What we had to change",
       "who": {
         "title": "Who did what",
@@ -3623,8 +3623,8 @@
       "more": {
         "title": "More",
         "rename": "Change the title",
-        "edit": "Edit a copy by hand",
-        "editNote": "This opens a copy in this browser. This video stays as it is, and changes there don't come back here.",
+        "edit": "Open a copy in the editor",
+        "editNote": "This opens a separate copy in this browser. Changes you make there won’t affect this video.",
         "delete": "Delete",
         "deleteAsk": "Delete “{{title}}”? Its pictures and video files stay in your account. This can't be undone."
       },
@@ -3639,8 +3639,8 @@
         "of": "Shots of the video"
       },
       "post": {
-        "title": "Post it",
-        "you": "You press post. We never do it for you.",
+        "title": "Prepare a post",
+        "you": "Choose where you’ll post, then prepare the text. You’ll publish it yourself in the app you choose.",
         "where": "Where?",
         "name": "Title",
         "text": "Text",
@@ -3649,22 +3649,23 @@
         "writing": "Writing…",
         "sayAi": "Say that it was made with AI",
         "selling": "Selling something? Turn on the platform's switch for commercial content.",
-        "save": "Save the video",
+        "save": "Download video",
         "share": "Share the video",
         "copy": "Copy the text",
         "open": "Open {{platform}}",
-        "done": "I posted it",
+        "done": "Mark as posted",
         "posted": "Posted on {{platform}}, {{time}}",
         "rules": "Each platform has its own rules on AI videos. We can't promise views or income.",
-        "notShared": "Sharing didn't work, so the video was saved instead.",
-        "by": "Text by {{name}}"
+        "notShared": "Sharing is unavailable. Your browser started a download.",
+        "by": "Text by {{name}}",
+        "back": "Back to video"
       },
       "done": {
         "title": "Your video is ready",
         "needs": "Your video needs your answer"
       },
       "change": {
-        "title": "Change something",
+        "title": "Edit video",
         "press": "Press the shots you want to change.",
         "selected": "Selected",
         "what": "What should change in shot {{number}}?",
@@ -3676,7 +3677,7 @@
         },
         "note": "What should be different?",
         "noteExample": "Darker, at night. You can leave this empty.",
-        "whole": "The whole video",
+        "whole": "Voice, music, captions and style",
         "wholeNote": "Another voice reads every line again. Another look draws every picture again.",
         "asIs": "As it is",
         "voice": {
@@ -3703,7 +3704,7 @@
           "cartoon": "3D cartoon",
           "watercolor": "Watercolor"
         },
-        "price": "See the price",
+        "price": "Review changes and cost",
         "oneStays": "One shot has to stay.",
         "aPicture": "Change a picture",
         "failed": "Change those shots",
@@ -3729,7 +3730,9 @@
           "found": "It is filled in above. Look it over, then see the price.",
           "nothing": "No change to a shot was found in that.",
           "left": "Not possible here: {{what}}"
-        }
+        },
+        "guide": "Pick a scene below or change the whole video. You’ll see the cost of a new version first. Your original stays available.",
+        "unselect": "Deselect"
       },
       "fromPhotos": "We draw new pictures from your photos. Details can differ, so check them before you post.",
       "photosCheck": "Before you post: does it look like your photos?",
@@ -3765,7 +3768,10 @@
       "spokenHelp": "Write the words to say aloud. Leave this blank for no speech.",
       "restore": "Restore original",
       "shotSaved": "Saved changes to shot {{number}}.",
-      "backToPlan": "Back to the scenes"
+      "backToPlan": "Back to the scenes",
+      "downloadStarted": "Download started for {{name}}.",
+      "downloadFailed": "Couldn’t download the video. Check your connection and try again.",
+      "previewError": "The preview couldn’t load."
     },
     "box": {
       "title": "What should the video be about?",

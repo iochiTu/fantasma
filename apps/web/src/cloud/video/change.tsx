@@ -1,5 +1,6 @@
 import { BUILTIN_BGM_IDS, SPEECH_VOICES, VIDEO_CAPTIONS, VIDEO_LOOKS, type VideoLookName } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
+import { ChevronDown, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -46,11 +47,25 @@ export function Changeable({ video, busy, act, onBroken }: Part & { onBroken: ()
         if (now.id === video.id) { close(); return now; }
         navigate(`/made/${encodeURIComponent(now.storyId)}`);
     });
-    return <div className="fm-stack" style={{ gap: 20 }}>
-        {finished ? <div><h2>{t("cloud.video.change.title")}</h2><p className="fm-quiet">{t("cloud.video.change.press")}</p></div> : open ? <p>{t("cloud.video.change.press")}</p> : null}
-        <Strip video={video} onBroken={onBroken} todo={look === "plan"} picked={new Set(picks.keys())} onPick={open ? (shot) => put(shot.id, picks.has(shot.id) ? undefined : fresh(shot.line)) : undefined} />
+    const pick = (shot: Part["video"]["shots"][number]) => {
+        const selected = picks.has(shot.id);
+        put(shot.id, selected ? undefined : fresh(shot.line));
+        if (!selected) requestAnimationFrame(() => {
+            const panel = document.getElementById(`change-${shot.id}`);
+            panel?.focus({ preventScroll: true });
+            panel?.scrollIntoView({ block: "center" });
+        });
+    };
+    return <div id="video-edits" tabIndex={-1} className="fm-stack scroll-mt-4" style={{ gap: 20 }}>
+        {finished ? <div><h2>{t("cloud.video.change.title")}</h2><p className="fm-quiet">{t("cloud.video.change.guide")}</p></div> : open ? <p>{t("cloud.video.change.press")}</p> : null}
+        <Strip video={video} onBroken={onBroken} todo={look === "plan"} picked={new Set(picks.keys())} onPick={open ? pick : undefined} />
         {open ? <>
-            {video.shots.map((shot, index) => { const change = picks.get(shot.id); return change ? <ShotPanel key={shot.id} number={index + 1} line={shot.line} ways={waysToChange(shot, video.shots.length)} change={change} onChange={(next) => put(shot.id, next)} /> : null; })}
+            {video.shots.map((shot, index) => {
+                const change = picks.get(shot.id);
+                return change ? <ShotPanel key={shot.id} shot={shot} number={index + 1}
+                    ways={waysToChange(shot, video.shots.length)} change={change} onChange={(next) => put(shot.id, next)}
+                    onRemove={() => { put(shot.id); document.getElementById(`pick-${shot.id}`)?.focus(); }} /> : null;
+            })}
             <Whole value={whole} onChange={setWhole} />
             <OwnWords video={video} busy={busy} act={act} onUnderstood={(now) => { setPicks(now.picks); setWhole(now.whole); }} />
             {choosing || !finished ? <div className="fm-row">
@@ -85,12 +100,16 @@ function OwnWords({ video, busy, act, onUnderstood }: { video: Part["video"]; bu
     </form>;
 }
 
-function ShotPanel({ number, line, ways, change, onChange }: { number: number; line?: string; ways: ReturnType<typeof waysToChange>; change: ShotChange; onChange: (change: ShotChange) => void }) {
+function ShotPanel({ shot, number, ways, change, onChange, onRemove }: { shot: Part["video"]["shots"][number]; onRemove: () => void; number: number; ways: ReturnType<typeof waysToChange>; change: ShotChange; onChange: (change: ShotChange) => void }) {
     const { t } = useTranslation(["workbench"]);
-    const name = useId();
-    return <fieldset className="fm-panel">
+    const name = useId(), { id, picture, line } = shot;
+    return <fieldset className="fm-panel scroll-my-4" id={`change-${id}`} tabIndex={-1}>
         <legend className="sr-only">{t("cloud.video.change.what", { number })}</legend>
-        <h2 aria-hidden>{t("cloud.video.change.what", { number })}</h2>
+        <div className="flex items-center justify-between gap-2">
+            {picture && <img className="h-16 w-12 rounded object-cover" alt="" src={picture.thumbnailUrl ?? picture.url} />}
+            <h2 className="mr-auto" aria-hidden>{t("cloud.video.change.what", { number })}</h2>
+            <button type="button" className="fm-link fm-small gap-1" onClick={onRemove}><X className="size-4" aria-hidden />{t("cloud.video.change.unselect")}</button>
+        </div>
         <div className="fm-options">{ways.map((how) => <label key={how}><input type="radio" name={name} checked={change.how === how} onChange={() => onChange({ ...change, how })} />{t(`cloud.video.change.how.${how}`)}</label>)}</div>
         {change.how === "picture" ? <label className="fm-label">{t("cloud.video.change.note")}
             <textarea className="fm-field" rows={2} maxLength={500} placeholder={t("cloud.video.change.noteExample")} value={change.note} onChange={({ target }) => onChange({ ...change, note: target.value })} />
@@ -122,7 +141,7 @@ function Whole({ value, onChange }: { value: WholeChange; onChange: (value: Whol
     </label>;
     // What the user's own words were understood as is seen at once.
     return <details open={Object.values(value).some(Boolean) || undefined}>
-        <summary>{t("cloud.video.change.whole")}</summary>
+        <summary className="justify-between gap-2">{t("cloud.video.change.whole")}<ChevronDown className="size-5 shrink-0" aria-hidden /></summary>
         <div className="fm-stack pb-4">
             <div className="fm-picking">
                 {pick("voice", SPEECH_VOICES, (voice) => t(VOICE_KEYS[voice]))}

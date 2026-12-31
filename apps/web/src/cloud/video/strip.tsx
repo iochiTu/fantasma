@@ -50,7 +50,7 @@ export function Strip({ video, readable, onEdit, onPick, picked, todo, onBroken 
             const inside = shot.picture ? <img src={shot.picture.thumbnailUrl ?? shot.picture.url} alt="" draggable={false} onError={onBroken} />
                 : <span className="fm-words"><span className={failed ? "fm-failed" : undefined}>{failed ?? shot.shows}</span></span>;
             return <li key={shot.id} className="fm-shot">
-                {onPick ? <button type="button" className="fm-frame" data-empty={shot.picture ? undefined : true} aria-pressed={picked?.has(shot.id) ?? false} aria-label={`${name}: ${shot.shows}`} onClick={() => onPick(shot)}>
+                {onPick ? <button id={`pick-${shot.id}`} type="button" className="fm-frame" data-empty={shot.picture ? undefined : true} aria-pressed={picked?.has(shot.id) ?? false} aria-label={`${name}: ${shot.shows}`} onClick={() => onPick(shot)}>
                     {inside}{picked?.has(shot.id) ? <span className="fm-ring"><span className="inline-flex items-center gap-1"><Check className="size-4" aria-hidden />{t("cloud.video.change.selected")}</span></span> : null}
                 </button> : shot.picture ? <span className="fm-frame"><img src={shot.picture.thumbnailUrl ?? shot.picture.url} alt={`${name}: ${shot.shows}`} draggable={false} onError={onBroken} /></span>
                     : onEdit ? <button type="button" className="fm-frame" data-empty aria-haspopup="dialog" aria-label={`${t("cloud.video.editShows", { number })}: ${shot.shows}`} onClick={(event) => onEdit(shot, "shows", event.currentTarget)}><span className="fm-words"><span>{shot.shows}</span></span></button>

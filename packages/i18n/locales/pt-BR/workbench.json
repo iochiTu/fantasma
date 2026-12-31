@@ -3606,9 +3606,9 @@
       "started": "Começou {{time}}",
       "longNote": "Este é montado no seu computador no final, então abra o Fantasmai em um computador nessa hora.",
       "onDevice": "Este vídeo foi montado no seu computador. Ele está lá, e não na sua conta.",
-      "saveVideo": "Salvar vídeo",
-      "saving": "Salvando…",
-      "postIt": "Postar",
+      "saveVideo": "Baixar vídeo",
+      "saving": "Preparando download…",
+      "postIt": "Preparar publicação",
       "changed": "O que tivemos que mudar",
       "who": {
         "title": "Quem fez o quê",
@@ -3625,8 +3625,8 @@
       "more": {
         "title": "Mais",
         "rename": "Mudar o título",
-        "edit": "Editar uma cópia à mão",
-        "editNote": "Isso abre uma cópia neste navegador. Este vídeo fica como está, e as mudanças da cópia não voltam para cá.",
+        "edit": "Abrir uma cópia no editor",
+        "editNote": "Uma cópia separada será aberta neste navegador. As alterações não afetarão este vídeo.",
         "delete": "Excluir",
         "deleteAsk": "Excluir “{{title}}”? As imagens e os vídeos ficam na sua conta. Não dá para desfazer."
       },
@@ -3641,8 +3641,8 @@
         "of": "Planos do vídeo"
       },
       "post": {
-        "title": "Postar",
-        "you": "Você aperta postar. Nunca fazemos isso por você.",
+        "title": "Preparar publicação",
+        "you": "Escolha onde publicar e prepare o texto. Você faz a publicação no aplicativo escolhido.",
         "where": "Onde?",
         "name": "Título",
         "text": "Texto",
@@ -3651,22 +3651,23 @@
         "writing": "Escrevendo…",
         "sayAi": "Dizer que foi feito com IA",
         "selling": "Está vendendo algo? Ative a opção de conteúdo comercial da plataforma.",
-        "save": "Salve o vídeo",
+        "save": "Baixar vídeo",
         "share": "Compartilhe o vídeo",
         "copy": "Copie o texto",
         "open": "Abra o {{platform}}",
-        "done": "Já postei",
+        "done": "Marcar como publicado",
         "posted": "Postado no {{platform}}, {{time}}",
         "rules": "Cada plataforma tem suas regras sobre vídeos com IA. Não podemos prometer visualizações nem renda.",
-        "notShared": "Não deu para compartilhar, então o vídeo foi salvo.",
-        "by": "Texto do {{name}}"
+        "notShared": "Não foi possível compartilhar. O navegador iniciou o download.",
+        "by": "Texto do {{name}}",
+        "back": "Voltar ao vídeo"
       },
       "done": {
         "title": "Seu vídeo está pronto",
         "needs": "Seu vídeo precisa da sua resposta"
       },
       "change": {
-        "title": "Mudar alguma coisa",
+        "title": "Editar vídeo",
         "press": "Toque nos planos que você quer mudar.",
         "selected": "Escolhido",
         "what": "O que deve mudar no plano {{number}}?",
@@ -3678,7 +3679,7 @@
         },
         "note": "O que deve ser diferente?",
         "noteExample": "Mais escura, à noite. Pode deixar em branco.",
-        "whole": "O vídeo inteiro",
+        "whole": "Voz, música, legendas e estilo",
         "wholeNote": "Com outra voz, todas as falas são lidas de novo. Com outro visual, todas as imagens são desenhadas de novo.",
         "asIs": "Como está",
         "voice": {
@@ -3705,7 +3706,7 @@
           "cartoon": "Desenho 3D",
           "watercolor": "Aquarela"
         },
-        "price": "Ver o preço",
+        "price": "Revisar alterações e custo",
         "oneStays": "Um plano precisa ficar.",
         "aPicture": "Mudar uma imagem",
         "failed": "Mudar esses planos",
@@ -3731,7 +3732,9 @@
           "found": "Está preenchido acima. Confira e depois veja o preço.",
           "nothing": "Não encontrei nisso nenhuma mudança em um plano.",
           "left": "Não é possível aqui: {{what}}"
-        }
+        },
+        "guide": "Escolha uma cena abaixo ou altere todo o vídeo. Você verá o custo da nova versão antes de começar. O original fica salvo.",
+        "unselect": "Desmarcar"
       },
       "fromPhotos": "Desenhamos imagens novas a partir das suas fotos. Pode haver diferenças, então confira antes de postar.",
       "photosCheck": "Antes de postar: está parecido com as suas fotos?",
@@ -3767,7 +3770,10 @@
       "spokenHelp": "Escreva o que será dito em voz alta. Deixe em branco para uma cena sem fala.",
       "restore": "Restaurar original",
       "shotSaved": "Alterações na cena {{number}} salvas.",
-      "backToPlan": "Voltar às cenas"
+      "backToPlan": "Voltar às cenas",
+      "downloadStarted": "Download de {{name}} iniciado.",
+      "downloadFailed": "Não foi possível baixar o vídeo. Confira sua conexão e tente de novo.",
+      "previewError": "Não foi possível carregar a prévia."
     },
     "box": {
       "title": "Sobre o que deve ser o vídeo?",

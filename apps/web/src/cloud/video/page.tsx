@@ -1,7 +1,7 @@
 import { languageName, type Video, type VideoShot } from "@fantasmai/contracts";
 import { formatDate, formatList, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { ArrowDown, ArrowUp, Film, List, Pencil, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, List, Pencil, RotateCcw, Share2 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { setAgentRenders } from "../agent-renders/state";
 import { openBuyCredits } from "../billing";
+import { sizeText } from "../cloud-files";
+import { fileName } from "../made/made";
 import { copyText } from "../clipboard";
 import { refreshCredits, useCredits } from "../credits";
 import { LessonSlot } from "../learn/lesson";
@@ -83,12 +85,23 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
             void refreshCredits();
         }
     };
+    const player = useRef<HTMLVideoElement>(null);
+    const postButton = useRef<HTMLButtonElement>(null), wasPosting = useRef(false);
+    const [playbackError, setPlaybackError] = useState(false);
     const renewed = useRef(0);
     /** Pictures whose links ran out while the page was open; not again and again for a file that is broken. */
     const renew = () => { if (Date.now() - renewed.current > 60_000) { renewed.current = Date.now(); again(); } };
-    const openPost = (open: boolean) => setParams(open ? { do: "post" } : {}, { replace: true });
+    const openPost = (open: boolean) => {
+        if (open) player.current?.pause();
+        setParams(open ? { do: "post" } : {}, { replace: true });
+    };
     useEffect(() => {
-        if (!posting) return;
+        if (!posting) {
+            if (wasPosting.current) postButton.current?.focus();
+            wasPosting.current = false;
+            return;
+        }
+        wasPosting.current = true;
         const title = document.getElementById("post-title");
         title?.focus({ preventScroll: true });
         title?.closest("section")?.scrollIntoView({ block: "start" });
@@ -105,24 +118,41 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
             {video.copies.length ? <Versions video={video} /> : null}
             {look === "waiting" ? null : <p className="fm-state" role="status"><State video={video} credits={credits} /></p>}
         </header>
-        {video.file ? <video className="fm-player" data-shape={shapeOf(video.aspectRatio)} src={video.file.url} poster={video.file.thumbnailUrl} controls playsInline preload="metadata" aria-label={video.title} onError={renew} /> : null}
-        {/* Before the strip, which is long on a phone. */}
-        {look === "finished" && video.file ? <>
-            {posting ? null : <div className="fm-row">
-                <button type="button" className="fm-b" data-main onClick={() => openPost(true)}>{t("cloud.video.postIt")}</button>
-                <SaveVideo video={video} />
+        {video.file && <div className="fm-ready" data-shape={shapeOf(video.aspectRatio)}>
+            <div className="fm-stack justify-items-center">
+                <video ref={player} className="fm-player" data-shape={shapeOf(video.aspectRatio)} src={video.file.url} poster={video.file.thumbnailUrl}
+                    controls playsInline preload="metadata" aria-label={video.title || t("common:card.untitled")}
+                    onLoadedMetadata={() => setPlaybackError(false)} onError={() => { setPlaybackError(true); renew(); }} />
+                {playbackError && <div className="fm-row fm-small" role="alert">
+                    <span>{t("cloud.video.previewError")}</span>
+                    <button type="button" className="fm-b" onClick={() => { again(); player.current?.load(); }}>{t("common:actions.retry")}</button>
+                </div>}
+            </div>
+            {look === "finished" && <div className="fm-stack">
+                <p className="fm-quiet fm-small [overflow-wrap:anywhere]">{fileName(video.file, video.title)} · {sizeText(video.file.bytes)}</p>
+                {video.kind === "ad" && <p className="fm-small">{t("cloud.video.adCheck")}</p>}
+                {video.fromPhotos && video.kind !== "ad" && <p className="fm-small">{t("cloud.video.photosCheck")}</p>}
+                <SaveVideo video={video} main />
+                {!posting && <div className="fm-row">
+                    <button type="button" className="fm-b" onClick={() => {
+                        player.current?.pause();
+                        const edit = document.getElementById("video-edits");
+                        edit?.focus({ preventScroll: true });
+                        edit?.scrollIntoView({ block: "start" });
+                    }}><Pencil aria-hidden className="size-4" />{t("cloud.video.change.title")}</button>
+                    <button ref={postButton} type="button" className="fm-b" onClick={() => openPost(true)}>
+                        <Share2 aria-hidden className="size-4" />{t("cloud.video.postIt")}
+                    </button>
+                </div>}
             </div>}
-            {video.kind === "ad" ? <p>{t("cloud.video.adCheck")}</p> : null}
-            {video.fromPhotos && video.kind !== "ad" ? <p>{t("cloud.video.photosCheck")}</p> : null}
-        </> : null}
-        {posting ? <PostPanel video={video} onChanged={show} /> : null}
+        </div>}
+        {posting && <PostPanel video={video} onChanged={show} onBack={() => openPost(false)} />}
         {video.onDevice ? <div className="fm-row"><p>{t("cloud.video.onDevice")}</p><CopyLink /></div> : null}
-        {look === "finished" && !posting ? <Again video={video} busy={busy} act={act} credits={credits} /> : null}
         {look === "waiting" && video.waitingFor === "pictures" && <p role="status" className="fm-state">{t("cloud.video.waits.pictures")}</p>}
         {look === "waiting" && video.waitingFor !== "pictures" && <Waiting video={video} busy={busy} act={act} credits={credits} where={where} />}
         {look === "making" && <Making video={video} busy={busy} act={act} />}
         {look === "writing" ? <EmptyStrip writing={video.writing} /> : look === "unwritten" ? null : look === "plan" && !version ? <EditableStrip key={video.id} video={video} act={act} busy={busy} problem={problem} onBroken={renew} />
-            : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable video={video} act={act} busy={busy} onBroken={renew} />
+            : version || look === "finished" || look === "failed" || look === "stopped" || (look === "waiting" && video.waitingFor === "pictures") ? <Changeable key={look} video={video} act={act} busy={busy} onBroken={renew} />
                 : <Strip video={video} onBroken={renew} />}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
         {look === "waiting" && video.waitingFor === "pictures" && <Waiting video={video} busy={busy} act={act} credits={credits} where={where} />}
@@ -136,6 +166,10 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
         {look === "plan" && !version ? <Plan video={video} busy={busy} act={act} credits={credits} where={where} /> : null}
         {look === "failed" || look === "stopped" ? <GoOn video={video} busy={busy} act={act} credits={credits} /> : null}
         {look !== "plan" && look !== "making" ? <Changed video={video} /> : null}
+        {look === "finished" && !posting && <>
+            <EditCopy video={video} busy={busy} act={act} />
+            <Again video={video} busy={busy} act={act} credits={credits} />
+        </>}
         <div>
             {video.shots.length ? <WhoDidWhat video={video} credits={credits} time={time} where={where} /> : null}
             <More video={video} busy={busy} act={act} />
@@ -398,28 +432,37 @@ function WhoDidWhat({ video, credits, time, where }: { video: Video; credits: Cr
     </details>;
 }
 
-function More({ video, busy, act }: Part) {
-    const { t } = useTranslation(["workbench", "common"]);
-    const navigate = useNavigate(), [title, setTitle] = useState<string>();
+function EditCopy({ video, busy, act }: Part) {
+    const { t } = useTranslation(["workbench"]);
+    const navigate = useNavigate();
     /** Longer kinds have the Stories editor. A copy that is there already is opened as it is: the user may have changed it. */
     const edit = async () => {
         if (video.kind !== "drama" && video.kind !== "documentary") return navigate(`/shorts/${encodeURIComponent((await importCloudStoryAsShort(video.storyId)).id)}`);
         const known = (await readStories()).find(({ importedFrom }) => importedFrom === video.storyId);
         navigate(`/stories/${encodeURIComponent(known?.id ?? (await pullStoryFromCloud(video.storyId)).id)}`);
     };
+    return <div className="fm-stack">
+        <div><button type="button" className="fm-b" disabled={busy} onClick={() => void act(edit)}><Pencil className="size-4" aria-hidden />{t("cloud.video.more.edit")}</button></div>
+        <p className="fm-quiet fm-small">{t("cloud.video.more.editNote")}</p>
+    </div>;
+}
+
+function More({ video, busy, act }: Part) {
+    const { t } = useTranslation(["workbench", "common"]);
+    const navigate = useNavigate(), [title, setTitle] = useState<string>();
     return <details>
         <summary>{t("cloud.video.more.title")}</summary>
         <div className="fm-stack pb-4">
             {title === undefined ? null : <form className="fm-row" onSubmit={(event) => { event.preventDefault(); if (title.trim()) void act(() => videosApi.update(video.id, { title: title.trim() })).then((done) => { if (done) setTitle(undefined); }); }}>
-                <input autoFocus className="fm-field" style={{ flex: "1 1 240px", width: "auto" }} maxLength={120} aria-label={t("cloud.video.more.rename")} value={title} onChange={({ target }) => setTitle(target.value)} />
+                <input autoFocus className="fm-field" style={{ flex: "1 1 240px", width: "auto" }} maxLength={120} onKeyDown={(event) => { if (event.key === "Escape") setTitle(undefined); }} aria-label={t("cloud.video.more.rename")} value={title} onChange={({ target }) => setTitle(target.value)} />
                 <button type="submit" className="fm-b" disabled={busy || !title.trim()}>{t("common:actions.save")}</button>
+                <button type="button" className="fm-b" data-plain disabled={busy} onClick={() => setTitle(undefined)}>{t("common:actions.cancel")}</button>
             </form>}
             {video.shots.length ? <div className="fm-row">
                 {title === undefined ? <button type="button" className="fm-b" onClick={() => setTitle(video.title)}>{t("cloud.video.more.rename")}</button> : null}
-                <button type="button" className="fm-b" disabled={busy} onClick={() => void act(edit)}>{t("cloud.video.more.edit")}</button>
                 {video.file ? <ReportContentButton assetId={video.file.id} /> : null}
             </div> : null}
-            {video.shots.length ? <p className="fm-quiet fm-small">{t("cloud.video.more.editNote")}</p> : null}
+            {video.shots.length && video.status !== "done" ? <EditCopy video={video} busy={busy} act={act} /> : null}
             {video.status === "writing" ? null : <Ask label={t("cloud.video.more.delete")} question={t("cloud.video.more.deleteAsk", { title: video.title || video.brief.slice(0, 60) })} yes={t("cloud.video.more.delete")} no={t("cloud.video.keep")} disabled={busy}
                 onYes={() => void act(() => videosApi.remove(video.id)).then((done) => { if (done) navigate("/"); })} />}
         </div>

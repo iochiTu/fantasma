@@ -3,6 +3,7 @@ import { VIDEO_PLATFORMS } from "@fantasmai/contracts";
 import { formatDate } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useConfigStore } from "@workbench/stores/use-config-store";
+import { ArrowLeft, Copy, Download, ExternalLink, LoaderCircle, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -25,16 +26,22 @@ export function SaveVideo({ video, main, label }: { video: Video; main?: boolean
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
-        try { await saveFile(video); } catch (error) {
+        try {
+            await saveFile(video);
+            toast.success(t("cloud.video.downloadStarted", { name: fileName(video.file!, video.title) }), workbenchMessageOptions.success);
+        } catch (error) {
             console.warn("[video] save", error);
-            toast.error(t("cloud.made.actionFailed"), workbenchMessageOptions.error);
+            toast.error(t("cloud.video.downloadFailed"), workbenchMessageOptions.error);
         } finally { setBusy(false); }
     };
-    return <button type="button" className="fm-b" data-main={main || undefined} disabled={busy} onClick={() => void save()}>{busy ? t("cloud.video.saving") : label ?? t("cloud.video.saveVideo")}</button>;
+    return <button type="button" className="fm-b" data-main={main || undefined} disabled={busy} onClick={() => void save()}>
+        {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Download className="size-5" aria-hidden />}
+        {busy ? t("cloud.video.saving") : label ?? t("cloud.video.saveVideo")}
+    </button>;
 }
 
 /** Posting by hand, step by step: the user always presses post, on the platform itself. */
-export function PostPanel({ video, onChanged }: { video: Video; onChanged: (video: Video) => void }) {
+export function PostPanel({ video, onChanged, onBack }: { video: Video; onChanged: (video: Video) => void; onBack: () => void }) {
     const { t, i18n } = useTranslation(["workbench", "errors"]);
     const config = useConfigStore((state) => state.config);
     const { textModel } = resolveShortTextModel(config, false);
@@ -70,14 +77,21 @@ export function PostPanel({ video, onChanged }: { video: Video; onChanged: (vide
     };
     const share = async () => {
         setSharing(true);
+        let file: File | undefined;
         try {
-            const blob = await downloadAsset(video.file!), file = new File([blob], fileName(video.file!, video.title), { type: blob.type || "video/mp4" });
+            const blob = await downloadAsset(video.file!);
+            file = new File([blob], fileName(video.file!, video.title), { type: blob.type || "video/mp4" });
             if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: post.title, text });
-            else await saveFile(video);
+            else {
+                triggerBlobDownload(file, file.name);
+                toast.info(t("cloud.video.post.notShared"), workbenchMessageOptions.info);
+            }
         } catch (error) {
             if (error instanceof DOMException && error.name === "AbortError") return;
             // Downloading took longer than a press counts for, or the browser shares no files this large.
-            try { await saveFile(video); toast.info(t("cloud.video.post.notShared"), workbenchMessageOptions.info); } catch (cause) { problemOf(cause); }
+            if (!file) return setProblem(t("cloud.video.downloadFailed"));
+            triggerBlobDownload(file, file.name);
+            toast.info(t("cloud.video.post.notShared"), workbenchMessageOptions.info);
         } finally { setSharing(false); }
     };
     const markPosted = async () => {
@@ -86,10 +100,11 @@ export function PostPanel({ video, onChanged }: { video: Video; onChanged: (vide
     };
     const field = (key: "title" | "description" | "tags") => ({ value: post[key], onChange: ({ target }: { target: { value: string } }) => setPost(({ by: _by, ...own }) => ({ ...own, [key]: target.value })), onBlur: () => keep(post) });
 
-    return <section className="fm-panel" aria-labelledby="post-title">
+    return <section className="fm-panel scroll-mt-4" aria-labelledby="post-title">
         <div>
             <div className="fm-title"><h2 id="post-title" tabIndex={-1}>{t("cloud.video.post.title")}</h2><LessonSlot screen="post" /></div>
             <p>{t("cloud.video.post.you")}</p>
+            <button type="button" className="fm-link fm-small gap-2" onClick={onBack}><ArrowLeft className="size-4" aria-hidden />{t("cloud.video.post.back")}</button>
         </div>
         <fieldset className="fm-stack">
             <legend className="mb-2 font-semibold">{t("cloud.video.post.where")}</legend>
@@ -104,11 +119,13 @@ export function PostPanel({ video, onChanged }: { video: Video; onChanged: (vide
         {video.kind === "ad" ? <p className="fm-small">{t("cloud.video.post.selling")}</p> : null}
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
         <ol className="fm-steps">
-            <li>{shares ? <button type="button" className="fm-b" disabled={sharing} onClick={() => void share()}>{t(sharing ? "cloud.video.saving" : "cloud.video.post.share")}</button> : <SaveVideo video={video} label={t("cloud.video.post.save")} />}</li>
-            <li><button type="button" className="fm-b" onClick={() => void copyText(text).then((done) => { if (done) toast.success(t("cloud.video.copied"), workbenchMessageOptions.success); })}>{t("cloud.video.post.copy")}</button></li>
-            <li><a className="fm-b" href={PLATFORM_PRESETS[platform].uploadUrl} target="_blank" rel="noreferrer">{t("cloud.video.post.open", { platform: PLATFORM_NAMES[platform] })}</a></li>
+            <li>{shares ? <button type="button" className="fm-b" disabled={sharing} onClick={() => void share()}><Share2 className="size-4" aria-hidden />{t(sharing ? "cloud.video.saving" : "cloud.video.post.share")}</button> : <SaveVideo video={video} label={t("cloud.video.post.save")} />}</li>
+            <li><button type="button" className="fm-b" disabled={!text} onClick={() => void copyText(text).then((done) => { if (done) toast.success(t("cloud.video.copied"), workbenchMessageOptions.success); })}><Copy className="size-4" aria-hidden />{t("cloud.video.post.copy")}</button></li>
+            <li><a className="fm-b" href={PLATFORM_PRESETS[platform].uploadUrl} target="_blank" rel="noreferrer">{t("cloud.video.post.open", { platform: PLATFORM_NAMES[platform] })}<ExternalLink className="size-4" aria-hidden /></a></li>
         </ol>
-        <div className="fm-row"><button type="button" className="fm-b" data-main disabled={marking} onClick={() => void markPosted()}>{t("cloud.video.post.done")}</button></div>
+        <div className="fm-row"><button type="button" className="fm-b" data-main disabled={marking} onClick={() => void markPosted()}>{t("cloud.video.post.done")}</button>
+            <button type="button" className="fm-b" data-plain onClick={onBack}>{t("cloud.video.post.back")}</button>
+        </div>
         {posted.length ? <ul>{posted.map(({ platform: where, at }, index) => <li key={`${at}-${index}`}>{t("cloud.video.post.posted", { platform: PLATFORM_NAMES[where], time: formatDate(i18n.language, at) })}</li>)}</ul> : null}
         <p className="fm-quiet fm-small">{t("cloud.video.post.rules")}</p>
     </section>;
