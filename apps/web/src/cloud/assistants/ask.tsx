@@ -1,6 +1,6 @@
 import type { ApiKey, VideoSummary } from "@fantasmai/contracts";
 import { formatDate } from "@fantasmai/i18n";
-import { ChevronDown } from "lucide-react";
+import { Bot, ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +21,7 @@ const itemClass = "flex min-h-11 cursor-pointer items-center rounded px-3 text-s
 export function AskButton({ assistants, chosen, disabled, onAsk }: { assistants: readonly ApiKey[]; chosen?: ApiKey; disabled?: boolean; onAsk: (assistant: ApiKey) => void }) {
     const { t } = useTranslation(["workbench"]);
     const nameOf = useNameOf();
-    if (!chosen) return <button type="button" className="fm-b" onClick={() => openAgentsDialog()}>{t("cloud.box.own")}</button>;
+    if (!chosen) return <button type="button" className="fm-b" disabled={disabled} onClick={() => openAgentsDialog()}><Bot className="size-5" aria-hidden />{t("cloud.box.own")}</button>;
     return <div className="fm-split">
         <button type="button" className="fm-b" disabled={disabled} onClick={() => onAsk(chosen)}>{t("cloud.askIn.button", { name: nameOf(chosen) })}</button>
         <DropdownMenu.Root>

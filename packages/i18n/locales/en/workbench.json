@@ -3703,7 +3703,7 @@
     },
     "box": {
       "title": "What should the video be about?",
-      "placeholder": "A warm ad for my orange blossom perfume. Small batches, 38 dollars, for slow evenings.",
+      "placeholder": "For example, show how my handmade candles are poured and packed.",
       "arrived": "Your idea is here.",
       "kind": {
         "label": "Kind of video",
@@ -3715,7 +3715,7 @@
       },
       "shape": {
         "label": "Shape",
-        "upright": "Upright",
+        "upright": "Vertical",
         "wide": "Wide",
         "square": "Square"
       },
@@ -3733,14 +3733,14 @@
         "story": "A short story about ",
         "tip": "Three tips for "
       },
-      "tooShort": "Tell me a little more: what is it about, and who is it for?",
-      "consent": "What you write and add goes to the AI companies that make the video: {{companies}}. They use it only to make your result.",
+      "tooShort": "Tell us a little more about your idea and who it’s for.",
+      "consent": "{{companies}} receive your text and photos and use them only to make what you ask for.",
       "privacy": "Privacy Policy",
       "agreeWrite": "Agree and write the plan",
       "write": "Write the plan",
-      "cost": "Writing the plan costs about {{credits}}. You then see the video's price, and nothing is made until you agree to it.",
-      "enough_one": "You have {{credits}}, enough for about {{count}} short video made of still pictures that slowly move.",
-      "enough_other": "You have {{credits}}, enough for about {{count}} short videos made of still pictures that slowly move.",
+      "cost": "About {{credits}} for the plan. You approve the video price separately.",
+      "enough_one": "Your {{credits}} cover about {{count}} short video with moving photos.",
+      "enough_other": "Your {{credits}} cover about {{count}} short videos with moving photos.",
       "cutClips": "Cut clips from a long video",
       "starting": "Starting…",
       "row": {
@@ -3787,7 +3787,8 @@
         "request": "Write the script of a short video, about {{seconds}} long, in {{language}}. It is about:\n{{about}}\n\nAnswer in exactly this form, with nothing before or after it:\n\nTitle: the title\n\nShot 1\nPicture: what the picture shows\nSays: what is spoken, one or two short sentences\n\nShot 2\nPicture: what the picture shows\nSays: what is spoken\n\nGo on like this. A shot lasts about 5 seconds, and everything that is spoken must fit into {{seconds}} when read aloud."
       },
       "own": "Use my own assistant",
-      "examples": "See an example"
+      "examples": "Browse video examples",
+      "sea": "Why does the sea look blue when water in a glass looks clear?"
     },
     "recipes": {
       "title": "Recipes",
@@ -4030,8 +4031,8 @@
       "first-video": {
         "title": "Your first video",
         "steps": {
-          "1": "Say in one sentence what the video is about, and press “$t(workbench:cloud.box.write)”.",
-          "2": "Read the plan. You see the price first, and nothing is made until you agree to it.",
+          "1": "Describe your video in one sentence. Check the credit estimate before asking for a plan.",
+          "2": "Review the plan and the separate price for making the video. Start only when you’re happy with both.",
           "3": "Watch it being made, or close the page and come back. Then save it."
         },
         "sentence": "Why bees dance to tell each other where the flowers are"

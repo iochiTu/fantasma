@@ -1,4 +1,5 @@
 import { MAX_VIDEO_PHOTOS } from "@fantasmai/contracts";
+import { ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { uploadPhoto } from "../stories/cloud-sync";
@@ -35,9 +36,9 @@ export function PhotoRow({ photos, disabled }: { photos: ReturnType<typeof usePh
     return <>
         {photos.list.length ? <ul className="fm-photos">{photos.list.map(({ key, url, id }, index) => <li key={key} data-adding={id ? undefined : true}>
             <img src={url} alt={t("cloud.box.photos.photo", { number: index + 1 })} draggable={false} />
-            <button type="button" disabled={disabled} aria-label={t("cloud.box.photos.remove", { number: index + 1 })} onClick={() => photos.remove(key)}>×</button>
+            <button type="button" disabled={disabled} aria-label={t("cloud.box.photos.remove", { number: index + 1 })} onClick={() => photos.remove(key)}><X aria-hidden className="mx-auto size-4" /></button>
         </li>)}</ul> : null}
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={({ target }) => { photos.add([...target.files ?? []]); target.value = ""; }} />
-        <button type="button" className="fm-add" disabled={disabled || photos.list.length >= MAX_VIDEO_PHOTOS} onClick={() => input.current?.click()}>{t("cloud.box.photos.add")}</button>
+        <button type="button" className="fm-add" disabled={disabled || photos.list.length >= MAX_VIDEO_PHOTOS} onClick={() => input.current?.click()}><ImagePlus aria-hidden />{t("cloud.box.photos.add")}</button>
     </>;
 }

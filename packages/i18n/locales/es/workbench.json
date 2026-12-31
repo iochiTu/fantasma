@@ -3705,7 +3705,7 @@
     },
     "box": {
       "title": "¿De qué debe tratar el video?",
-      "placeholder": "Un anuncio cálido de mi perfume de azahar. Lotes pequeños, 38 dólares, para noches tranquilas.",
+      "placeholder": "Por ejemplo, muestra cómo hago y empaqueto mis velas artesanales.",
       "arrived": "Aquí está tu idea.",
       "kind": {
         "label": "Tipo de video",
@@ -3735,14 +3735,14 @@
         "story": "Una historia corta sobre ",
         "tip": "Tres consejos para "
       },
-      "tooShort": "Cuéntame un poco más: ¿de qué trata y para quién es?",
-      "consent": "Lo que escribes y añades va a las empresas de IA que hacen el video: {{companies}}. Solo lo usan para crear tu resultado.",
+      "tooShort": "Cuéntanos un poco más sobre tu idea y a quién va dirigida.",
+      "consent": "{{companies}} reciben tu texto y tus fotos y solo los usan para crear lo que pides.",
       "privacy": "Política de privacidad",
       "agreeWrite": "Aceptar y escribir el plan",
       "write": "Escribir el plan",
-      "cost": "Escribir el plan cuesta unos {{credits}}. Después ves el precio del video y no se crea nada hasta que aceptes.",
-      "enough_one": "Tienes {{credits}}, suficiente para cerca de {{count}} video corto con imágenes fijas que se mueven despacio.",
-      "enough_other": "Tienes {{credits}}, suficiente para unos {{count}} videos cortos con imágenes fijas que se mueven despacio.",
+      "cost": "El plan cuesta unos {{credits}}. Tú decides si aceptas el precio del video.",
+      "enough_one": "Con {{credits}} puedes hacer aproximadamente {{count}} video corto con fotos en movimiento.",
+      "enough_other": "Con {{credits}} puedes hacer aproximadamente {{count}} videos cortos con fotos en movimiento.",
       "cutClips": "Sacar clips de un video largo",
       "starting": "Empezando…",
       "row": {
@@ -3789,7 +3789,8 @@
         "request": "Escribe el guion de un video corto, de unos {{seconds}}, en {{language}}. Trata de:\n{{about}}\n\nResponde exactamente con esta forma, sin nada antes ni después:\n\nTítulo: el título\n\nPlano 1\nImagen: qué se ve en la imagen\nDice: lo que se dice, una o dos frases cortas\n\nPlano 2\nImagen: qué se ve en la imagen\nDice: lo que se dice\n\nSigue así. Un plano dura unos 5 segundos, y todo lo que se dice debe caber en {{seconds}} leído en voz alta."
       },
       "own": "Usar mi propio asistente",
-      "examples": "Ver un ejemplo"
+      "examples": "Ver ejemplos de videos",
+      "sea": "¿Por qué el mar es azul si el agua de un vaso es transparente?"
     },
     "recipes": {
       "title": "Recetas",
@@ -4032,8 +4033,8 @@
       "first-video": {
         "title": "Tu primer video",
         "steps": {
-          "1": "Di en una frase de qué trata el video y pulsa “$t(workbench:cloud.box.write)”.",
-          "2": "Lee el plan. Primero ves el precio, y no se hace nada hasta que lo aceptes.",
+          "1": "Describe tu video en una frase. Revisa cuántos créditos costará escribir el plan antes de pedirlo.",
+          "2": "Revisa el plan y el precio aparte de crear el video. Continúa solo si estás de acuerdo con ambos.",
           "3": "Mira cómo se hace, o cierra la página y vuelve después. Luego guárdalo."
         },
         "sentence": "Por qué las abejas bailan para decirse dónde están las flores"
