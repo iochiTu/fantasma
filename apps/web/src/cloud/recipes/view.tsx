@@ -2,9 +2,10 @@ import { RECIPE_LIBRARY, type LibraryRecipe, type SavedLibraryRecipe } from "@fa
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import copy from "copy-to-clipboard";
-import { ArrowLeft, ArrowRight, Bot, Check, ChevronLeft, ChevronRight, Cloud, Coins, Copy, Film, Laptop, Loader2, Play, Search, Smartphone, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, Bookmark, Bot, Check, ChevronLeft, ChevronRight, Cloud, Coins, Copy, Film, Laptop, Loader2, Play, RotateCcw, Scissors, Search, Smartphone, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { examplePoster, exampleVideo, findRecipes, recipesPath } from "./address";
@@ -26,7 +27,10 @@ export type RecipesHost = {
     connect?: () => void;
     /** In own-key mode, where nothing goes to an account: changes to Fantasmai Cloud. */
     toCloud?: () => void;
-    signedIn: boolean;
+    signIn?: () => void;
+    /** Whether Create can work from a reference video. Undefined while the account is loading. */
+    canUseReference?: boolean;
+    referenceFile?: string;
 };
 
 /** A link that stays in the app, and opens in a new tab like any other when asked to. */
@@ -71,7 +75,7 @@ export function RecipesView({ recipe, host }: { recipe?: LibraryRecipe; host: Re
     }, [recipe]);
     const found = findRecipes(RECIPE_LIBRARY, ({ id }) => {
         const title = t(`common:recipeLibrary.${id}.title`);
-        return [title, t(`common:recipeLibrary.${id}.description`), t(`cloud.recipes.sentences.${id}`, { title })].join(" ");
+        return [title, t(`common:recipeLibrary.${id}.description`), t(`cloud.recipes.sentences.${id}`, { title, file: t("cloud.recipes.exampleFile") })].join(" ");
     }, query, on);
     const reset = () => {
         setQuery("");
@@ -161,103 +165,160 @@ function Card({ recipe, go }: { recipe: LibraryRecipe; go: RecipesHost["go"] }) 
 
 const creditLink = "underline decoration-border underline-offset-2 hover:text-foreground";
 
+function showStart() {
+    const start = document.getElementById("start-recipe");
+    start?.focus({ preventScroll: true });
+    start?.scrollIntoView({ block: "start" });
+}
+
 function Recipe({ recipe, host }: { recipe: LibraryRecipe; host: RecipesHost }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const { id } = recipe, example = RECIPE_EXAMPLES[id];
     const [videoError, setVideoError] = useState(false);
     const player = useRef<HTMLVideoElement>(null);
     const title = t(`common:recipeLibrary.${id}.title`);
-    return <>
-        <div className="grid gap-x-9 gap-y-5 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr]">
-            <header className="md:col-start-2">
-                <Place on={recipe.on} />
-                <h1 tabIndex={-1} className="mt-1.5 text-3xl font-bold tracking-tight text-balance outline-none sm:text-4xl">{title}</h1>
-                <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">{t(`common:recipeLibrary.${id}.description`)}</p>
-                <Button variant="link" className="mt-1 min-h-11 px-0 underline underline-offset-4 md:hidden" onClick={() => {
-                    const start = document.getElementById("start-recipe");
-                    start?.focus({ preventScroll: true });
-                    start?.scrollIntoView({ block: "start" });
-                }}>{t("cloud.recipes.getStarted")}<ArrowRight className="rotate-90" aria-hidden /></Button>
-            </header>
-            <figure className="m-0 flex flex-col gap-2 md:col-start-1 md:row-span-3 md:row-start-1">
-                <video ref={player} onError={() => setVideoError(true)} src={exampleVideo(id)} poster={examplePoster(id)} controls playsInline preload="metadata" aria-label={t("cloud.recipes.exampleOf", { title })}
-                    className="mx-auto aspect-9/16 w-auto max-w-full max-h-[55dvh] rounded-2xl border border-border bg-black md:max-h-[72dvh]" />
-                {videoError && <div role="alert" className="grid justify-items-center gap-2 text-sm">
-                    <p>{t("cloud.recipes.videoError")}</p>
-                    <Button type="button" variant="outline" className="min-h-11" onClick={() => { setVideoError(false); player.current?.load(); }}>{t("common:actions.retry")}</Button>
-                </div>}
-                <figcaption className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
-                    <span>{t("cloud.recipes.example")}{i18n.language.startsWith("en") ? "" : ` ${t("cloud.recipes.exampleEnglish")}`}</span>
-                    {example.aiMade ? <span>{t(`cloud.recipes.exampleAi.${example.aiMade}`)}</span> : null}
-                    {example.credits?.map(({ text, url, licence, changed }) => <span key={url} className="break-words">
-                        <a href={url} target="_blank" rel="noreferrer" className={creditLink}>{text}</a>
-                        {licence ? <>, <a href={licence.url} target="_blank" rel="noreferrer" className={creditLink}>{licence.name}</a></> : null}{changed ? ` (${t("cloud.recipes.shortened")})` : null}
-                    </span>)}
-                </figcaption>
-            </figure>
-            <Use recipe={recipe} title={title} host={host} />
-            <Needs recipe={recipe} host={host} />
-        </div>
-    </>;
+    return <div className="grid gap-x-9 gap-y-5 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr]">
+        <header className="md:col-start-2">
+            <Place on={recipe.on} />
+            <h1 tabIndex={-1} className="mt-1.5 text-3xl font-bold tracking-tight text-balance outline-none sm:text-4xl">{title}</h1>
+            <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">{t(`common:recipeLibrary.${id}.description`)}</p>
+            <Button variant="link" className="mt-1 min-h-11 px-0 underline underline-offset-4 md:hidden" onClick={showStart}>
+                {t("cloud.recipes.getStarted")}<ArrowDown aria-hidden />
+            </Button>
+        </header>
+        <figure className="m-0 flex flex-col gap-2 md:col-start-1 md:row-span-3 md:row-start-1">
+            <video ref={player} onError={() => setVideoError(true)} src={exampleVideo(id)} poster={examplePoster(id)} controls playsInline preload="metadata" aria-label={t("cloud.recipes.exampleOf", { title })}
+                className="mx-auto aspect-9/16 w-auto max-w-full max-h-[55dvh] rounded-2xl border border-border bg-black md:max-h-[72dvh]" />
+            {videoError && <div role="alert" className="grid justify-items-center gap-2 text-sm">
+                <p>{t("cloud.recipes.videoError")}</p>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => { setVideoError(false); player.current?.load(); }}>{t("common:actions.retry")}</Button>
+            </div>}
+            <figcaption className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
+                <span>{t("cloud.recipes.example")}{i18n.language.startsWith("en") ? "" : ` ${t("cloud.recipes.exampleEnglish")}`}</span>
+                {example.aiMade ? <span>{t(`cloud.recipes.exampleAi.${example.aiMade}`)}</span> : null}
+                {example.credits?.map(({ text, url, licence, changed }) => <span key={url} className="break-words">
+                    <a href={url} target="_blank" rel="noreferrer" className={creditLink}>{text}</a>
+                    {licence ? <>, <a href={licence.url} target="_blank" rel="noreferrer" className={creditLink}>{licence.name}</a></> : null}{changed ? ` (${t("cloud.recipes.shortened")})` : null}
+                </span>)}
+            </figcaption>
+        </figure>
+        <Use recipe={recipe} title={title} host={host} />
+        <Needs recipe={recipe} host={host} />
+    </div>;
 }
 
-/** What to do now: save it, open Clipping, or say a sentence to the assistant. */
+const primaryAction = "h-auto min-h-12 max-w-full whitespace-normal max-sm:w-full";
+
+/** Start here when there's a browser tool. Otherwise prepare a request for a connected assistant. */
 function Use({ recipe, title, host }: { recipe: LibraryRecipe; title: string; host: RecipesHost }) {
     const { t } = useTranslation(["workbench", "common"]);
-    const { saved } = host, unsaved = recipe.use === "save" && !saved;
-    return <section id="start-recipe" tabIndex={-1} aria-label={t("cloud.recipes.use")} className="flex scroll-mt-20 flex-col gap-4 self-start rounded-2xl border border-border bg-background p-4 sm:p-5 md:col-start-2">
-        {unsaved ? <div className="flex flex-col items-start gap-2">
-            {host.toCloud ? <>
-                <p className="text-sm">{t("cloud.recipes.needsCloud")}</p>
-                <Button type="button" onClick={host.toCloud}><Cloud aria-hidden />{t("cloud.ownKey.switchToCloud")}</Button>
-            </> : <>
-                <Button type="button" size="lg" disabled={host.saving} onClick={() => host.save(recipe)}>
-                    {host.saving ? <Loader2 className="animate-spin" aria-hidden /> : null}{t(host.saving ? "cloud.recipes.saving" : host.signedIn ? "cloud.recipes.use" : "cloud.recipes.signInToUse")}
-                </Button>
-                <p className="text-sm text-muted-foreground">{t("cloud.recipes.saveNote")}</p>
-                {host.problem ? <p role="alert" className="text-sm text-destructive">{host.problem}</p> : null}
-            </>}
-        </div> : null}
-        {saved ? <p role="status" className="flex items-start gap-2 text-sm font-medium">
-            <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />{t(saved.already ? "cloud.recipes.already" : "cloud.recipes.saved", { title: saved.title })}
-        </p> : null}
-        {recipe.use === "clipping" ? <div className="flex flex-col items-start gap-2">
-            <Button type="button" size="lg" onClick={() => host.go("/clipping")}>{t("cloud.recipes.openClipping")}<ArrowRight aria-hidden /></Button>
-            <p className="text-sm text-muted-foreground">{t("cloud.recipes.clippingNote")}</p>
-        </div> : null}
-        {unsaved ? null : <Sentence title={t(recipe.use === "clipping" ? "cloud.recipes.orSay" : "cloud.recipes.say")} text={t(`cloud.recipes.sentences.${recipe.id}`, { title: saved?.title ?? title })} />}
-        {host.toCloud && recipe.on === "phone" && recipe.use === "say" ? <p className="text-sm text-muted-foreground">{t("cloud.recipes.needsCloud")}</p> : null}
-        {!unsaved && host.connect ? <p className="text-sm text-muted-foreground">
-            {t("cloud.recipes.notConnected")}{" "}
-            <button type="button" onClick={host.connect} className="cursor-pointer rounded font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{t("cloud.recipes.connect")}</button>
-        </p> : null}
+    const { saved, saving, signIn } = host;
+    const clipping = recipe.use === "clipping", reference = recipe.id === "one-like-another";
+    const request = t(`cloud.recipes.sentences.${recipe.id}`, { title: saved?.title ?? title, file: host.referenceFile ?? t("cloud.recipes.exampleFile") });
+    const assistant = <Sentence key={request} text={request} recipe={recipe} host={host} />;
+    // Wait until the message has replaced the shorter save card before scrolling.
+    const wasSaving = useRef(saving);
+    useEffect(() => {
+        if (host.referenceFile || (wasSaving.current && !saving)) showStart();
+        wasSaving.current = saving;
+    }, [saving, host.referenceFile]);
+
+    let action: ReactNode;
+    if (host.toCloud && recipe.on === "phone") {
+        action = <>
+            <p>{t("cloud.recipes.needsCloud")}</p>
+            <Button className={primaryAction} onClick={host.toCloud}><Cloud aria-hidden />{t("cloud.ownKey.switchToCloud")}</Button>
+        </>;
+    } else if (recipe.use === "save" && !saved) {
+        action = <>
+            <h2 className="text-lg font-semibold">{t("cloud.recipes.saveTitle")}</h2>
+            <p className="text-pretty text-muted-foreground">{t("cloud.recipes.saveNote")}</p>
+            <Button className={primaryAction} disabled={saving} onClick={() => host.save(recipe)}>
+                {saving ? <Loader2 className="animate-spin" aria-hidden /> : <Bookmark aria-hidden />}
+                {t(saving ? "cloud.recipes.saving" : host.problem ? "common:actions.retry" : signIn ? "cloud.recipes.signInToUse" : "cloud.recipes.use")}
+            </Button>
+            {host.problem && <p role="alert" className="text-sm text-destructive">{host.problem}</p>}
+        </>;
+    } else if (reference && !signIn && host.canUseReference === undefined) {
+        action = <p role="status">{t("common:status.loading")}</p>;
+    } else if (clipping || (reference && (signIn || host.canUseReference))) {
+        const start = reference && signIn ? signIn : () => host.go(clipping ? "/clipping" : "/?write=like");
+        const button = clipping ? signIn ? "cloud.recipes.signInClipping" : "cloud.recipes.openClipping"
+            : signIn ? "cloud.recipes.signInToStart" : "cloud.formats.title";
+        action = <>
+            <p>{t(clipping ? "cloud.recipes.clippingNote" : signIn ? "cloud.recipes.referenceStart" : "cloud.formats.intro")}</p>
+            <Button className={primaryAction} onClick={start}>
+                {clipping ? <Scissors aria-hidden /> : <Film aria-hidden />}
+                {t(button)}
+                <ArrowRight aria-hidden />
+            </Button>
+            <details className="w-full border-t border-border pt-2">
+                <summary className="cursor-pointer py-2 text-sm font-medium hover:underline">{t("cloud.recipes.orSay")}</summary>
+                {assistant}
+            </details>
+        </>;
+    } else {
+        action = <>
+            {saved && <p role="status" className="flex items-start gap-2 text-sm font-medium [overflow-wrap:anywhere]">
+                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                {t(saved.already ? "cloud.recipes.already" : "cloud.recipes.saved", { title: saved.title })}
+            </p>}
+            {assistant}
+        </>;
+    }
+    return <section id="start-recipe" tabIndex={-1} aria-label={t("cloud.recipes.getStarted")}
+        className="flex scroll-mt-20 flex-col items-start gap-3 self-start rounded-2xl border border-border bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5 md:col-start-2">
+        {action}
     </section>;
 }
 
-function Sentence({ title, text }: { title: string; text: string }) {
+function Sentence({ text, recipe, host }: { text: string; recipe: LibraryRecipe; host: RecipesHost }) {
     const { t } = useTranslation("workbench");
+    const [draft, setDraft] = useState(text);
     const [copied, setCopied] = useState<boolean>();
-    useEffect(() => {
-        if (copied === undefined) return;
-        const timer = setTimeout(() => setCopied(undefined), 2500);
-        return () => clearTimeout(timer);
-    }, [copied]);
-    return <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <blockquote className="m-0 rounded-xl bg-muted px-4 py-3 text-pretty select-all">{text}</blockquote>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">{t("cloud.recipes.changeIt")}</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => void copy(text).then(setCopied, () => setCopied(false))}>
-                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                <span aria-live="polite">{t(copied ? "cloud.agents.copied" : copied === false ? "copyFailed" : "cloud.agents.copy")}</span>
+    const field = useRef<HTMLTextAreaElement>(null);
+    const reference = recipe.id === "one-like-another";
+    const change = (value: string) => {
+        setDraft(value);
+        setCopied(undefined);
+    };
+    const copyRequest = async () => {
+        const ok = await copy(draft.trim()).catch(() => false);
+        if (!field.current || field.current.value !== draft) return;
+        setCopied(ok);
+        if (!ok) field.current.select();
+    };
+    return <div className="flex w-full flex-col gap-2">
+        <label htmlFor="recipe-request" className="text-lg font-semibold">{t("cloud.recipes.say")}</label>
+        {reference && !host.referenceFile && <PageLink path="/made/upload?from=recipe" go={host.go} className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium underline underline-offset-4">
+            <Film aria-hidden className="size-4 shrink-0" />{t("cloud.recipes.needs.referenceUpload")}
+        </PageLink>}
+        <p id="recipe-hint" className="text-sm text-pretty text-muted-foreground">
+            {t(reference && !host.referenceFile ? "cloud.recipes.referenceEdit" : recipe.use === "clipping" ? "cloud.recipes.clipEdit" : recipe.on === "computer" ? "cloud.recipes.desktopEdit" : "cloud.recipes.changeIt")}
+        </p>
+        <Textarea id="recipe-request" ref={field} aria-describedby="recipe-hint" value={draft} rows={5}
+            className="min-h-28 bg-background p-3 leading-relaxed md:text-base" onChange={(event) => change(event.target.value)} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button className={primaryAction} disabled={!draft.trim()} onClick={copyRequest}>
+                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}{t(copied ? "cloud.agents.copied" : "cloud.recipes.copyRequest")}
             </Button>
+            {draft !== text && <Button variant="ghost" className="h-auto min-h-11 whitespace-normal" onClick={() => { change(text); field.current?.focus(); }}>
+                <RotateCcw aria-hidden />{t("cloud.recipes.restore")}
+            </Button>}
         </div>
+        <p role="status" className={cn("text-sm empty:hidden", copied === false ? "text-destructive" : "text-muted-foreground")}>
+            {copied !== undefined && t(copied ? "cloud.recipes.paste" : "cloud.recipes.manualCopy")}
+        </p>
+        {host.connect && <Button variant="link" className="h-auto min-h-11 self-start px-0 whitespace-normal underline underline-offset-4" onClick={host.connect}>
+            <Bot aria-hidden />{t("cloud.recipes.connect")}
+        </Button>}
     </div>;
 }
 
 function Needs({ recipe, host }: { recipe: LibraryRecipe; host: RecipesHost }) {
     const { t } = useTranslation("workbench");
-    const { id, on, use } = recipe, clipping = use === "clipping";
+    const { id, on, use } = recipe, clipping = use === "clipping", reference = id === "one-like-another";
+    const cost = clipping ? host.toCloud ? "clippingOwnKey" : "clipping" : reference ? "reference" : on === "phone" ? "credits" : "free";
     const need = (Icon: LucideIcon, title: string, body: string, more?: ReactNode) => <li key={title} className="flex gap-3">
         <Icon className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="text-sm"><span className="font-medium">{title}</span><span className="block text-pretty text-muted-foreground">{body}</span>{more}</span>
@@ -265,15 +326,15 @@ function Needs({ recipe, host }: { recipe: LibraryRecipe; host: RecipesHost }) {
     return <section className="md:col-start-2">
         <h2 className="text-base font-semibold">{t("cloud.recipes.needs.title")}</h2>
         <ul className="mt-3 flex flex-col gap-3.5">
-            {clipping ? need(Film, t("cloud.recipes.needs.longVideo"), t("cloud.recipes.needs.longVideoBody"))
-                : need(Bot, t("cloud.recipes.needs.assistant"), t(on === "computer" ? "cloud.recipes.needs.assistantOnComputer" : "cloud.recipes.needs.assistantBody"), host.connect && use === "save" && !host.saved
-                    ? <button type="button" onClick={host.connect} className="cursor-pointer rounded font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">{t("cloud.recipes.connect")}</button> : null)}
-            {id === "one-like-another" ? need(Film, t("cloud.recipes.needs.reference"), t("cloud.recipes.needs.referenceBody"), host.signedIn && !host.toCloud
-                ? <PageLink path="/made/upload" go={host.go} className="font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">{t("cloud.recipes.needs.referenceUpload")}</PageLink> : null) : null}
+            {need(Coins, t("cloud.recipes.cost.title"), t(`cloud.recipes.cost.${cost}`))}
+            {clipping && need(Film, t("cloud.recipes.needs.longVideo"), t("cloud.recipes.needs.longVideoBody"))}
+            {reference && need(Film, t("cloud.recipes.needs.reference"), t("cloud.recipes.needs.referenceBody"))}
+            {!clipping && (!reference || host.canUseReference === false) && need(Bot, t("cloud.recipes.needs.assistant"),
+                t(on === "computer" ? "cloud.recipes.needs.assistantOnComputer" : "cloud.recipes.needs.assistantBody"), host.connect && use === "save" && !host.saved
+                    ? <Button variant="link" className="h-auto min-h-11 px-0 whitespace-normal underline underline-offset-4" onClick={host.connect}>{t("cloud.recipes.connect")}</Button> : null)}
             {on === "phone" ? need(UserRound, t("cloud.recipes.needs.account"), t("cloud.recipes.needs.accountBody"))
                 : need(Laptop, t("cloud.recipes.needs.computer"), t(clipping ? "cloud.recipes.needs.computerClipping" : host.toCloud ? "cloud.recipes.needs.computerOwnKey" : "cloud.recipes.needs.computerBody"), !clipping && host.toCloud
                     ? <button type="button" onClick={host.toCloud} className="cursor-pointer rounded font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">{t("cloud.ownKey.switchToCloud")}</button> : null)}
-            {need(Coins, t("cloud.recipes.cost.title"), t(`cloud.recipes.cost.${clipping ? host.toCloud ? "clippingOwnKey" : "clipping" : on === "phone" ? "credits" : "free"}`))}
         </ul>
     </section>;
 }

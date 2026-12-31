@@ -13,7 +13,7 @@ export const RECIPE_EXAMPLES: Record<LibraryRecipeId, RecipeExample> = {
     "what-if": { seconds: 25, aiMade: "all" },
     "a-day-back-then": { seconds: 24, aiMade: "all" },
     "one-like-another": { seconds: 20, aiMade: "all" },
-    "clips-of-a-long-video": { seconds: 16,
+    "clips-of-a-long-video": { seconds: 15,
         credits: [{ text: "Lightning Across the Solar System, ScienceAtNASA", url: "https://commons.wikimedia.org/wiki/File:NASA_ScienceCasts-_Lightning_Across_the_Solar_System.webm", licence: CC_BY_3, changed: true }],
     },
     "map-explainer": { seconds: 12,
@@ -22,7 +22,7 @@ export const RECIPE_EXAMPLES: Record<LibraryRecipeId, RecipeExample> = {
     },
     "3d-explainer": { seconds: 14, aiMade: "voice" },
     // One link per clip: the licence asks for the title of each.
-    "ranking": { seconds: 21,
+    "ranking": { seconds: 20,
         credits: [
             ["2022-09-20 Jamnik, Domača koza", "2022-09-20_JAMNIK_ARTIODACTYLA_Capra_aegagrus_hircus_DOMA%C4%8CA_KOZA.webm"],
             ["2022-10-01 Mirke, Domača koza", "2022-10-01_MIRKE_ARTIODACTYLA_Capra_aegagrus_hircus_DOMA%C4%8CA_KOZA.webm"],

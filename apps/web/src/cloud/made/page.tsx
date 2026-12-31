@@ -5,10 +5,11 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { ArrowLeft, CheckCircle2, Clapperboard, Cloud, Download, ExternalLink, FileVideo, FolderOpen, FolderPlus, Loader2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CloudApiError, cloudJson } from "../api";
 import { isOwnKeyMode, switchWebMode } from "../mode";
+import { recipesPath } from "../recipes/address";
 import { ReportContentButton } from "../report";
 import { pullStoryFromCloud } from "../stories/cloud-sync";
 import { copyFile, downloadAsset } from "../stories/import";
@@ -58,12 +59,14 @@ function MadePage({ id, onFinish }: { id: string; onFinish: () => void }) {
 /** A chat connector may not have access to the phone's files. The user picks and approves one MP4 here. */
 function ReferenceUpload() {
     const { t } = useTranslation(["workbench", "common"]);
+    const [params] = useSearchParams();
+    const fromRecipe = params.get("from") === "recipe";
     const picker = useRef<HTMLInputElement>(null);
     const [file, setFile] = useState<File>();
     const [preview, setPreview] = useState<string>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
-    const [saved, setSaved] = useState<string>();
+    const [saved, setSaved] = useState<Asset>();
     useEffect(() => {
         if (!file) return;
         const url = URL.createObjectURL(file);
@@ -79,7 +82,7 @@ function ReferenceUpload() {
             const { asset } = await cloudJson("/v1/assets/video", assetResponseSchema, {
                 method: "POST", body: file, headers: { "Content-Type": "video/mp4", "X-File-Name": encodeURIComponent(file.name) },
             });
-            setSaved(asset.id);
+            setSaved(asset);
         } catch (problem) {
             setError(problem instanceof CloudApiError ? problem.message : t("common:status.error"));
         } finally {
@@ -88,14 +91,22 @@ function ReferenceUpload() {
     };
 
     return <section className="mx-auto flex w-full max-w-md flex-col gap-4 py-6 sm:py-12">
+        {fromRecipe && !saved && <Link to={recipesPath("one-like-another")} replace className="inline-flex min-h-11 items-center gap-2 self-start text-sm hover:underline">
+            <ArrowLeft aria-hidden className="size-4" />{t("cloud.recipes.returnToRecipe")}
+        </Link>}
         {saved ? <CheckCircle2 className="size-8 text-primary" aria-hidden /> : <FileVideo className="size-8 text-primary" aria-hidden />}
         <h1 className="studio-title">{t("cloud.made.uploadTitle")}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground" role="status">
-            {saved ? t("cloud.made.uploadDone") : t("cloud.made.uploadHelp", { minutes: MAX_CLIP_SEC / 60, mb: UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2 })}
+            {saved ? t(fromRecipe ? "cloud.recipes.uploadDone" : "cloud.made.uploadDone") : t("cloud.made.uploadHelp", { minutes: MAX_CLIP_SEC / 60, mb: UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2 })}
         </p>
         {preview && <video className="max-h-[42dvh] w-full rounded-xl bg-muted" src={preview} controls playsInline preload="metadata" />}
         {file && <p className="break-all text-sm font-medium">{file.name}</p>}
-        {saved ? <Button asChild variant="outline"><Link to={`/made/${saved}`}>{t("cloud.made.openFile")}</Link></Button> : <>
+        {saved ? <>
+            {fromRecipe && <Button asChild className="min-h-12">
+                <Link to={recipesPath("one-like-another")} state={{ referenceFile: saved.prompt ?? file?.name }} replace>{t("cloud.recipes.returnToRecipe")}</Link>
+            </Button>}
+            <Button asChild variant="outline"><Link to={`/made/${saved.id}`}>{t("cloud.made.openFile")}</Link></Button>
+        </> : <>
             <input ref={picker} hidden type="file" accept="video/mp4,.mp4" onChange={event => {
                 const selected = event.target.files?.[0];
                 if (selected) { setFile(selected); setError(undefined); }

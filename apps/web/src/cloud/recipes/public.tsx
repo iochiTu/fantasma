@@ -29,7 +29,7 @@ export function PublicRecipes({ recipe, go, onSignIn }: {
         <main className="flex-1">
             <RecipesView recipe={recipe} host={{
                 go: (path) => recipesPage(path) ? go(path) : onSignIn({ path }),
-                save: (chosen) => onSignIn({ recipe: chosen }), signedIn: false, connect: () => onSignIn({ path: `/?${ASSISTANTS_PARAM}=link` }),
+                save: (chosen) => onSignIn({ recipe: chosen }), signIn: () => onSignIn(), connect: () => onSignIn({ path: `/?${ASSISTANTS_PARAM}=link` }),
             }} />
         </main>
     </div>;
