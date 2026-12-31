@@ -1136,21 +1136,27 @@
         "recipes": "レシピ"
       },
       "hero": {
-        "titleAgents": "動画は AI エージェントが、",
-        "titleYou": "投稿ボタンを押すのはあなた。",
-        "subtitle": "1 文を入力するか、ChatGPT・Claude・Gemini に頼むだけ。Fantasmai が台本を書き、映像をつくり、声と字幕と音楽をつけて、そのまま投稿できる縦型動画に仕上げます。",
-        "connect": "ChatGPT・Claude・Gemini・Codex をお使いですか？連携のしかたを見る",
+        "titleAgents": "動画は AI が作成。",
+        "titleYou": "投稿はあなたが。",
+        "subtitle": "作りたい動画を一文で教えてください。構成案と料金を確認してから、Fantasmai が映像やナレーション、字幕を付けます。",
+        "connect": "ChatGPT、Claude、Gemini から始める方法",
         "ideaLabel": "どんな動画をつくりますか？",
         "placeholder": "どんな動画をつくりますか？",
-        "make": "動画をつくる",
-        "note": "登録すると無料クレジットをプレゼント。カードもカメラも編集も不要です。",
-        "examplesLabel": "アイデアの例",
+        "make": "次へ",
+        "note": "登録で無料クレジットをプレゼント。カードは不要です。",
+        "examplesLabel": "例を試してみる",
         "examples": {
-          "cat": "夜市を切り盛りする猫",
+          "cat": "夜市で餃子を売る猫のお店に、初めてのお客さんがやってくる。",
           "coffee": "みんながやりがちなコーヒーの失敗 3 つ",
           "candle": "キャンドルショップの広告"
         },
-        "gallery": "つくれる動画の種類"
+        "gallery": "つくれる動画の種類",
+        "restore": "元の案に戻す",
+        "labels": {
+          "cat": "猫の物語",
+          "coffee": "コーヒーのコツ",
+          "candle": "キャンドルの広告"
+        }
       },
       "phones": {
         "ad": {

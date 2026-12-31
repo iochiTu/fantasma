@@ -29,6 +29,25 @@
     font-weight: 700;
 }
 
+.landing-scene {
+    mask-image: linear-gradient(to bottom, black 75%, transparent);
+}
+
+.landing-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--ink), rgb(12 13 15 / 80%) 39%, transparent 69%);
+}
+
+@media (width < 768px) {
+    .landing-scene {
+        height: clamp(15rem, 76vw, 25rem);
+        mask-image: linear-gradient(to bottom, black 40%, transparent 84%);
+    }
+    .landing-scene::after { display: none; }
+}
+
 /* Japanese and Chinese have no spaces, so headlines would break inside words: break at punctuation, and in Japanese
    between phrases where the browser can. */
 .landing :is(h1, h2, h3, dt):is(:lang(ja), :lang(zh)) {

@@ -1136,21 +1136,27 @@
         "recipes": "配方"
       },
       "hero": {
-        "titleAgents": "AI 智能体做视频，",
-        "titleYou": "发布由你来按。",
-        "subtitle": "写一句话，或者直接告诉 ChatGPT、Claude 或 Gemini。Fantasmai 写脚本、做画面，配上旁白、字幕和音乐，交给你一条可以直接发布的竖屏视频。",
-        "connect": "在用 ChatGPT、Claude、Gemini 或 Codex？看看怎么配合",
+        "titleAgents": "AI 帮你做视频，",
+        "titleYou": "由你来发布。",
+        "subtitle": "用一句话说说你的想法。你确认方案和价格后，Fantasmai 就会加上画面、配音和字幕。",
+        "connect": "了解如何从 ChatGPT、Claude 或 Gemini 开始",
         "ideaLabel": "你想做一条什么视频？",
         "placeholder": "你想做一条什么视频？",
-        "make": "生成我的视频",
-        "note": "注册即送积分。不用绑卡，不用拍摄，不用剪辑。",
-        "examplesLabel": "创意示例",
+        "make": "继续",
+        "note": "注册即送积分，无需绑卡。",
+        "examplesLabel": "试试这些例子",
         "examples": {
-          "cat": "一只经营夜市的猫",
+          "cat": "一只在夜市卖饺子的小猫迎来了它的第一位顾客。",
           "coffee": "人人都会犯的 3 个咖啡错误",
           "candle": "给我的蜡烛店做条广告"
         },
-        "gallery": "你可以制作的视频类型"
+        "gallery": "你可以制作的视频类型",
+        "restore": "恢复我的想法",
+        "labels": {
+          "cat": "小猫的故事",
+          "coffee": "咖啡小窍门",
+          "candle": "蜡烛广告"
+        }
       },
       "phones": {
         "ad": {

@@ -1165,21 +1165,27 @@
         "recipes": "Recipes"
       },
       "hero": {
-        "titleAgents": "AI agents make the videos.",
+        "titleAgents": "AI makes your video.",
         "titleYou": "You press post.",
-        "subtitle": "Type one sentence, or ask ChatGPT, Claude or Gemini. Fantasmai writes the script, makes the pictures, adds a voice, captions and music, and hands you a vertical video that's ready to post.",
-        "connect": "Use ChatGPT, Claude, Gemini or Codex? See how they work together",
+        "subtitle": "Describe your idea in one sentence. Review the plan and price before Fantasmai adds pictures, a voice and captions.",
+        "connect": "See how to start from ChatGPT, Claude or Gemini",
         "ideaLabel": "What should your video be about?",
         "placeholder": "What should your video be about?",
-        "make": "Make my video",
-        "note": "Free credits when you join. No card, no camera, no editing.",
-        "examplesLabel": "Example ideas",
+        "make": "Continue",
+        "note": "Free credits when you join. No card needed.",
+        "examplesLabel": "Try an example",
         "examples": {
-          "cat": "A cat who runs a night market",
+          "cat": "A cat sells dumplings at a night market and meets its first customer.",
           "coffee": "3 coffee mistakes everyone makes",
           "candle": "An ad for my candle shop"
         },
-        "gallery": "Kinds of videos you can make"
+        "gallery": "Kinds of videos you can make",
+        "restore": "Restore my idea",
+        "labels": {
+          "cat": "Cat story",
+          "coffee": "Coffee tips",
+          "candle": "Candle ad"
+        }
       },
       "phones": {
         "ad": {

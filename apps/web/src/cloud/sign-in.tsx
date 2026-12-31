@@ -188,7 +188,7 @@ function PagesThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; 
     if (at.signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
     const recipes = recipesPage(at.path);
     if (recipes) return <PublicRecipes recipe={recipes.recipe} go={go} onSignIn={signIn} />;
-    return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} onSignIn={() => signIn()} go={go}
+    return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} go={go}
         onOwnKey={onOwnKey ? (idea) => { setPendingIdea(idea); onOwnKey(); } : undefined} />;
 }
 

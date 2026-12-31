@@ -1165,21 +1165,27 @@
         "recipes": "Receitas"
       },
       "hero": {
-        "titleAgents": "Agentes de IA fazem os vídeos.",
-        "titleYou": "Você aperta postar.",
-        "subtitle": "Escreva uma frase ou peça ao ChatGPT, ao Claude ou ao Gemini. O Fantasmai escreve o roteiro, cria as imagens, coloca voz, legendas e música e entrega um vídeo vertical pronto para postar.",
-        "connect": "Usa ChatGPT, Claude, Gemini ou Codex? Veja como funcionam juntos",
+        "titleAgents": "A IA cria seu vídeo.",
+        "titleYou": "Você publica.",
+        "subtitle": "Conte sua ideia em uma frase. Confira o plano e o preço antes de o Fantasmai adicionar imagens, voz e legendas.",
+        "connect": "Como começar pelo ChatGPT, Claude ou Gemini",
         "ideaLabel": "Sobre o que vai ser o seu vídeo?",
         "placeholder": "Sobre o que vai ser o seu vídeo?",
-        "make": "Criar meu vídeo",
-        "note": "Créditos grátis ao se cadastrar. Sem cartão, sem câmera e sem edição.",
-        "examplesLabel": "Ideias de exemplo",
+        "make": "Continuar",
+        "note": "Créditos grátis ao se cadastrar. Sem cartão.",
+        "examplesLabel": "Teste um exemplo",
         "examples": {
-          "cat": "Um gato que comanda uma feira noturna",
+          "cat": "Um gato vende bolinhos em uma feira noturna e recebe seu primeiro cliente.",
           "coffee": "3 erros que todo mundo comete com café",
           "candle": "Um anúncio da minha loja de velas"
         },
-        "gallery": "Tipos de vídeos que você pode criar"
+        "gallery": "Tipos de vídeos que você pode criar",
+        "restore": "Restaurar minha ideia",
+        "labels": {
+          "cat": "Um gato",
+          "coffee": "Dicas de café",
+          "candle": "Anúncio de velas"
+        }
       },
       "phones": {
         "ad": {
