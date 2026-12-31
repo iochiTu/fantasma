@@ -35,12 +35,6 @@
 
 .dark .prompt-card:hover { box-shadow: 0 1px 2px -2px rgb(255 255 255 / 3%), 0 3px 6px rgb(255 255 255 / 2.4%), 0 5px 12px 4px rgb(255 255 255 / 2%); }
 
-.prompt-card-cover {
-    width: calc(100% + 2px);
-    margin: -1px -1px 0;
-    border-radius: 8px 8px 0 0;
-}
-
 .prompt-detail-tag {
     padding: 0 7px;
     border: 1px solid transparent;

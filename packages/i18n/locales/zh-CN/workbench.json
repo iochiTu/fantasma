@@ -159,7 +159,7 @@
     "home": "返回首页"
   },
   "composer": {
-    "reference": "添加参考图",
+    "reference": "添加图片",
     "ask": "询问智能体",
     "types": {
       "agent": "Agent 模式",
@@ -178,9 +178,9 @@
     "removeReference": "移除参考图",
     "referenceCaption": "图片{{index}} · {{name}}",
     "placeholders": {
-      "agent": "描述你想完成的任务，Agent 会先给出生成卡片，确认后再生成…",
-      "image": "描述画面主体、风格、构图、光线和用途，输入 @ 引用参考图…",
-      "video": "描述镜头运动、主体动作、场景氛围和画面风格，输入 @ 引用参考图…",
+      "agent": "想创作什么？生成前可以先查看建议。",
+      "image": "画面里有什么？试试清晨薄雾笼罩的湖面上，漂着一条红色小船。",
+      "video": "视频里发生了什么？试试太阳缓缓升起，一条红色小船划过湖面。",
       "audio": "描述要生成的声音内容、语气和用途，例如温暖自然的中文旁白…"
     },
     "parameters": "生成参数",
@@ -200,7 +200,11 @@
     "noMatchingModels": "没有匹配的模型",
     "assignModel": "请先在渠道里为{{capability}}指定模型",
     "noModelsFor": "暂无匹配的{{capability}}模型",
-    "addChannelFirst": "请先到配置里添加渠道和模型"
+    "addChannelFirst": "请先到配置里添加渠道和模型",
+    "examples": "示例",
+    "options": "选项",
+    "shortcut": "按 Ctrl + Enter 或 Cmd + Enter 生成",
+    "unavailable": "暂时无法使用“{{mode}}”。请在设置中查看可用选项。"
   },
   "labels": {
     "capability": {
@@ -4736,7 +4740,8 @@
     "source": "来源",
     "allSources": "全部来源",
     "more": "查看更多示例",
-    "use": "使用这段提示词"
+    "use": "使用这段提示词",
+    "filters": "筛选"
   },
   "canvasActions": {
     "saveFailed": "暂时无法保存画布，请重试。",

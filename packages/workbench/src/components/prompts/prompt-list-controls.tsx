@@ -22,12 +22,12 @@ export function FilterGroup({ label, options, selected, onChange }: { label: str
     const id = useId();
     const single = selected.length === 1;
     return <div role="group" aria-label={label}>
-        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-stone-400 dark:text-stone-500">{label}</div>
+        <div className="mb-2 text-sm font-medium text-muted-foreground">{label}</div>
         <LayoutGroup id={`prompt-filter-${id}`}>
             <div className="flex flex-wrap gap-1.5">
                 {options.map((option) => {
                     const pressed = selected.includes(option);
-                    return <Toggle.Root key={option} pressed={pressed} onPressedChange={() => onChange(option)} className={cn("prompt-filter-tag relative transition-all duration-150 active:scale-95 motion-reduce:active:scale-100", pressed && (single ? "text-background! bg-transparent! border-transparent!" : "is-active"))}>
+                    return <Toggle.Root key={option} pressed={pressed} onPressedChange={() => onChange(option)} className={cn("prompt-filter-tag relative min-h-9 max-w-full [overflow-wrap:anywhere] transition-all duration-150 active:scale-95 motion-reduce:active:scale-100", pressed && (single ? "text-background! bg-transparent! border-transparent!" : "is-active"))}>
                         {pressed && single ? <motion.span layoutId={`prompt-filter-active-${id}`} transition={MOTION_TAB_SPRING} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-foreground" /> : null}
                         <span className="relative z-10">{option === ALL_PROMPTS_OPTION ? t("workbench:sideNodes.filters.all") : option}</span>
                     </Toggle.Root>;
@@ -43,7 +43,7 @@ export function PromptFilters({ categories, tags, selectedCategory, selectedTags
         else onTagsChange((items) => items.includes(tag) ? items.filter((item) => item !== tag) : [...items, tag]);
     };
     return <div className={className}>
-        <FilterGroup label={t("workbench:promptsUi.category")} options={categories} selected={[selectedCategory]} onChange={onCategoryChange} />
+        <FilterGroup label={t("workbench:promptsUi.source")} options={categories} selected={[selectedCategory]} onChange={onCategoryChange} />
         <FilterGroup label={t("workbench:promptsUi.tags")} options={tags} selected={selectedTags.length ? selectedTags : [ALL_PROMPTS_OPTION]} onChange={toggleTag} />
     </div>;
 }

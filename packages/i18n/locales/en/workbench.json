@@ -159,7 +159,7 @@
     "home": "Back to home"
   },
   "composer": {
-    "reference": "Reference",
+    "reference": "Add image",
     "ask": "Ask agent",
     "types": {
       "agent": "Agent mode",
@@ -179,9 +179,9 @@
     "removeReference": "Remove reference image",
     "referenceCaption": "Image {{index}} · {{name}}",
     "placeholders": {
-      "agent": "Describe what you want to do. The agent suggests generation cards first, and nothing is generated until you confirm…",
-      "image": "Describe the subject, style, composition, lighting and purpose. Type @ to reference an image…",
-      "video": "Describe the camera movement, subject action, mood and visual style. Type @ to reference an image…",
+      "agent": "What would you like to make? You can review the suggestions before anything is generated.",
+      "image": "What should the picture show? Try a little red boat on a misty lake at sunrise.",
+      "video": "What happens in the clip? Try a red boat gliding across a lake as the sun rises.",
       "audio": "Describe the sound, its tone and purpose, for example a warm, natural voiceover…"
     },
     "parameters": "Generation settings",
@@ -201,7 +201,11 @@
     "noMatchingModels": "No matching models",
     "assignModel": "Assign a {{capability}} model in a channel first",
     "noModelsFor": "No {{capability}} models available",
-    "addChannelFirst": "Add a channel and models in Settings first"
+    "addChannelFirst": "Add a channel and models in Settings first",
+    "examples": "Examples",
+    "options": "Options",
+    "shortcut": "Generate with Ctrl + Enter or Cmd + Enter",
+    "unavailable": "{{mode}} is unavailable. Check your settings to see what you can use."
   },
   "labels": {
     "capability": {
@@ -4842,7 +4846,8 @@
     "source": "Source",
     "allSources": "All sources",
     "more": "Show more examples",
-    "use": "Use this prompt"
+    "use": "Use this prompt",
+    "filters": "Filters"
   },
   "canvasActions": {
     "saveFailed": "The canvas couldn't be saved right now. Please try again.",

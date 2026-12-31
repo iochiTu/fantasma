@@ -11,7 +11,7 @@ import type { Prompt } from "@workbench/services/api/prompts";
 type PromptCardProps = {
     item: Prompt;
     onOpen: () => void;
-    onCopy: () => void;
+    onCopy?: () => void;
     onSave?: () => void;
     compact?: boolean;
 };
@@ -39,19 +39,17 @@ export function PromptCard({ item, onOpen, onCopy, onSave, compact = false }: Pr
                 </span>
             </button>
             <div className="flex flex-wrap gap-1 px-1.5 pb-1.5 text-sm">
-                <Button type="button" variant="ghost" className="min-h-10" onClick={onCopy}><Copy />{t("common:actions.copy")}</Button>
+                {onCopy && <Button type="button" variant="ghost" className="min-h-10" onClick={onCopy}><Copy />{t("common:actions.copy")}</Button>}
                 {onSave && <Button type="button" variant="ghost" className="h-auto min-h-10 whitespace-normal" onClick={onSave}><FolderPlus />{t("workbench:promptsUi.saveAssetShort")}</Button>}
             </div>
         </article>
     );
     return (
         <article className="prompt-card group cursor-pointer overflow-hidden transition-transform duration-200 hover:-translate-y-1">
-            <button type="button" aria-label={item.title} className="prompt-card-cover block cursor-pointer text-left" onClick={onOpen}>
+            <button type="button" aria-label={item.title} className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-2" onClick={onOpen}>
                 {hasCover ? <img src={item.coverUrl} alt={item.title} className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" onError={() => setImageState("failed")} />
-                    : <span className="grid aspect-square w-full place-items-center bg-stone-100 text-stone-400 dark:bg-stone-900 dark:text-stone-600"><FileText className="size-8" /></span>}
-            </button>
-            <button type="button" className="block w-full cursor-pointer text-left" onClick={onOpen}>
-                <div className="px-3 py-2.5"><h2 className="line-clamp-1 text-sm font-semibold text-stone-950 dark:text-stone-100">{item.title}</h2></div>
+                    : <span className="grid aspect-square w-full place-items-center bg-muted text-muted-foreground"><FileText className="size-8" /></span>}
+                <span className="block px-2 py-2"><span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{item.title}</span></span>
             </button>
         </article>
     );

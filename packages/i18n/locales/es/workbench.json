@@ -159,7 +159,7 @@
     "home": "Volver al inicio"
   },
   "composer": {
-    "reference": "Referencia",
+    "reference": "Añadir imagen",
     "ask": "Consultar al agente",
     "types": {
       "agent": "Modo agente",
@@ -179,9 +179,9 @@
     "removeReference": "Quitar imagen de referencia",
     "referenceCaption": "Imagen {{index}} · {{name}}",
     "placeholders": {
-      "agent": "Describe lo que quieres hacer. El agente primero te propone tarjetas de generación y no se genera nada hasta que confirmes…",
-      "image": "Describe el sujeto, el estilo, la composición, la iluminación y el propósito. Escribe @ para hacer referencia a una imagen…",
-      "video": "Describe el movimiento de cámara, la acción del sujeto, el ambiente y el estilo visual. Escribe @ para hacer referencia a una imagen…",
+      "agent": "¿Qué quieres crear? Puedes revisar las sugerencias antes de generar nada.",
+      "image": "¿Qué quieres ver en la imagen? Prueba con un barco rojo en un lago con niebla al amanecer.",
+      "video": "¿Qué ocurre en el vídeo? Prueba con un barco rojo que cruza un lago al amanecer.",
       "audio": "Describe el sonido, su tono y su propósito; por ejemplo, una voz en off cálida y natural…"
     },
     "parameters": "Ajustes de generación",
@@ -201,7 +201,11 @@
     "noMatchingModels": "No hay modelos que coincidan",
     "assignModel": "Primero asigna un modelo de {{capability}} en un canal",
     "noModelsFor": "No hay modelos de {{capability}} disponibles",
-    "addChannelFirst": "Primero agrega un canal y modelos en Configuración"
+    "addChannelFirst": "Primero agrega un canal y modelos en Configuración",
+    "examples": "Ejemplos",
+    "options": "Opciones",
+    "shortcut": "Generar con Ctrl + Intro o Cmd + Intro",
+    "unavailable": "La opción «{{mode}}» no está disponible. Consulta los ajustes para ver las opciones disponibles."
   },
   "labels": {
     "capability": {
@@ -4844,7 +4848,8 @@
     "source": "Fuente",
     "allSources": "Todas las fuentes",
     "more": "Ver más ejemplos",
-    "use": "Usar este texto"
+    "use": "Usar este texto",
+    "filters": "Filtros"
   },
   "canvasActions": {
     "saveFailed": "No se pudo guardar el lienzo ahora. Inténtalo de nuevo.",

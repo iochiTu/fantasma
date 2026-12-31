@@ -159,7 +159,7 @@
     "home": "Voltar ao início"
   },
   "composer": {
-    "reference": "Referência",
+    "reference": "Adicionar foto",
     "ask": "Perguntar ao agente",
     "types": {
       "agent": "Modo agente",
@@ -179,9 +179,9 @@
     "removeReference": "Remover imagem de referência",
     "referenceCaption": "Imagem {{index}} · {{name}}",
     "placeholders": {
-      "agent": "Descreva o que você quer fazer. O agente primeiro sugere cartões de geração, e nada é gerado até você confirmar…",
-      "image": "Descreva o assunto, o estilo, a composição, a iluminação e o objetivo. Digite @ para referenciar uma imagem…",
-      "video": "Descreva o movimento de câmera, a ação do assunto, o clima e o estilo visual. Digite @ para referenciar uma imagem…",
+      "agent": "O que você quer criar? Confira as sugestões antes de gerar qualquer conteúdo.",
+      "image": "O que deve aparecer na imagem? Experimente um barquinho vermelho em um lago com neblina ao amanhecer.",
+      "video": "O que acontece no vídeo? Experimente um barquinho vermelho atravessando um lago ao amanhecer.",
       "audio": "Descreva o som, o tom e o objetivo; por exemplo, uma narração calorosa e natural…"
     },
     "parameters": "Configurações de geração",
@@ -201,7 +201,11 @@
     "noMatchingModels": "Nenhum modelo correspondente",
     "assignModel": "Atribua primeiro um modelo de {{capability}} em um canal",
     "noModelsFor": "Nenhum modelo de {{capability}} disponível",
-    "addChannelFirst": "Adicione primeiro um canal e modelos em Configurações"
+    "addChannelFirst": "Adicione primeiro um canal e modelos em Configurações",
+    "examples": "Exemplos",
+    "options": "Opções",
+    "shortcut": "Gere com Ctrl + Enter ou Cmd + Enter",
+    "unavailable": "A opção “{{mode}}” está indisponível. Veja as opções disponíveis nas configurações."
   },
   "labels": {
     "capability": {
@@ -4844,7 +4848,8 @@
     "source": "Fonte",
     "allSources": "Todas as fontes",
     "more": "Ver mais exemplos",
-    "use": "Usar este texto"
+    "use": "Usar este texto",
+    "filters": "Filtros"
   },
   "canvasActions": {
     "saveFailed": "Não foi possível salvar a tela agora. Tente de novo.",
