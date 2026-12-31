@@ -3749,6 +3749,11 @@
       "push": {
         "on": "We'll tell you on this device when it's ready, even when this page is closed.",
         "off": "Don't tell me"
+      },
+      "stages": {
+        "idea": "Idea",
+        "plan": "Plan",
+        "video": "Video"
       }
     },
     "box": {
@@ -3788,7 +3793,7 @@
       "privacy": "Privacy Policy",
       "agreeWrite": "Agree and write the plan",
       "write": "Write the plan",
-      "cost": "About {{credits}} for the plan. You approve the video price separately.",
+      "cost": "Review the plan and edit it for free before approving the video price.",
       "enough_one": "Your {{credits}} cover about {{count}} short video with moving photos.",
       "enough_other": "Your {{credits}} cover about {{count}} short videos with moving photos.",
       "cutClips": "Cut clips from a long video",
@@ -3816,13 +3821,13 @@
         "tooMany_other": "At most {{count}} photos fit."
       },
       "paste": {
-        "link": "Paste a script from another chat",
-        "title": "Let ChatGPT write, make it here",
-        "intro": "Your own chat writes the words. They cost nothing here.",
-        "copy": "Copy the request and open ChatGPT",
-        "anyChat": "Claude, Gemini or any other chat works too: paste the request there.",
+        "link": "Use my script",
+        "title": "Start with a script",
+        "intro": "Paste the words you want spoken. Leave a blank line between scenes. You can edit the plan before making your video.",
+        "copy": "Copy request",
+        "anyChat": "Copy the request into any AI chat, then paste the script above.",
         "copied": "Copied. Paste it into the chat, then come back with its answer.",
-        "answer": "Paste the answer here",
+        "answer": "Your script",
         "found_one": "I found {{count}} shot.",
         "found_other": "I found {{count}} shots.",
         "none": "I found 0 shots. Each shot needs a line that says what is spoken.",
@@ -3830,11 +3835,15 @@
         "tooMany_other": "At most {{count}} shots fit. Shorten the script.",
         "byHand": "Fix it by hand",
         "writeIt": "Let Fantasmai write it from this · about {{credits}}",
-        "make": "Make this my plan",
-        "agreeMake": "Agree and make this my plan",
+        "make": "Review my plan",
+        "agreeMake": "Agree and review my plan",
         "back": "Back",
-        "free": "No writing cost: your words are used as they are.",
-        "request": "Write the script of a short video, about {{seconds}} long, in {{language}}. It is about:\n{{about}}\n\nAnswer in exactly this form, with nothing before or after it:\n\nTitle: the title\n\nShot 1\nPicture: what the picture shows\nSays: what is spoken, one or two short sentences\n\nShot 2\nPicture: what the picture shows\nSays: what is spoken\n\nGo on like this. A shot lasts about 5 seconds, and everything that is spoken must fit into {{seconds}} when read aloud."
+        "free": "Using your script is free. You’ll see the cost of making the video next.",
+        "request": "Write the script of a short video, about {{seconds}} long, in {{language}}. It is about:\n{{about}}\n\nAnswer in exactly this form, with nothing before or after it:\n\nTitle: the title\n\nShot 1\nPicture: what the picture shows\nSays: what is spoken, one or two short sentences\n\nShot 2\nPicture: what the picture shows\nSays: what is spoken\n\nGo on like this. A shot lasts about 5 seconds, and everything that is spoken must fit into {{seconds}} when read aloud.",
+        "example": "We open the bakery before sunrise.\n\nBy seven, the first loaves are ready.",
+        "help": "Need help writing a script?",
+        "open": "Open ChatGPT",
+        "toIdea": "Back to my idea"
       },
       "own": "Use my own assistant",
       "examples": "Browse video examples",
@@ -3842,7 +3851,9 @@
       "firstIdea": "Write a sentence about your video or choose a free example to edit.",
       "editIdea": "Edit your idea and check the cost before asking for a plan.",
       "clearExample": "Clear example",
-      "freeExamples": "Try a free example"
+      "freeExamples": "Try a free example",
+      "bestFor": "Good for {{where}}",
+      "estimate": "About {{credits}} to write the plan."
     },
     "recipes": {
       "title": "Recipes",

@@ -3751,6 +3751,11 @@
       "push": {
         "on": "Avisaremos neste aparelho quando ficar pronto, mesmo com esta página fechada.",
         "off": "Não avisar"
+      },
+      "stages": {
+        "idea": "Ideia",
+        "plan": "Plano",
+        "video": "Vídeo"
       }
     },
     "box": {
@@ -3790,7 +3795,7 @@
       "privacy": "Política de Privacidade",
       "agreeWrite": "Aceitar e escrever o plano",
       "write": "Escrever o plano",
-      "cost": "O plano custa cerca de {{credits}}. Você aprova o preço do vídeo à parte.",
+      "cost": "Revise e edite o plano de graça antes de aprovar o preço do vídeo.",
       "enough_one": "Com {{credits}} dá para fazer cerca de {{count}} vídeo curto com fotos em movimento.",
       "enough_other": "Com {{credits}} dá para fazer cerca de {{count}} vídeos curtos com fotos em movimento.",
       "cutClips": "Tirar clipes de um vídeo longo",
@@ -3818,13 +3823,13 @@
         "tooMany_other": "Cabem no máximo {{count}} fotos."
       },
       "paste": {
-        "link": "Colar um roteiro de outro chat",
-        "title": "O ChatGPT escreve, você faz aqui",
-        "intro": "O seu próprio chat escreve o texto. Aqui não custa nada.",
-        "copy": "Copiar o pedido e abrir o ChatGPT",
-        "anyChat": "Claude, Gemini ou outro chat também serve: cole o pedido lá.",
+        "link": "Usar meu roteiro",
+        "title": "Comece com um roteiro",
+        "intro": "Cole o texto da narração. Deixe uma linha em branco entre as cenas. Você pode editar o plano antes de criar o vídeo.",
+        "copy": "Copiar pedido",
+        "anyChat": "Cole o pedido em qualquer chat de IA e depois cole o roteiro acima.",
         "copied": "Copiado. Cole no chat e volte com a resposta.",
-        "answer": "Cole a resposta aqui",
+        "answer": "Seu roteiro",
         "found_one": "Encontrei {{count}} plano.",
         "found_other": "Encontrei {{count}} planos.",
         "none": "Encontrei 0 planos. Cada plano precisa de uma linha com o que se diz.",
@@ -3832,11 +3837,15 @@
         "tooMany_other": "Cabem no máximo {{count}} planos. Encurte o roteiro.",
         "byHand": "Corrigir à mão",
         "writeIt": "Deixar o Fantasmai escrever a partir disso · cerca de {{credits}}",
-        "make": "Usar como plano",
-        "agreeMake": "Concordar e usar como plano",
+        "make": "Revisar meu plano",
+        "agreeMake": "Concordar e revisar o plano",
         "back": "Voltar",
-        "free": "Sem custo de escrita: o seu texto é usado como está.",
-        "request": "Escreva o roteiro de um vídeo curto, de cerca de {{seconds}}, em {{language}}. É sobre:\n{{about}}\n\nResponda exatamente nesta forma, sem nada antes nem depois:\n\nTítulo: o título\n\nPlano 1\nImagem: o que a imagem mostra\nDiz: o que é dito, uma ou duas frases curtas\n\nPlano 2\nImagem: o que a imagem mostra\nDiz: o que é dito\n\nContinue assim. Um plano dura cerca de 5 segundos, e tudo o que é dito deve caber em {{seconds}} lido em voz alta."
+        "free": "Usar seu roteiro é grátis. A seguir, você verá o custo de criar o vídeo.",
+        "request": "Escreva o roteiro de um vídeo curto, de cerca de {{seconds}}, em {{language}}. É sobre:\n{{about}}\n\nResponda exatamente nesta forma, sem nada antes nem depois:\n\nTítulo: o título\n\nPlano 1\nImagem: o que a imagem mostra\nDiz: o que é dito, uma ou duas frases curtas\n\nPlano 2\nImagem: o que a imagem mostra\nDiz: o que é dito\n\nContinue assim. Um plano dura cerca de 5 segundos, e tudo o que é dito deve caber em {{seconds}} lido em voz alta.",
+        "example": "Abrimos a padaria antes do nascer do sol.\n\nÀs sete, os primeiros pães estão prontos.",
+        "help": "Precisa de ajuda com o roteiro?",
+        "open": "Abrir ChatGPT",
+        "toIdea": "Voltar à ideia"
       },
       "own": "Usar meu próprio assistente",
       "examples": "Ver exemplos de vídeos",
@@ -3844,7 +3853,9 @@
       "firstIdea": "Escreva uma frase sobre o vídeo ou escolha um exemplo grátis para editar.",
       "editIdea": "Edite sua ideia e confira o custo antes de pedir o plano.",
       "clearExample": "Limpar exemplo",
-      "freeExamples": "Teste um exemplo grátis"
+      "freeExamples": "Teste um exemplo grátis",
+      "bestFor": "Ideal para {{where}}",
+      "estimate": "Cerca de {{credits}} para escrever o plano."
     },
     "recipes": {
       "title": "Receitas",

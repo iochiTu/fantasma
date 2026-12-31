@@ -22,10 +22,10 @@ export type Formats = ReturnType<typeof useFormats>;
 export function FormatPick({ formats, disabled }: { formats: Formats; disabled: boolean }) {
     const { t } = useTranslation(["workbench"]);
     if (!formats.list.length) return null;
-    return <select aria-label={t("cloud.formats.label")} value={formats.chosen?.id ?? ""} disabled={disabled} onChange={({ target }) => formats.choose(target.value)}>
+    return <label><span>{t("cloud.formats.label")}</span><select aria-label={t("cloud.formats.label")} value={formats.chosen?.id ?? ""} disabled={disabled} onChange={({ target }) => formats.choose(target.value)}>
         <option value="">{t("cloud.formats.none")}</option>
         {formats.list.map(({ id, title }) => <option key={id} value={id}>{t("cloud.formats.like", { title })}</option>)}
-    </select>;
+    </select></label>;
 }
 
 export function FormatInputs({ formats, disabled, asked }: { formats: Formats; disabled: boolean; asked: boolean }) {

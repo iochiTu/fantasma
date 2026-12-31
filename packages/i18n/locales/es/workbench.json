@@ -3751,6 +3751,11 @@
       "push": {
         "on": "Te avisaremos en este dispositivo cuando esté listo, aunque cierres esta página.",
         "off": "No avisarme"
+      },
+      "stages": {
+        "idea": "Idea",
+        "plan": "Plan",
+        "video": "Video"
       }
     },
     "box": {
@@ -3790,7 +3795,7 @@
       "privacy": "Política de privacidad",
       "agreeWrite": "Aceptar y escribir el plan",
       "write": "Escribir el plan",
-      "cost": "El plan cuesta unos {{credits}}. Tú decides si aceptas el precio del video.",
+      "cost": "Revisa y edita el plan gratis antes de aprobar el precio del video.",
       "enough_one": "Con {{credits}} puedes hacer aproximadamente {{count}} video corto con fotos en movimiento.",
       "enough_other": "Con {{credits}} puedes hacer aproximadamente {{count}} videos cortos con fotos en movimiento.",
       "cutClips": "Sacar clips de un video largo",
@@ -3818,13 +3823,13 @@
         "tooMany_other": "Caben como máximo {{count}} fotos."
       },
       "paste": {
-        "link": "Pegar un guion de otro chat",
-        "title": "Que lo escriba ChatGPT y hazlo aquí",
-        "intro": "Tu propio chat escribe el texto. Aquí no cuesta nada.",
-        "copy": "Copiar la petición y abrir ChatGPT",
-        "anyChat": "También sirve Claude, Gemini u otro chat: pega allí la petición.",
+        "link": "Usar mi guion",
+        "title": "Empezar con un guion",
+        "intro": "Pega lo que se dirá en el video. Deja una línea en blanco entre escenas. Puedes editar el plan antes de crear el video.",
+        "copy": "Copiar solicitud",
+        "anyChat": "Pega la solicitud en cualquier chat de IA y luego pega el guion arriba.",
         "copied": "Copiado. Pégalo en el chat y vuelve con la respuesta.",
-        "answer": "Pega aquí la respuesta",
+        "answer": "Tu guion",
         "found_one": "Encontré {{count}} plano.",
         "found_other": "Encontré {{count}} planos.",
         "none": "Encontré 0 planos. Cada plano necesita una línea con lo que se dice.",
@@ -3832,11 +3837,15 @@
         "tooMany_other": "Caben como máximo {{count}} planos. Acorta el guion.",
         "byHand": "Corregirlo a mano",
         "writeIt": "Que Fantasmai lo escriba a partir de esto · aprox. {{credits}}",
-        "make": "Usarlo como plan",
-        "agreeMake": "Aceptar y usarlo como plan",
+        "make": "Revisar mi plan",
+        "agreeMake": "Aceptar y revisar mi plan",
         "back": "Volver",
-        "free": "Sin coste de escritura: tu texto se usa tal cual.",
-        "request": "Escribe el guion de un video corto, de unos {{seconds}}, en {{language}}. Trata de:\n{{about}}\n\nResponde exactamente con esta forma, sin nada antes ni después:\n\nTítulo: el título\n\nPlano 1\nImagen: qué se ve en la imagen\nDice: lo que se dice, una o dos frases cortas\n\nPlano 2\nImagen: qué se ve en la imagen\nDice: lo que se dice\n\nSigue así. Un plano dura unos 5 segundos, y todo lo que se dice debe caber en {{seconds}} leído en voz alta."
+        "free": "Usar tu guion es gratis. A continuación verás el costo de crear el video.",
+        "request": "Escribe el guion de un video corto, de unos {{seconds}}, en {{language}}. Trata de:\n{{about}}\n\nResponde exactamente con esta forma, sin nada antes ni después:\n\nTítulo: el título\n\nPlano 1\nImagen: qué se ve en la imagen\nDice: lo que se dice, una o dos frases cortas\n\nPlano 2\nImagen: qué se ve en la imagen\nDice: lo que se dice\n\nSigue así. Un plano dura unos 5 segundos, y todo lo que se dice debe caber en {{seconds}} leído en voz alta.",
+        "example": "Abrimos la panadería antes del amanecer.\n\nA las siete ya está listo el primer pan.",
+        "help": "¿Necesitas ayuda con el guion?",
+        "open": "Abrir ChatGPT",
+        "toIdea": "Volver a mi idea"
       },
       "own": "Usar mi propio asistente",
       "examples": "Ver ejemplos de videos",
@@ -3844,7 +3853,9 @@
       "firstIdea": "Escribe una frase sobre tu video o elige un ejemplo gratis para editarlo.",
       "editIdea": "Edita tu idea y revisa el costo antes de pedir un plan.",
       "clearExample": "Quitar ejemplo",
-      "freeExamples": "Prueba un ejemplo gratis"
+      "freeExamples": "Prueba un ejemplo gratis",
+      "bestFor": "Ideal para {{where}}",
+      "estimate": "Unos {{credits}} por preparar el plan."
     },
     "recipes": {
       "title": "Recetas",

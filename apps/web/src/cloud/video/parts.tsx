@@ -1,4 +1,5 @@
 import type { Video } from "@fantasmai/contracts";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PackPrice, openBuyCredits } from "../billing";
@@ -10,6 +11,19 @@ import { refreshCredits } from "../credits";
 export type Act = (work: () => Promise<Video | void>) => Promise<boolean>;
 export type Credits = (count: number) => string;
 export type Part = { video: Video; busy: boolean; act: Act };
+
+const stages = ["idea", "plan", "video"] as const;
+
+/** A progress indicator, not links that would discard work. */
+export function VideoSteps({ current }: { current: typeof stages[number] }) {
+    const { t } = useTranslation("workbench");
+    return <ol className="fm-stages">
+        {stages.map((stage, index) => <li key={stage} aria-current={stage === current ? "step" : undefined}>
+            <span aria-hidden>{index < stages.indexOf(current) ? <Check className="size-4" /> : index + 1}</span>
+            {t(`cloud.video.stages.${stage}`)}
+        </li>)}
+    </ol>;
+}
 
 /** Two presses for what can't be taken back: the first one says what happens. */
 export function Ask({ label, question, yes, no, disabled, onYes }: { label: string; question: string; yes: string; no: string; disabled?: boolean; onYes: () => void }) {

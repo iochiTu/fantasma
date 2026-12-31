@@ -21,7 +21,7 @@ import { useVideo, videosApi } from "./api";
 import { Changeable, VersionPlan } from "./change";
 import "./fm.css";
 import { SavedNotes } from "./notes";
-import { AddCredits, Ask, type Act, type Credits, type Part } from "./parts";
+import { AddCredits, Ask, VideoSteps, type Act, type Credits, type Part } from "./parts";
 import { Alike, LookLine, Openings } from "./plan-parts";
 import { PostPanel, SaveVideo } from "./post";
 import { chosenVersion, lookOf, makingPart, newsOf, versionName, warningGroups } from "./state";
@@ -87,6 +87,7 @@ function Shown({ video, show, again }: { video: Video; show: (video: Video) => v
 
     return <>
         <header className="fm-stack">
+            <VideoSteps current={look === "writing" || look === "unwritten" || look === "plan" ? "plan" : "video"} />
             <div className="fm-title"><p className="fm-quiet fm-small">{where ? t("cloud.video.askedIn", { where, time: time(video.createdAt) }) : t("cloud.video.askedHere", { time: time(video.createdAt) })}</p>
                 {look === "plan" ? <LessonSlot screen="video.plan" /> : look === "finished" && !posting ? <LessonSlot screen="video.done" /> : null}</div>
             <h1>{look === "writing" || look === "unwritten" ? t("cloud.video.newTitle") : video.title || t("common:card.untitled")}</h1>
