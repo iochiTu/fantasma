@@ -4823,7 +4823,7 @@
     "loading": "Reading sync settings…"
   },
   "promptsUi": {
-    "saveAssetShort": "Save to your Library",
+    "saveAssetShort": "Save to Library",
     "content": "Prompt content",
     "created": "Created {{date}}",
     "updated": "Updated {{date}}",
@@ -4837,7 +4837,12 @@
     "centerTitle": "Prompt center",
     "total_one": "{{count}} prompt",
     "total_other": "{{count}} prompts",
-    "searchAll": "Search titles, content or tags"
+    "searchAll": "Search titles, content or tags",
+    "hint": "Choose a picture to see the words used to make it. You can edit them before you generate your own image.",
+    "source": "Source",
+    "allSources": "All sources",
+    "more": "Show more examples",
+    "use": "Use this prompt"
   },
   "canvasActions": {
     "saveFailed": "The canvas couldn't be saved right now. Please try again.",

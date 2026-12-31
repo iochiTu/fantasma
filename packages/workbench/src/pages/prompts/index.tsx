@@ -1,9 +1,11 @@
-import { type UIEvent, useEffect, useState } from "react";
+import { type UIEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 
 import { PromptMasonry } from "@workbench/components/prompts/prompt-masonry";
-import { FilterGroup, PromptSearch } from "@workbench/components/prompts/prompt-list-controls";
+import { PromptSearch } from "@workbench/components/prompts/prompt-list-controls";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
 import { FadeContent, Skeleton } from "@workbench/components/ui/react-bits";
 import { usePromptList } from "@workbench/components/prompts/use-prompt-list";
@@ -25,12 +27,7 @@ export default function PromptsPage() {
     const copyText = useCopyText();
     const { query, items: promptItems, categories: promptCategoryOptions, total: totalPrompts } = usePromptList({ keyword: titleKeyword, tags: [], category: selectedCategory });
 
-    useEffect(() => {
-        if (query.isError) {
-            console.error("[prompts] load list", query.error);
-            toast.error(t("workbench:promptsUi.loadFailed"), workbenchMessageOptions.error);
-        }
-    }, [query.error, query.isError]);
+    const filtered = titleKeyword.trim() || selectedCategory !== ALL_PROMPTS_OPTION;
 
     const savePromptAsset = async (item: Prompt) => {
         try {
@@ -45,7 +42,7 @@ export default function PromptsPage() {
 
     const handleListScroll = (event: UIEvent<HTMLDivElement>) => {
         const target = event.currentTarget;
-        if (query.hasNextPage && !query.isFetchingNextPage && target.scrollTop + target.clientHeight >= target.scrollHeight - 160) void query.fetchNextPage();
+        if (query.hasNextPage && !query.isError && !query.isFetchingNextPage && target.scrollTop + target.clientHeight >= target.scrollHeight - 160) void query.fetchNextPage();
     };
 
     return (
@@ -53,12 +50,22 @@ export default function PromptsPage() {
             <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-6 lg:py-8" onScroll={handleListScroll}>
                 <div className="mx-auto max-w-7xl">
                     <FadeContent y={6} duration={0.22} className="flex flex-wrap items-baseline gap-3">
-                        <h1 className="text-2xl font-semibold tracking-tight">{t("workbench:promptsUi.centerTitle")}</h1>
-                        <p className="mt-1 text-sm text-muted-foreground">{t("workbench:promptsUi.total", { count: totalPrompts })}</p>
+                        <h1 className="studio-title">{t("workbench:nav.prompts")}</h1>
+                        {query.data && <p className="text-sm text-muted-foreground">{t("workbench:promptsUi.total", { count: totalPrompts })}</p>}
                     </FadeContent>
-                    <div className="mt-6 min-w-0">
-                        <PromptSearch value={titleKeyword} onChange={setTitleKeyword} placeholder={t("workbench:promptsUi.searchAll")} />
-                        <div className="mt-4"><FilterGroup label={t("workbench:promptsUi.category")} options={promptCategoryOptions} selected={[selectedCategory]} onChange={setSelectedCategory} /></div>
+                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("workbench:promptsUi.hint")}</p>
+                    <div className="mt-5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0 flex-[1_1_19rem]">
+                                <PromptSearch value={titleKeyword} onChange={setTitleKeyword} placeholder={t("workbench:promptsUi.searchAll")} />
+                            </div>
+                            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                                <SelectTrigger className="h-10! w-full sm:w-56" aria-label={t("workbench:promptsUi.source")}><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    {promptCategoryOptions.map((option) => <SelectItem key={option} value={option}>{option === ALL_PROMPTS_OPTION ? t("workbench:promptsUi.allSources") : option}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <section className="min-w-0">
                             {query.isLoading ? <div role="status" aria-label={t("workbench:sidePrompts.loading")} className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                                 {(["aspect-[3/4]", "aspect-square", "aspect-[4/5]", "aspect-[3/4]", "aspect-[4/5]", "aspect-[3/4]", "aspect-square", "aspect-[4/5]"] as const).map((ratio, index) => (
@@ -66,9 +73,19 @@ export default function PromptsPage() {
                                 ))}
                             </div> : <div className="mt-5">
                                 <PromptMasonry items={promptItems} onOpen={setSelectedPrompt} onCopy={(item) => copyText(item.prompt, t("workbench:sidePrompts.copied"))} onSave={(item) => void savePromptAsset(item)} />
-                                {!promptItems.length && <ListEmpty className="py-16" text={t("workbench:sidePrompts.noMatch")} />}
+                                {!promptItems.length && !query.isError && <div className="py-12 text-center">
+                                    <ListEmpty className="py-3" text={filtered ? t("workbench:sidePrompts.noMatch") : t("workbench:sidePrompts.none")} />
+                                    {filtered && <Button variant="outline" onClick={() => { setTitleKeyword(""); setSelectedCategory(ALL_PROMPTS_OPTION); }}>{t("workbench:assets.clearFilters")}</Button>}
+                                </div>}
                             </div>}
-                            <div className="mt-6 text-center text-xs text-muted-foreground">{query.isFetchingNextPage ? t("common:status.loading") : query.hasNextPage ? t("common:status.loadMore") : promptItems.length > 0 ? t("common:status.end") : null}</div>
+                            <div className="mt-6 text-center text-sm text-muted-foreground">
+                                {query.isError ? <>
+                                    <p role="alert" className="mb-3">{t("workbench:promptsUi.loadFailed")}</p>
+                                    <Button variant="outline" disabled={query.isFetching} onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>{t("common:actions.retry")}</Button>
+                                </> : query.isFetchingNextPage ? t("common:status.loading") : query.hasNextPage ? (
+                                    <Button variant="outline" onClick={() => void query.fetchNextPage()}>{t("workbench:promptsUi.more")}</Button>
+                                ) : promptItems.length > 0 ? t("common:status.end") : null}
+                            </div>
                         </section>
                     </div>
                 </div>

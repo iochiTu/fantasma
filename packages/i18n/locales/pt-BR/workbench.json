@@ -4839,7 +4839,12 @@
     "centerTitle": "Central de prompts",
     "total_one": "{{count}} prompt",
     "total_other": "{{count}} prompts",
-    "searchAll": "Pesquisar títulos, conteúdo ou tags"
+    "searchAll": "Pesquisar títulos, conteúdo ou tags",
+    "hint": "Escolha uma imagem para ver o texto usado para criá-la. Você pode editá-lo antes de gerar sua própria imagem.",
+    "source": "Fonte",
+    "allSources": "Todas as fontes",
+    "more": "Ver mais exemplos",
+    "use": "Usar este texto"
   },
   "canvasActions": {
     "saveFailed": "Não foi possível salvar a tela agora. Tente de novo.",

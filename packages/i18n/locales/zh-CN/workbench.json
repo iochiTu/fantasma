@@ -4718,7 +4718,7 @@
     "loading": "正在读取同步设置…"
   },
   "promptsUi": {
-    "saveAssetShort": "存到素材库",
+    "saveAssetShort": "保存到素材库",
     "content": "提示词内容",
     "created": "创建：{{date}}",
     "updated": "更新：{{date}}",
@@ -4731,7 +4731,12 @@
     "coverFailed": "文本已加入，封面图片暂时无法保存。",
     "centerTitle": "提示词中心",
     "total_other": "当前共 {{count}} 条提示词",
-    "searchAll": "搜索标题、内容或标签"
+    "searchAll": "搜索标题、内容或标签",
+    "hint": "选择一张图片，查看创作它时用的提示词。你可以先修改文字，再生成自己的图片。",
+    "source": "来源",
+    "allSources": "全部来源",
+    "more": "查看更多示例",
+    "use": "使用这段提示词"
   },
   "canvasActions": {
     "saveFailed": "暂时无法保存画布，请重试。",

@@ -4825,7 +4825,7 @@
     "loading": "Leyendo ajustes de sincronización…"
   },
   "promptsUi": {
-    "saveAssetShort": "Guardar en la Biblioteca",
+    "saveAssetShort": "Guardar en Biblioteca",
     "content": "Contenido del prompt",
     "created": "Creado: {{date}}",
     "updated": "Actualizado: {{date}}",
@@ -4839,7 +4839,12 @@
     "centerTitle": "Centro de prompts",
     "total_one": "{{count}} prompt",
     "total_other": "{{count}} prompts",
-    "searchAll": "Buscar títulos, contenido o etiquetas"
+    "searchAll": "Buscar títulos, contenido o etiquetas",
+    "hint": "Elige una imagen para ver el texto que se usó para crearla. Puedes editarlo antes de generar tu propia imagen.",
+    "source": "Fuente",
+    "allSources": "Todas las fuentes",
+    "more": "Ver más ejemplos",
+    "use": "Usar este texto"
   },
   "canvasActions": {
     "saveFailed": "No se pudo guardar el lienzo ahora. Inténtalo de nuevo.",
