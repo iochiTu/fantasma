@@ -184,7 +184,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const clipping = new ClippingService({ database, now });
     const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, recipes, brands, devices: deviceJobs, push, now, log });
     const writer = new VideoWriter({ store, catalog, stories, productions, formats, recipes });
-    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands, writer, measures: Boolean(renderer?.findCuts && renderer.stillSheet), photos: config.videoPhotos });
+    const videos = new VideoService({ store, catalog, stories, edits: storyEdits, productions, brands, writer, measures: Boolean(renderer?.findCuts && renderer.stillSheet), covers: Boolean(renderer?.drawPicture && renderer.captions), photos: config.videoPhotos });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });

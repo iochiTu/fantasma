@@ -262,6 +262,40 @@ async function finished(options: Parameters<typeof agent>[0] = {}) {
     a.media.tasks.length = 0;
     return { ...a, first: await read(a.s, plan.video.id) };
 }
+
+test("a cover is free, made from the shot the user chose, and stays with the video until the file is deleted", async () => {
+    const drawn: { words: string[]; files: string[] }[] = [];
+    const draws: typeof renderer = { ...renderer, drawPicture: async ({ words }, files) => { drawn.push({ words: words.map(({ text }) => text.replace(/\n/g, " ")), files: Object.keys(files).filter((name) => files[name as "picture"]) }); return PNG; } };
+    const { s, first } = await finished({ renderer: draws });
+    const make = (body: unknown, user?: string) => s.call(`/v1/videos/${first.id}/cover`, { method: "POST", body: JSON.stringify(body), user });
+    const before = await spentOf(s), shotId = first.shots[1]!.id;
+    await s.advance(1000);
+    const covered = await video(await make({ shotId, title: " Why so salty? ", badge: "Part 1", theme: "minimal" }));
+    assert.deepEqual(drawn, [{ words: ["Part 1", "Why so salty?"], files: ["picture"] }]);
+    assert.deepEqual([covered.cover?.kind, covered.cover?.prompt, covered.cover?.parentAssetIds, covered.status], ["image", "Why so salty?", [first.shots[1]!.picture!.id], "done"]);
+    assert.ok(covered.updatedAt > first.updatedAt && covered.cover?.url, "whoever follows the video hears of it");
+    assert.equal(await spentOf(s), before);
+
+    // The newest one is shown; the one before stays in the Library.
+    const again = await video(await make({ shotId: first.shots[0]!.id, title: "Salt", badge: "" }));
+    assert.deepEqual([drawn[1]!.words, again.cover!.id === covered.cover!.id], [["Salt"], false]);
+    const library = assetListSchema.parse(await (await s.call("/v1/assets?limit=50")).json()).assets.map(({ id }) => id);
+    assert.ok(library.includes(covered.cover!.id) && library.includes(again.cover!.id));
+    assert.equal((await s.call(`/v1/assets/${again.cover!.id}`, { method: "DELETE" })).status, 204);
+    assert.equal((await read(s, first.id)).cover, undefined);
+
+    assert.deepEqual((await errorOf(await make({ shotId: "sh_none", title: "x" }))).fields, { shotId: ["no_such_shot"] });
+    for (const body of [{}, { shotId, title: "  " }, { shotId, title: "x".repeat(91) }, { shotId, title: "x", theme: "neon" }, { shotId, title: "x", pictureAssetId: "a_1" }]) assert.equal((await make(body)).status, 422, JSON.stringify(body));
+    assert.equal((await make({ shotId, title: "x" }, "mallory")).status, 404);
+});
+
+test("covers are offered only where the server can draw words", async () => {
+    const offered = async (s: Setup) => videosResponseSchema.parse(await (await s.call("/v1/videos")).json()).covers;
+    assert.equal(await offered(setup({ renderer: { ...renderer, drawPicture: async () => PNG } })), true);
+    assert.equal(await offered(setup({ renderer: { ...renderer, captions: false, drawPicture: async () => null } })), false, "FFmpeg without libass");
+    assert.equal(await offered(setup()), false);
+});
+
 const change = (s: Setup, id: string, body: unknown, key = "change") => s.call(`/v1/videos/${id}/change`, { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": key } });
 
 test("changing shot 2 of a finished video pays for that picture and the joining, and version 1 still plays", async () => {

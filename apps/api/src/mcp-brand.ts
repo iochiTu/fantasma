@@ -49,7 +49,10 @@ export function registerBrandTools({ server, run, services, user, apiKeyId, sign
         inputSchema: makeCoverInput,
         annotations: ADDS,
     }, (input) => run(async () => {
-        const cover = await brands.cover(user, input, input.id ? (await find(input.id)).story.id : undefined, apiKeyId);
+        const of = input.id ? (await find(input.id)).story.id : undefined, video = of ? await productions.db.ofStory(user.id, of) : undefined;
+        const cover = await brands.cover(user, input, of ? { storyId: of, look: video?.plan.brand } : undefined, apiKeyId);
+        // The video's own page shows it too.
+        if (video) await productions.db.mark(user.id, video.id, { coverAssetId: cover.id });
         return { cover: agentFile(await assetToContract(cover, sign)), link: services.appLink.made(cover.id), next: "Look at it with view_files, then show it to the user (show_files) with its link. A long title gets small: 3 to 5 words are best. Another shot number, theme or title makes another one, free." };
     }));
 

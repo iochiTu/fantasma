@@ -830,6 +830,8 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.post("/v1/videos/:id/openings", async (c) => c.json(await videoAnswer(c, await writer.openings(c.get("user"), await videos.row(c.get("user").id, c.req.param("id"))))));
     app.post("/v1/videos/:id/understand", small, async (c) => c.json(await videos.understand(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"), signerFor(c))));
     app.post("/v1/videos/:id/format", async (c) => c.json(await writer.keepFormat(c.get("user"), await videos.row(c.get("user").id, c.req.param("id")), c.get("locale"))));
+    /** Large words over one of its pictures, free. Answers the video with its `cover`. */
+    app.post("/v1/videos/:id/cover", small, async (c) => c.json(await videoAnswer(c, await videos.cover(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})))), 201));
     /** The same Idempotency-Key finds the same version. */
     app.post("/v1/videos/:id/translate", small, async (c) =>
         c.json(await videoAnswer(c, await writer.translate(c.get("user"), await videos.row(c.get("user").id, c.req.param("id")), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) })), 202));

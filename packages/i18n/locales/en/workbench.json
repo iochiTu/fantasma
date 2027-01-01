@@ -4352,6 +4352,7 @@
       "title": "What next?",
       "next": "Next episode",
       "language": "Another language",
+      "cover": "Make a cover · free",
       "keep": "Keep this format · about {{credits}}",
       "kept": "Kept as “{{title}}”. Your assistants find it too.",
       "keptBefore": "This format is kept.",
@@ -4363,6 +4364,26 @@
       "which": "Which language?",
       "languageNote": "The pictures and clips stay. The voice and captions are made again. You see the price before that.",
       "translate": "Translate the words · about {{credits}}"
+    },
+    "cover": {
+      "picture": "Which picture?",
+      "words": "Large words on it",
+      "wordsHint": "3 to 5 words stay readable on a small screen.",
+      "badge": "Small label above (optional)",
+      "badgeExample": "e.g. Part 2",
+      "style": "Style",
+      "styles": {
+        "drama": "Warm white",
+        "viral": "Bold color",
+        "minimal": "Plain white"
+      },
+      "kept": "Every cover you make stays in your Library.",
+      "make": "Make the cover",
+      "another": "Make another one",
+      "ready": "Your cover is ready. Choose it where the platform asks for a cover or thumbnail.",
+      "alt": "Cover: {{title}}",
+      "save": "Download cover",
+      "saveFailed": "Couldn’t download the cover. Check your connection and try again."
     },
     "alike": {
       "title": "Very similar to another video",

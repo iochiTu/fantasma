@@ -1,5 +1,5 @@
 import {
-    keptFormatResponseSchema, likeVideoResponseSchema, understoodChangeSchema, videoIdeasResponseSchema, videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type StartVideo, type UpdateVideo, type Video, type VideosResponse,
+    keptFormatResponseSchema, likeVideoResponseSchema, understoodChangeSchema, videoIdeasResponseSchema, videoResponseSchema, videosResponseSchema, type ChangeVideoRequest, type CreateVideo, type MakeVideoCover, type StartVideo, type UpdateVideo, type Video, type VideosResponse,
 } from "@fantasmai/contracts";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloudApiError, cloudFetch, cloudJson } from "../api";
@@ -32,6 +32,8 @@ export const videosApi = {
     translate: (id: string, language: string, key: string) => send("POST", at(id, "/translate"), { language }, { "Idempotency-Key": key }),
     /** What a sentence means for the shots. It changes nothing. */
     understand: (id: string, text: string) => cloudJson(at(id, "/understand"), understoodChangeSchema, json({ text })),
+    /** Large words over one of its pictures, free. Answers the video with its `cover`. */
+    cover: (id: string, words: MakeVideoCover) => send("POST", at(id, "/cover"), words),
     keepFormat: (id: string) => cloudJson(at(id, "/format"), keptFormatResponseSchema, json({})),
     /** Without a format it is still being measured: ask again. */
     like: (video: { assetId: string; whose: "mine" | "someone_else" }, signal?: AbortSignal) => cloudJson("/v1/videos/like", likeVideoResponseSchema, { ...json(video), signal }),

@@ -87,6 +87,19 @@
 .fm-need .fm-b[data-plain] { color: #14181c; }
 .fm-need :focus-visible { outline-color: #14181c; }
 
+/* A cover: the pictures it can be made from, and what was made. */
+.fm-covers { display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
+.fm-covers label { position: relative; flex: none; width: 76px; aspect-ratio: 9 / 16; border-radius: 3px; overflow: hidden; cursor: pointer; background: var(--fm-empty); }
+.fm-covers[data-shape="wide"] label { width: 142px; aspect-ratio: 16 / 9; }
+.fm-covers[data-shape="square"] label { width: 96px; aspect-ratio: 1; }
+.fm-covers img { width: 100%; height: 100%; object-fit: cover; }
+.fm-covers label:has(:checked)::after { content: ""; position: absolute; inset: 0; border: 4px solid #fff; border-radius: 3px; box-shadow: inset 0 0 0 2px #0c0d0f; }
+.fm-covers label:has(:checked) { outline: 2px solid var(--fm-ink); }
+.fm-covers label:has(:focus-visible) { outline: 3px solid var(--fm-link); outline-offset: 1px; }
+.fm-cover { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: center; }
+.fm-cover img { width: 100%; height: auto; border-radius: 6px; background: var(--fm-empty); }
+.fm-cover[data-shape="wide"] { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+
 .fm-options { position: relative; border: 1px solid var(--fm-line); border-radius: 6px; background: var(--fm-card); overflow: hidden; }
 .fm-options label { display: flex; gap: 14px; align-items: center; min-height: 56px; padding: 10px 18px; cursor: pointer; }
 .fm-options label + label { border-top: 1px solid var(--fm-line); }
@@ -204,6 +217,8 @@ span.fm-thumb { display: grid; place-items: center; color: #a3adb5; }
     .fm-ready[data-shape] { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .fm-ready .fm-player[data-shape="upright"] { max-width: clamp(175px, 26dvh, 260px); }
     .fm-ready .fm-row { gap: 8px; }
+    .fm-cover[data-shape="upright"] { grid-template-columns: 116px minmax(0, 1fr); gap: 16px; }
+    .fm-cover[data-shape="wide"], .fm-cover[data-shape="square"] { grid-template-columns: minmax(0, 1fr); }
     .fm-ready .fm-b { padding-inline: 10px; }
     .fm-script li { grid-template-columns: 1fr; gap: 0; padding: 6px; }
     .fm-shot-time { display: flex; gap: 10px; align-items: center; padding-bottom: 4px; }

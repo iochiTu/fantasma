@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { sendOnce } from "../create/wish";
 import { lookAtVideos, useVideos, videosApi } from "./api";
+import { CoverForm } from "./cover";
 import type { Credits, Part } from "./parts";
-import { languagesLeft } from "./state";
+import { coverShots, languagesLeft } from "./state";
 
-type What = "next" | "language";
+type What = "next" | "language" | "cover";
 
-/** What a finished video is good for besides posting it: the next episode, the same one in another language, and its format for others. */
+/** What a finished video is good for besides posting it: the next episode, the same one in another language, a cover for it, and its format for others. */
 export function Again({ video, busy, act, credits }: Part & { credits: Credits }) {
     const { t } = useTranslation(["workbench"]);
     const navigate = useNavigate(), known = useVideos(true).data, [open, setOpen] = useState<What>();
@@ -27,6 +28,7 @@ export function Again({ video, busy, act, credits }: Part & { credits: Credits }
         <div className="fm-row">
             {toggle("next")}
             {languages.length && video.shots.some(({ line }) => line) ? toggle("language") : null}
+            {known?.covers && coverShots(video).length ? toggle("cover") : null}
             {format ? null : <button type="button" className="fm-b" disabled={busy || !known} onClick={() => void keep()}>{t("cloud.again.keep", { credits: price })}</button>}
         </div>
         {format ? <p role="status">{format.title ? t("cloud.again.kept", { title: format.title }) : t("cloud.again.keptBefore")} <Link to={`/?format=${encodeURIComponent(format.id)}`} className="fm-link">{t("cloud.again.use")}</Link></p> : null}
@@ -37,6 +39,7 @@ export function Again({ video, busy, act, credits }: Part & { credits: Credits }
             <p className="fm-quiet fm-small">{t("cloud.again.nextNote")}</p>
             <div className="fm-row"><button type="submit" className="fm-b" data-main disabled={busy || !known || about.trim().length < MIN_BRIEF_CHARS}>{t("cloud.again.write", { credits: known ? credits(known.usual.writing) : "" })}</button></div>
         </form> : null}
+        {open === "cover" ? <CoverForm video={video} busy={busy} act={act} /> : null}
         {open === "language" ? <form className="fm-panel" onSubmit={(event) => { event.preventDefault(); void translate(); }}>
             <label className="fm-label">{t("cloud.again.which")}
                 <select className="fm-pick" value={language} onChange={({ target }) => setLanguage(target.value)}>{languages.map((item) => <option key={item} value={item} lang={item}>{isLocale(item) ? LOCALE_NAMES[item] : languageName(item)}</option>)}</select>

@@ -3,6 +3,7 @@ import { speechVoiceSchema } from "./catalog";
 import { BUILTIN_BGM_IDS } from "./builtin-audio";
 import { PRODUCTION_KINDS, PRODUCTION_STATUSES, PRODUCTION_STEPS, PRODUCTION_VERSIONS, PRODUCTION_WAITS, PRODUCTION_WARNINGS } from "./productions";
 import { assetSchema } from "./assets";
+import { BRAND_LIMITS, COVER_THEMES } from "./brand";
 import { apiErrorCodeSchema } from "./errors";
 import { STORY_LIMITS } from "./story";
 import { aspectRatioSchema } from "./catalog";
@@ -41,6 +42,8 @@ export const videoMarksSchema = z.object({
     notNow: z.boolean().optional(),
     /** It says much the same as another one (`like`), and that is how they want it. */
     alikeOk: z.boolean().optional(),
+    /** The cover that was made for it last (`cover` on the video, while the file exists). */
+    coverAssetId: z.string().min(1).max(100).optional(),
 }).strict();
 export type VideoMarks = z.infer<typeof videoMarksSchema>;
 
@@ -104,6 +107,16 @@ export type UpdateVideo = z.input<typeof updateVideoSchema>;
 export const rewriteVideoSchema = z.object({ note: z.string().trim().min(MIN_BRIEF_CHARS).max(500) }).strict();
 /** POST /v1/videos/finish: a story made step by step, on the phone say, becomes a video with one price. */
 export const finishStorySchema = z.object({ storyId: z.string().min(1).max(100) }).strict();
+
+/** POST /v1/videos/:id/cover: large words over the picture of one of its shots, for the list of videos on a platform. Free. */
+export const makeVideoCoverSchema = z.object({
+    shotId: z.string().min(1).max(100),
+    title: z.string().trim().min(1).max(BRAND_LIMITS.coverTitleChars),
+    /** A small label above. */
+    badge: z.string().trim().max(BRAND_LIMITS.coverLineChars).optional(),
+    theme: z.enum(COVER_THEMES).optional(),
+}).strict();
+export type MakeVideoCover = z.input<typeof makeVideoCoverSchema>;
 
 /** A format of the user's that our writer can follow: a recipe (kept from a video, or saved by an assistant), or how a video they showed is built. */
 export const usableFormatSchema = z.object({
@@ -213,6 +226,8 @@ export const videoSchema = z.object({
     file: assetSchema.optional(),
     /** It was finished on the user's computer, and is only there. */
     onDevice: z.boolean(),
+    /** The newest cover made for it, here or by an assistant. */
+    cover: assetSchema.optional(),
     /** The brand's handle, when its look is on this video. */
     look: z.string().optional(),
     /** The saved look's id, while a plan's can still be changed. */
@@ -252,6 +267,8 @@ export const videosResponseSchema = z.object({
     photos: z.boolean(),
     /** The user's formats that our writer can follow, and whether one can be taken from a video here. */
     formats: z.array(usableFormatSchema), like: z.boolean(),
+    /** Whether this server can draw the words of a cover. */
+    covers: z.boolean(),
     looks: z.array(z.object({ id: z.string(), name: z.string(), usual: z.boolean() })),
     /** The companies the user's words go to, with the providers set up now. */
     companies: z.array(z.string()),

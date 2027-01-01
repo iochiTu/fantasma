@@ -4354,6 +4354,7 @@
       "title": "E agora?",
       "next": "Próximo episódio",
       "language": "Outro idioma",
+      "cover": "Fazer uma capa · grátis",
       "keep": "Guardar este formato · cerca de {{credits}}",
       "kept": "Guardado como “{{title}}”. Seus assistentes também o encontram.",
       "keptBefore": "Este formato está guardado.",
@@ -4365,6 +4366,26 @@
       "which": "Qual idioma?",
       "languageNote": "As imagens e os clipes continuam. A voz e as legendas são refeitas. Antes disso, você vê o preço.",
       "translate": "Traduzir o texto · cerca de {{credits}}"
+    },
+    "cover": {
+      "picture": "Qual imagem?",
+      "words": "Texto grande",
+      "wordsHint": "De 3 a 5 palavras são fáceis de ler em uma tela pequena.",
+      "badge": "Etiqueta pequena acima (opcional)",
+      "badgeExample": "ex.: Parte 2",
+      "style": "Estilo",
+      "styles": {
+        "drama": "Branco quente",
+        "viral": "Cor chamativa",
+        "minimal": "Branco simples"
+      },
+      "kept": "Todas as capas que você faz ficam na sua Biblioteca.",
+      "make": "Fazer a capa",
+      "another": "Fazer outra",
+      "ready": "Sua capa está pronta. Escolha-a quando a plataforma pedir uma capa ou miniatura.",
+      "alt": "Capa: {{title}}",
+      "save": "Baixar capa",
+      "saveFailed": "Não foi possível baixar a capa. Verifique sua conexão e tente novamente."
     },
     "alike": {
       "title": "Muito parecido com outro vídeo",

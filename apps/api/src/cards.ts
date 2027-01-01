@@ -1,13 +1,10 @@
-import { DEFAULT_BRAND_COLORS, readableOn, type Brand } from "@fantasmai/contracts";
+import { DEFAULT_BRAND_COLORS, readableOn, type Brand, type CoverTheme } from "@fantasmai/contracts";
 
 /**
  * Pictures with words the server draws itself: the card a video ends on, and covers (AGENT_PLATFORM_PLAN.md, part 5). Image models
  * misspell words; these are typeset. FFmpeg lays out the picture, libass the words. Everything here is pure; FfmpegRenderer.drawPicture
  * runs it.
  */
-export const COVER_THEMES = ["drama", "viral", "minimal"] as const;
-export type CoverTheme = (typeof COVER_THEMES)[number];
-
 type Box = { x: number; y: number; width: number; height: number };
 type Words = {
     text: string; size: number; color: string; /** The middle of its lines. */ y: number;

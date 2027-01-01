@@ -1,4 +1,4 @@
-import type { Video, VideoPlatform, VideoPost } from "@fantasmai/contracts";
+import type { Asset, Video, VideoPlatform, VideoPost } from "@fantasmai/contracts";
 import { VIDEO_PLATFORMS } from "@fantasmai/contracts";
 import { formatDate } from "@fantasmai/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -19,25 +19,35 @@ export const PLATFORM_NAMES: Record<VideoPlatform, string> = { tiktok: "TikTok",
 
 const firstPost = ({ title, marks }: Video): VideoPost => marks.post ?? { title: title.slice(0, 100), description: "", tags: "", sayAi: true };
 
-const saveFile = async (video: Video) => triggerBlobDownload(await downloadAsset(video.file!), fileName(video.file!, video.title));
-
-export function SaveVideo({ video, main, label }: { video: Video; main?: boolean; label?: string }) {
+/** Downloads one of a video's files, the video itself or its cover. `failed`: what is said when that doesn't work. */
+function SaveFile({ file, title, main, label, failed }: { file: Asset; title: string; main?: boolean; label: string; failed: string }) {
     const { t } = useTranslation(["workbench"]);
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
         try {
-            await saveFile(video);
-            toast.success(t("cloud.video.downloadStarted", { name: fileName(video.file!, video.title) }), workbenchMessageOptions.success);
+            const name = fileName(file, title);
+            triggerBlobDownload(await downloadAsset(file), name);
+            toast.success(t("cloud.video.downloadStarted", { name }), workbenchMessageOptions.success);
         } catch (error) {
             console.warn("[video] save", error);
-            toast.error(t("cloud.video.downloadFailed"), workbenchMessageOptions.error);
+            toast.error(failed, workbenchMessageOptions.error);
         } finally { setBusy(false); }
     };
     return <button type="button" className="fm-b" data-main={main || undefined} disabled={busy} onClick={() => void save()}>
         {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Download className="size-5" aria-hidden />}
-        {busy ? t("cloud.video.saving") : label ?? t("cloud.video.saveVideo")}
+        {busy ? t("cloud.video.saving") : label}
     </button>;
+}
+
+export function SaveVideo({ video, main, label }: { video: Video; main?: boolean; label?: string }) {
+    const { t } = useTranslation(["workbench"]);
+    return <SaveFile file={video.file!} title={video.title} main={main} label={label ?? t("cloud.video.saveVideo")} failed={t("cloud.video.downloadFailed")} />;
+}
+
+export function SaveCover({ cover, title, main }: { cover: Asset; title: string; main?: boolean }) {
+    const { t } = useTranslation(["workbench"]);
+    return <SaveFile file={cover} title={title} main={main} label={t("cloud.cover.save")} failed={t("cloud.cover.saveFailed")} />;
 }
 
 /** Posting by hand, step by step: the user always presses post, on the platform itself. */
@@ -120,6 +130,7 @@ export function PostPanel({ video, onChanged, onBack }: { video: Video; onChange
         {problem ? <p role="alert" className="fm-bad">{problem}</p> : null}
         <ol className="fm-steps">
             <li>{shares ? <button type="button" className="fm-b" disabled={sharing} onClick={() => void share()}><Share2 className="size-4" aria-hidden />{t(sharing ? "cloud.video.saving" : "cloud.video.post.share")}</button> : <SaveVideo video={video} label={t("cloud.video.post.save")} />}</li>
+            {video.cover ? <li><SaveCover cover={video.cover} title={video.title} /></li> : null}
             <li><button type="button" className="fm-b" disabled={!text} onClick={() => void copyText(text).then((done) => { if (done) toast.success(t("cloud.video.copied"), workbenchMessageOptions.success); })}><Copy className="size-4" aria-hidden />{t("cloud.video.post.copy")}</button></li>
             <li><a className="fm-b" href={PLATFORM_PRESETS[platform].uploadUrl} target="_blank" rel="noreferrer">{t("cloud.video.post.open", { platform: PLATFORM_NAMES[platform] })}<ExternalLink className="size-4" aria-hidden /></a></li>
         </ol>

@@ -4354,6 +4354,7 @@
       "title": "¿Y ahora?",
       "next": "Siguiente episodio",
       "language": "Otro idioma",
+      "cover": "Hacer una portada · gratis",
       "keep": "Guardar este formato · aprox. {{credits}}",
       "kept": "Guardado como «{{title}}». Tus asistentes también lo encuentran.",
       "keptBefore": "Este formato está guardado.",
@@ -4365,6 +4366,26 @@
       "which": "¿Qué idioma?",
       "languageNote": "Las imágenes y los clips se mantienen. La voz y los subtítulos se hacen de nuevo. Antes ves el precio.",
       "translate": "Traducir el texto · aprox. {{credits}}"
+    },
+    "cover": {
+      "picture": "¿Qué imagen?",
+      "words": "Texto grande",
+      "wordsHint": "De 3 a 5 palabras se leen bien en una pantalla pequeña.",
+      "badge": "Etiqueta pequeña arriba (opcional)",
+      "badgeExample": "p. ej. Parte 2",
+      "style": "Estilo",
+      "styles": {
+        "drama": "Blanco cálido",
+        "viral": "Color llamativo",
+        "minimal": "Blanco liso"
+      },
+      "kept": "Todas las portadas que haces quedan en tu Biblioteca.",
+      "make": "Hacer la portada",
+      "another": "Hacer otra",
+      "ready": "Tu portada está lista. Elígela cuando la plataforma pida una portada o miniatura.",
+      "alt": "Portada: {{title}}",
+      "save": "Descargar portada",
+      "saveFailed": "No se pudo descargar la portada. Revisa tu conexión e inténtalo de nuevo."
     },
     "alike": {
       "title": "Muy parecido a otro video",

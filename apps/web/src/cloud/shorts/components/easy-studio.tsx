@@ -1,8 +1,8 @@
 import {
-    ASPECT_RATIO_KEYS, CAPTION_LOOKS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
+    ASPECT_RATIO_KEYS, CAPTION_LOOKS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor, languageName,
     type AspectRatio, type CaptionStyle, type SpeechVoice,
 } from "@fantasmai/contracts";
-import { formatDuration, formatNumber } from "@fantasmai/i18n";
+import { formatDuration, formatNumber, isLocale } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
@@ -377,7 +377,7 @@ export function EasyStudio({
             <details className="group space-y-4 rounded-xl border border-border bg-card p-4">
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="text-sm font-semibold">{t("cloud.shorts.easy.lookTitle")}
-                        <span className="mt-1 block font-normal text-muted-foreground">{t(`story:aspect.${ASPECT_RATIO_KEYS[project.aspectRatio]}`)} · {secondsText(project.targetSec)} · {t(`cloud.shorts.languages.${project.contentLocale}`)}</span>
+                        <span className="mt-1 block font-normal text-muted-foreground">{t(`story:aspect.${ASPECT_RATIO_KEYS[project.aspectRatio]}`)} · {secondsText(project.targetSec)} · {isLocale(project.contentLocale) ? t(`cloud.shorts.languages.${project.contentLocale}`) : languageName(project.contentLocale)}</span>
                     </span>
                     <ChevronDown aria-hidden className="size-5 shrink-0 group-open:rotate-180" />
                 </summary>

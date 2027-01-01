@@ -1,4 +1,4 @@
-import { type Asset, type ChangeVideoRequest, type UnderstoodChange, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
+import { BRAND_LIMITS, type Asset, type ChangeVideoRequest, type UnderstoodChange, type Video, type VideoShot, type VideoSummary } from "@fantasmai/contracts";
 
 /** What the page of a whole video shows, worked out from what the server says about it (page.tsx). Pure, tested in tests/video-state.test.ts. */
 
@@ -61,6 +61,15 @@ export function understoodAs({ shots = [], ...whole }: NonNullable<UnderstoodCha
     };
 }
 
+/** What a cover can be made from: pictures drawn for the video, not the card with words that it ends on. */
+export const coverShots = ({ shots }: Pick<Video, "shots">): (VideoShot & { picture: Asset })[] => shots.filter((shot): shot is VideoShot & { picture: Asset } => Boolean(shot.picture) && shot.as !== "card");
+
+/** What the form for a cover begins with: the last one as it was made, else the video's name over its first picture. */
+export function coverStart({ cover, title, ...video }: Pick<Video, "cover" | "title" | "shots">): { shotId?: string; title: string } {
+    const shots = coverShots(video), before = cover && shots.find(({ picture }) => cover.parentAssetIds.includes(picture.id));
+    return { shotId: (before ?? shots[0])?.id, title: (cover?.prompt ?? title).slice(0, BRAND_LIMITS.coverTitleChars) };
+}
+
 /** The languages it isn't in yet, neither itself nor another version of it. */
 export function languagesLeft({ language, copies }: Pick<Video, "language" | "copies">, all: readonly string[]): string[] {
     const base = (tag: string) => tag.split("-")[0]!.toLowerCase(), there = new Set([language, ...copies.flatMap((copy) => copy.language ?? [])].map(base));
@@ -87,7 +96,7 @@ export function keepLinks(before: Video | undefined, now: Video, at: number): Vi
     if (!before) return now;
     const pictures = new Map(before.shots.flatMap(({ picture }) => picture ? [[picture.id, picture]] : []));
     return {
-        ...now, ...(now.file ? { file: keepLink(before.file, now.file, at) } : {}),
+        ...now, ...(now.file ? { file: keepLink(before.file, now.file, at) } : {}), ...(now.cover ? { cover: keepLink(before.cover, now.cover, at) } : {}),
         shots: now.shots.map((shot): VideoShot => shot.picture ? { ...shot, picture: keepLink(pictures.get(shot.picture.id), shot.picture, at) } : shot),
     };
 }

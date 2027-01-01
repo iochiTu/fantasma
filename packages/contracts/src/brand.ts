@@ -22,6 +22,10 @@ export const brandSchema = z.object({
 });
 export type Brand = z.infer<typeof brandSchema>;
 
+/** How a cover's words look: warm white with a gold label, large in the look's color (else yellow), or plain white. */
+export const COVER_THEMES = ["drama", "viral", "minimal"] as const;
+export type CoverTheme = (typeof COVER_THEMES)[number];
+
 /** One of an account's looks (`/v1/looks`, session only). The usual one is on every new video that doesn't name another. */
 export const savedLookSchema = z.object({ id: z.string(), name: z.string(), usual: z.boolean(), brand: brandSchema, logo: z.object({ url: z.string() }).optional() });
 export type SavedLookView = z.infer<typeof savedLookSchema>;

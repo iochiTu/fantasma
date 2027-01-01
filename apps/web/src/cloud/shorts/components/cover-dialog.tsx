@@ -1,4 +1,4 @@
-import { renderSize } from "@fantasmai/contracts";
+import { COVER_THEMES, renderSize, type CoverTheme } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { readFile, saveFile, videoFrameAt } from "../../stories/files";
 import { libraryAsset } from "../../stories/local-store";
-import { COVER_THEMES, drawCoverToCanvas, renderCoverBlob, type CoverTheme } from "../branding";
+import { drawCoverToCanvas, renderCoverBlob } from "../branding";
 import { problemMessage } from "../pipeline";
 import type { ShortProject } from "../store";
 import { ShotThumb } from "./script-panel";

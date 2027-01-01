@@ -1,5 +1,5 @@
 import {
-    LISTED_FRAMES, LISTED_WITH_FRAMES, MAX_WAIT_SEC, VIDEO_LOOKS, changeVideoRequestSchema, chooseClips, clipsToMake, createVideoSchema, finishStorySchema, rewriteVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
+    LISTED_FRAMES, LISTED_WITH_FRAMES, MAX_WAIT_SEC, VIDEO_LOOKS, changeVideoRequestSchema, chooseClips, clipsToMake, createVideoSchema, finishStorySchema, makeVideoCoverSchema, rewriteVideoSchema, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, serverCanJoin, shotVoiceLine, startVideoSchema, storyShots,
     storyImageModel, storySpeechModel, storyVideoModel, updateVideoSchema, voicesToMake,
     type ModelCatalogEntry, type ProductionPlan, type Shot, type StoryRecord, type UnderstoodChange, type Video, type VideoShot, type VideoSummary, type VideosResponse,
 } from "@fantasmai/contracts";
@@ -19,7 +19,7 @@ import type { StoryEdits } from "./story-edits";
  * whoever started them. The work is ProductionService's, the same as for assistants; here it is said in facts, not in sentences.
  */
 
-type Deps = { store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; productions: ProductionService; brands: Pick<BrandService, "list">; writer: VideoWriter; /** A video can be measured here (formats.ts). */ measures: boolean; photos: boolean };
+type Deps = { store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; productions: ProductionService; brands: Pick<BrandService, "list" | "cover">; writer: VideoWriter; /** A video can be measured here (formats.ts). */ measures: boolean; /** Words can be drawn here (cards.ts). */ covers: boolean; photos: boolean };
 
 /** Until enough scripts were written to know better. */
 const USUAL_WRITING_CREDITS = 5;
@@ -117,6 +117,15 @@ export class VideoService {
         }, { locale, requestKey });
     }
 
+    /** A cover from one of its pictures, in the look that is on it. It costs nothing; the newest stays with the video, and all are in the Library. */
+    async cover(user: UserRow, id: string, input: unknown): Promise<ProductionRow> {
+        const { shotId, badge, ...request } = makeVideoCoverSchema.parse(input), { productions, stories, brands } = this.deps, row = await this.row(user.id, id);
+        const at = videoShots(await stories.get(user.id, row.storyId)).findIndex((shot) => shot.id === shotId);
+        if (at < 0) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_such_shot"] });
+        const cover = await brands.cover(user, { ...request, ...(badge ? { badge } : {}), shot: at + 1 }, { storyId: row.storyId, look: row.plan.brand });
+        return await productions.db.mark(user.id, row.id, { coverAssetId: cover.id }) ?? row;
+    }
+
     async start(user: UserRow, id: string, input: unknown, locale: string): Promise<ProductionRow> {
         const request = startVideoSchema.parse(input), { productions, stories, catalog } = this.deps;
         const row = await this.row(user.id, id), story = await stories.get(user.id, row.storyId);
@@ -172,10 +181,11 @@ export class VideoService {
         const { plan, state } = row, planned = productions.isOpen(row), models = catalog.publicEntries();
         const story = await stories.get(user.id, row.storyId), shots = videoShots(story);
         const last = finishedVideo(state);
-        const [usage, balance, names, looks, pictures, finished, copies, like] = await Promise.all([
+        const [usage, balance, names, looks, pictures, finished, copies, like, covers] = await Promise.all([
             store.productionUsage(row.id), store.balance(user.id), productions.db.keyNames(user.id, [row.madeByKeyId, state.agreed?.keyId, plan.scriptKeyId]), brands.list(user.id),
             store.assetsByIds(user.id, shots.flatMap((shot) => shot.keyframeAssetId ?? [])), last?.jobId ? store.assetsForJobs([last.jobId]) : Promise.resolve([] as AssetRow[]),
             productions.db.versions(user.id, plan.versionOf ?? row.id), planned && !plan.versionOf ? writer.twin(row, story) : undefined,
+            row.marks.coverAssetId ? store.assetsByIds(user.id, [row.marks.coverAssetId]) : [],
         ]);
         // Plans from before there were several say nothing about theirs.
         const look = looks.find((item) => plan.brand === undefined ? item.usual && item.brand.handle && item.brand.handle === story.style.watermark : item.id === plan.brand);
@@ -219,7 +229,7 @@ export class VideoService {
             writtenHere: Boolean(plan.writtenHere), long: written && !serverCanJoin(story, plan, models),
             // Videos from before there were codes have sentences in English, which say nothing to most people.
             warnings: state.warnings.filter((warning) => typeof warning !== "string"),
-            ...(file ? { file } : {}), onDevice: Boolean(last && !file),
+            ...(file ? { file } : {}), onDevice: Boolean(last && !file), ...(covers[0]?.kind === "image" ? { cover: await assetToContract(covers[0], sign) } : {}),
             ...(look ? { look: look.brand.handle ?? look.name, ...(planned ? { lookId: look.id } : {}) } : {}),
             ...(planned && plan.openings ? { openings: { chosen: plan.openings.chosen, list: plan.openings.list.map((opening) => ({ line: shotVoiceLine(opening) || undefined, shows: opening.description })) } } : {}),
             ...(productions.canOpen(row, story) ? { canOpen: true } : {}), ...(plan.episode ? { episode: plan.episode } : {}), ...(like ? { like: { storyId: like.storyId, title: like.title } } : {}), ...(plan.keptAs ? { keptAs: plan.keptAs } : {}),
@@ -245,7 +255,7 @@ export class VideoService {
     }
 
     async list(user: UserRow, limit: number, sign: Signer): Promise<VideosResponse> {
-        const { store, catalog, productions, writer, brands, measures } = this.deps;
+        const { store, catalog, productions, writer, brands, measures, covers: drawsWords } = this.deps;
         await catalog.refresh();
         const models = catalog.publicEntries(), rows = await productions.db.latest(user.id, limit);
         const [stories, names, writing, formats, looks] = await Promise.all([
@@ -266,7 +276,7 @@ export class VideoService {
                     ...(open.has(row) ? await this.glance(user, row, sign) : {}),
                 };
             })),
-            photos: this.deps.photos, formats, like: measures, looks: looks.map(({ id, name, usual }) => ({ id, name, usual })), companies: this.companies(models), usual: { words: writer.usualCredits(), writing: writing ?? USUAL_WRITING_CREDITS, ...(usualPictures ? { pictures: usualPictures } : {}) },
+            photos: this.deps.photos, formats, like: measures, covers: drawsWords, looks: looks.map(({ id, name, usual }) => ({ id, name, usual })), companies: this.companies(models), usual: { words: writer.usualCredits(), writing: writing ?? USUAL_WRITING_CREDITS, ...(usualPictures ? { pictures: usualPictures } : {}) },
         };
     }
 

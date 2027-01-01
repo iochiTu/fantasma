@@ -4260,6 +4260,7 @@
       "title": "接下来做什么？",
       "next": "下一集",
       "language": "换一种语言",
+      "cover": "制作封面 · 免费",
       "keep": "保存这个形式 · 约 {{credits}}",
       "kept": "已保存为“{{title}}”，你的助手也能找到。",
       "keptBefore": "这个形式已保存。",
@@ -4271,6 +4272,26 @@
       "which": "换成哪种语言？",
       "languageNote": "图片和片段保持不变，配音和字幕重新制作。制作前会先显示价格。",
       "translate": "翻译台词 · 约 {{credits}}"
+    },
+    "cover": {
+      "picture": "用哪张图片？",
+      "words": "封面大字",
+      "wordsHint": "3 到 8 个字在小屏幕上也看得清。",
+      "badge": "上方小标签（可选）",
+      "badgeExample": "例如：第 2 集",
+      "style": "样式",
+      "styles": {
+        "drama": "暖白",
+        "viral": "醒目彩色",
+        "minimal": "纯白"
+      },
+      "kept": "做过的封面都会保留在素材库里。",
+      "make": "制作封面",
+      "another": "再做一张",
+      "ready": "封面已做好。在平台要求选择封面或缩略图时选用它。",
+      "alt": "封面：{{title}}",
+      "save": "下载封面",
+      "saveFailed": "封面下载失败。请检查网络后重试。"
     },
     "alike": {
       "title": "和另一个视频很像",

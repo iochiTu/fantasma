@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { BRAND_LIMITS, aspectRatioSchema, brandSchema, renderSize, speechVoiceSchema, storyShots, type AspectRatio, type Brand, type Shot } from "@fantasmai/contracts";
+import { BRAND_LIMITS, COVER_THEMES, aspectRatioSchema, brandSchema, renderSize, speechVoiceSchema, storyShots, type AspectRatio, type Brand, type Shot } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
 import type { BlobStore } from "./blobs";
-import { COVER_THEMES, closingCard, coverPicture, type DrawnPicture } from "./cards";
+import { closingCard, coverPicture, type DrawnPicture } from "./cards";
 import type { Database } from "./db";
 import { ApiError } from "./errors";
 import type { JobService, Moderator } from "./jobs";
@@ -44,7 +44,7 @@ export const makeCoverInput = {
     badge: text(BRAND_LIMITS.coverLineChars).optional().describe("A small label above, e.g. \"Part 2\"."),
     line: text(BRAND_LIMITS.coverLineChars).optional().describe("A small line below. Default: the brand's handle."),
     theme: z.enum(COVER_THEMES).optional().describe("\"viral\" (yellow, default), \"drama\" (warm white, gold label) or \"minimal\" (white)."),
-    brand: z.boolean().optional().describe("false: without the saved logo, color and handle."),
+    brand: z.boolean().optional().describe("Default: the saved look that is on the video. false: without logo, color and handle. true: also on a video that was made without a look."),
 };
 export const coverSchema = z.object(makeCoverInput).strict();
 export type CoverInput = z.infer<typeof coverSchema>;
@@ -162,10 +162,10 @@ export class BrandService {
         return isClosingCard(picture) ? last.id : undefined;
     }
 
-    /** A cover from one of a video's pictures. `storyId`: the video's story, already looked up. */
-    async cover(user: UserRow, { shot: number = 1, pictureAssetId, aspectRatio, title, badge, line, theme = "viral", brand: wanted }: CoverInput, storyId: string | undefined, apiKeyId?: string): Promise<AssetRow> {
-        if (!storyId && !pictureAssetId) throw refuse("id", "required");
-        const story = storyId ? await this.deps.stories.get(user.id, storyId) : undefined;
+    /** A cover from one of a video's pictures. `of`: the video's story, already looked up, and the saved look on it (`brand` in its plan): a channel's name doesn't belong on another one's cover. */
+    async cover(user: UserRow, { shot: number = 1, pictureAssetId, aspectRatio, title, badge, line, theme = "viral", brand: wanted }: CoverInput, of?: { storyId: string; look?: string | false }, apiKeyId?: string): Promise<AssetRow> {
+        if (!of && !pictureAssetId) throw refuse("id", "required");
+        const story = of ? await this.deps.stories.get(user.id, of.storyId) : undefined;
         let source = pictureAssetId;
         if (!source) {
             const shot = storyShots(story!).filter((item) => !item.hidden)[number - 1];
@@ -176,7 +176,7 @@ export class BrandService {
         const [asset] = await this.deps.store.assetsByIds(user.id, [source]);
         if (!asset) throw refuse("pictureAssetId", "not_found");
         if (asset.kind !== "image") throw refuse("pictureAssetId", "not_an_image");
-        const brand = wanted === false ? undefined : await this.get(user.id);
+        const brand = wanted === false || (of?.look === false && !wanted) ? undefined : (await this.find(user.id, of?.look || undefined))?.brand;
         await this.checkWords(user, [title, badge, line], apiKeyId);
         const [picture, logo] = await Promise.all([this.file(user.id, source), this.file(user.id, brand?.logoAssetId)]);
         const drawn = coverPicture(renderSize(aspectRatio ?? story?.aspect ?? "9:16", "1080p"), { title, badge, line: line ?? brand?.handle, theme, accent: brand?.colors?.accent, hasLogo: Boolean(logo) });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Asset, Video } from "@fantasmai/contracts";
 import { postText } from "../src/cloud/video/post-text";
-import { asOne, changeRequest, chosenVersion, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, understoodAs, languagesLeft, warningGroups, waysToChange, type ShotChange } from "../src/cloud/video/state";
+import { asOne, changeRequest, chosenVersion, coverShots, coverStart, enoughFor, keepLinks, lookAgain, lookOf, makingPart, newsOf, versionName, understoodAs, languagesLeft, warningGroups, waysToChange, type ShotChange } from "../src/cloud/video/state";
 
 const now = Date.parse("2026-12-30T12:00:00.000Z");
 const asset = (id: string, url: string, minutes: number): Asset => ({ id, kind: "image", contentType: "image/png", url, urlExpiresAt: new Date(now + minutes * 60_000).toISOString(), bytes: 1, source: "generated", parentAssetIds: [], createdAt: new Date(now).toISOString() });
@@ -42,6 +42,17 @@ test("links are kept while they work, so nothing that is shown loads again", () 
     const after = keepLinks(before, video({ file: asset("a_v", "new", 60), shots: [shot("1", asset("a_1", "new", 60)), shot("2", asset("a_2", "new", 60)), shot("3", asset("a_3", "new", 60))] }), now);
     assert.deepEqual([after.file?.url, ...after.shots.map(({ picture }) => picture?.url)], ["old", "old", "new", "new"]);
     assert.equal(keepLinks(before, video({ file: asset("a_other", "new", 60) }), now).file?.url, "new", "another file is another file");
+});
+
+test("a cover is made from a picture of the video, and its form begins with the last one", () => {
+    const made = video({ title: "Smoke and Honey", shots: [{ ...shot("1"), as: "own" }, shot("2", asset("a_2", "x", 9)), shot("3", asset("a_3", "x", 9)), { ...shot("4", asset("a_4", "x", 9)), as: "card" }] });
+    assert.deepEqual(coverShots(made).map(({ id }) => id), ["2", "3"], "neither a video of the user's own nor the closing card");
+    assert.deepEqual(coverStart(made), { shotId: "2", title: "Smoke and Honey" });
+    const cover = { ...asset("a_c", "x", 9), prompt: "Why smoke?", parentAssetIds: ["a_3"] };
+    assert.deepEqual(coverStart({ ...made, cover }), { shotId: "3", title: "Why smoke?" });
+    assert.equal(coverStart({ ...made, cover: { ...cover, parentAssetIds: ["a_gone"] } }).shotId, "2", "its picture was drawn again since");
+    assert.deepEqual(coverStart(video({ title: "x".repeat(200), shots: [] })), { shotId: undefined, title: "x".repeat(90) });
+    assert.equal(keepLinks({ ...made, cover }, { ...made, cover: { ...cover, url: "new" } }, now).cover?.url, "x");
 });
 
 test("only what is being made is followed closely", () => {

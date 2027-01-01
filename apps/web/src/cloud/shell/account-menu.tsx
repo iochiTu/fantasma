@@ -36,7 +36,7 @@ export const accountIcons: Record<string, LucideIcon> = {
  * `narrow`: also in the top bar where there is room for it. `phone`: only in the list.
  */
 export type AccountEntry = { id: string; label: string; detail?: string; narrow?: boolean; phone?: boolean; danger?: boolean; disabled?: boolean; to?: string; run?: () => void };
-export type AccountGroup = { id: string; title?: string; entries: AccountEntry[]; choices?: boolean };
+export type AccountGroup = { id: "money" | "settings" | "places" | "advanced" | "end"; title?: string; entries: AccountEntry[]; choices?: boolean };
 
 export function useAccountGroups(opened: unknown): AccountGroup[] {
     const { t, i18n } = useTranslation(["workbench", "common"]);

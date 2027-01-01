@@ -113,6 +113,30 @@ test("a cover takes one of the video's pictures, its shape and the user's color"
     assert.deepEqual((await refused("make_cover", { title: "x" })).error.fields, { id: ["required"] });
 });
 
+test("a cover wears the look of its video, not the usual one, and stays on the video's page", async () => {
+    const { drawn, drawer } = drawing();
+    const { s, call, settle } = await agent({ renderer: drawer });
+    await call("save_brand", { handle: "@usual", accentColor: "#22C55E" });
+    await call("save_brand", { name: "Second", handle: "@second", accentColor: "#3366FF" });
+    const made = async (args: Record<string, unknown>) => {
+        const plan = await call<Extra>("plan_video", { ...short, ...args });
+        await call("start_video", { id: plan.video.id, maxCredits: 500 });
+        await settle(plan.video.id);
+        return plan.video;
+    };
+    const second = await made({ brandName: "Second" }), plain = await made({ brand: false });
+    const linesOf = async (args: Record<string, unknown>) => { await call("make_cover", { title: "Salt", ...args }); return words(drawn.at(-1)!.picture); };
+    assert.deepEqual(await linesOf({ id: second.id }), ["Salt", "@second"]);
+    assert.deepEqual(await linesOf({ id: second.storyId }), ["Salt", "@second"], "by its story too");
+    assert.deepEqual(await linesOf({ id: plain.id }), ["Salt"], "a video without a look has none on its cover");
+    assert.deepEqual(await linesOf({ id: plain.id, brand: true }), ["Salt", "@usual"], "unless it is asked for");
+
+    // What the assistant made last is what the user finds on the page.
+    const { cover } = await call<{ cover: { id: string } }>("make_cover", { id: second.id, title: "Why so salty?" });
+    const { video } = await (await s.call(`/v1/videos/${second.storyId}`)).json() as { video: { cover?: { id: string; prompt?: string } } };
+    assert.deepEqual([video.cover?.id, video.cover?.prompt], [cover.id, "Why so salty?"]);
+});
+
 test("a template brings its kind, length, shape and voice; what is said goes first", async () => {
     const { s, me, call } = await agent();
     const plan = await call<Video & { video: { kind: string; aspectRatio: string } }>("plan_video", { brief: "How a lock works", template: "explainer" });
