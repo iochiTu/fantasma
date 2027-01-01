@@ -6,6 +6,7 @@ import {
     type ReferralSummary,
 } from "@fantasmai/contracts";
 import { formatDate } from "@fantasmai/i18n";
+import { useDialogReturnFocus } from "@workbench/hooks/use-dialog-return-focus";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -90,7 +91,7 @@ function RedeemForm({ referral, onRedeemed }: { referral: ReferralSummary; onRed
         </p> : null}
         <div className="flex gap-2">
             <Input id="cloud-invite-code" autoComplete="off" spellCheck={false} maxLength={16} value={code} placeholder={t("common:referral.codeLabel")}
-                className="uppercase tracking-widest" onChange={(event) => setCode(event.target.value)} />
+                className="min-h-11 uppercase tracking-widest" onChange={(event) => setCode(event.target.value)} />
             <Button type="submit" disabled={busy || !code.trim()}>{busy ? t("common:referral.applying") : t("common:referral.apply")}</Button>
         </div>
         {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
@@ -100,6 +101,7 @@ function RedeemForm({ referral, onRedeemed }: { referral: ReferralSummary; onRed
 /** Invite friends: the user's code and link to share, what invites earned, and a field for new accounts to enter a code. */
 export function ReferralDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t } = useTranslation(["common", "errors"]);
+    const returnFocus = useDialogReturnFocus();
     const [referral, setReferral] = useState<ReferralSummary>();
     const [attempt, setAttempt] = useState(0);
     const [problem, setProblem] = useState<string>();
@@ -115,7 +117,7 @@ export function ReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     }, [open, attempt, t]);
     const waiting = referral ? referral.invited - referral.rewarded : 0;
     return <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="workbench-dialog sm:max-w-md">
+        <DialogContent {...returnFocus} className="workbench-dialog max-h-[calc(100dvh-2rem)] overflow-y-auto max-sm:p-4 sm:max-w-md [&_button:not(.absolute)]:h-auto [&_button:not(.absolute)]:min-h-11 [&_button]:whitespace-normal">
             <DialogHeader>
                 <DialogTitle>{t("common:referral.title")}</DialogTitle>
                 <DialogDescription role={problem ? "alert" : undefined}>
@@ -128,7 +130,7 @@ export function ReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     <p className="text-xs text-muted-foreground">{t("common:referral.yourCode")}</p>
                     <p className="font-mono text-2xl font-semibold tracking-[0.2em] select-all">{referral.code}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 min-[400px]:grid-cols-2">
                     <CopyButton value={referralLink(location.origin, referral.code)} label={t("common:referral.copyLink")} icon={Link} />
                     <CopyButton value={referral.code} label={t("common:referral.copyCode")} icon={Copy} />
                 </div>

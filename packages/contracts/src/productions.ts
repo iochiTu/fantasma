@@ -27,8 +27,8 @@ export type ProductionVersion = (typeof PRODUCTION_VERSIONS)[number];
 export const PRODUCTION_STEPS = ["planned", "cast", "pictures", "voice", "clips", "render", "check", "done"] as const;
 export type ProductionStep = (typeof PRODUCTION_STEPS)[number];
 
-/** `waiting`: for the user (ProductionWait). `failed`: it can't be finished as it is; what was made stays. */
-export const PRODUCTION_STATUSES = ["planned", "running", "waiting", "done", "failed", "stopped"] as const;
+/** `writing`: our text model writes its script; there is no plan yet. `waiting`: for the user (ProductionWait). `failed`: it can't be finished as it is; what was made stays. */
+export const PRODUCTION_STATUSES = ["writing", "planned", "running", "waiting", "done", "failed", "stopped"] as const;
 export type ProductionStatus = (typeof PRODUCTION_STATUSES)[number];
 
 /** What a waiting production needs: a look at its pictures, credits, a higher limit, room under the key's cap, or the user's computer. */
@@ -51,7 +51,7 @@ export const PRODUCTION_DEFAULTS: Record<ProductionKind, { targetSec: number; mu
     },
     ad: {
         targetSec: 15, music: "upbeat", captions: "viral", stylePreset: "clean product commercial", version: "some_clips",
-        note: "It is an ad: a problem, the product, the proof, then price and where to get it. Every shot has a voiceover line of at most 12 words. Use only the facts given: invent no price, number, review or discount.",
+        note: "It is an ad: a problem, the product, the proof, then price and where to get it. Every shot has a voiceover line of at most 12 words.",
     },
     drama: {
         targetSec: 60, music: "suspense", captions: "drama", stylePreset: "cinematic", version: "some_clips",
@@ -122,6 +122,27 @@ export type ProductionPlan = {
     /** The series it belongs to, and which of its episodes it is. */
     season?: Season;
     episode?: number;
+    /** Our text model wrote the script. Unset: the assistant or the user did. */
+    writtenHere?: true;
+    /** Its story was started for it, and goes with it. */
+    ownStory?: true;
+    /** The user pasted the script (the box's "Paste a script"). */
+    pasted?: true;
+    /** Its pictures are drawn after the user's photos, so details may differ from them. */
+    fromPhotos?: true;
+    /** The saved look on it (brand.ts): its id, or false when the user wants it without one. Unset: as it was planned before there were several. */
+    brand?: string | false;
+    /** What our text model was told to write it by, to write it again. */
+    rules?: { note: string; plot: string };
+    /** The format that was kept from it (recipes.ts). */
+    keptAs?: string;
+    /** Another version of the video with this id, the first one, which stays as it is. `versionNumber`: which one, from 2. */
+    versionOf?: string;
+    versionNumber?: number;
+    /** Set in a version in another language. */
+    inLanguage?: string;
+    /** The key or app whose assistant wrote the first version's script, in a version of it that somebody else asked for. */
+    scriptKeyId?: string;
 };
 
 /** One way to open a video: what shot 1 says, and what it shows if that differs from the script's. */
@@ -324,20 +345,64 @@ export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "
     ];
 }
 
+/** What the server had to do differently from the plan, or what is wrong with the result. Each reader says it in its own words. */
+export const PRODUCTION_WARNINGS = [
+    "clip_failed", "clip_refused", "clip_over_limit", "line_too_long", "neighbour_picture", "old_picture_kept", "reworded", "voice_missing", "line_cut", "card_missing",
+    "look_may_differ", "picture_missing", "long_caption", "length",
+] as const;
+export type ProductionWarningCode = (typeof PRODUCTION_WARNINGS)[number];
+export type ProductionWarning = {
+    code: ProductionWarningCode;
+    /** Its number in the video, from 1. */
+    shot?: number;
+    /** `reworded`: what the shot shows now. `look_may_differ`: who couldn't be drawn beforehand. */
+    value?: string;
+    /** `neighbour_picture`: the safety check refused the shot's own. */
+    refused?: boolean;
+    /** `length`: how long it is, and how long it should have been. */
+    seconds?: number;
+    asked?: number;
+};
+
+const WARNING_WORDS: Record<ProductionWarningCode, (warning: ProductionWarning, shots: string) => string> = {
+    clip_failed: (_, shots) => `${shots}: a slowly moving picture, because its clip couldn't be made.`,
+    clip_refused: (_, shots) => `${shots}: a slowly moving picture, because the safety check refused its clip.`,
+    clip_over_limit: (_, shots) => `${shots}: a slowly moving picture instead of a clip, to stay within the credits.`,
+    line_too_long: (_, shots) => `${shots}: a slowly moving picture, because the line is longer than the longest clip.`,
+    neighbour_picture: ({ refused }, shots) => `${shots}: shows its neighbour's picture, because ${refused ? "the safety check refused its own" : "its own couldn't be made"}.`,
+    old_picture_kept: (_, shots) => `${shots}: keeps its old picture, because the new one couldn't be made.`,
+    reworded: ({ value }, shots) => `${shots}: the safety check refused it, so it shows something else now: "${value ?? ""}"`,
+    voice_missing: (_, shots) => `${shots}: the line is only a caption, because it couldn't be read aloud.`,
+    line_cut: (_, shots) => `${shots}: the end of the line is cut off, because the clip is shorter than it.`,
+    card_missing: () => "The closing card is missing: this server can't draw words into pictures now.",
+    look_may_differ: ({ value }) => `${value ?? "Someone"} couldn't be drawn beforehand, so ${value ?? "they"} may look a little different from shot to shot.`,
+    picture_missing: (_, shots) => `${shots}: no picture, so it isn't in the video.`,
+    long_caption: (_, shots) => `${shots}: the caption is long and fills much of the picture.`,
+    length: ({ seconds, asked }) => `It lasts ${seconds} s; ${asked} s were asked for.`,
+};
+
+/** The warnings in English, for assistants: the same one about several shots is said once. Videos made before there were codes keep their sentences. */
+export function warningLines(warnings: readonly (ProductionWarning | string)[]): string[] {
+    const said = new Map<string, { warning: ProductionWarning | string; shots: number[] }>();
+    for (const warning of warnings) {
+        const { shot, ...rest } = typeof warning === "string" ? { shot: undefined, text: warning } : warning, key = JSON.stringify(rest);
+        const known = said.get(key);
+        if (!known) said.set(key, { warning, shots: shot === undefined ? [] : [shot] });
+        else if (shot !== undefined && !known.shots.includes(shot)) known.shots.push(shot);
+    }
+    return [...said.values()].map(({ warning, shots }) => typeof warning === "string" ? warning : WARNING_WORDS[warning.code](warning, shots.length ? numbers(shots.sort((a, b) => a - b)) : "It"));
+}
+
 /** What to tell the user about a video whose parts are all made, or fix before they see it. */
-export function finishedWarnings(story: PlannedStory & Pick<Story, "targetSec">, finishedSec: number | undefined): string[] {
+export function finishedWarnings(story: PlannedStory & Pick<Story, "targetSec">, finishedSec: number | undefined): ProductionWarning[] {
     const shots = storyShots(story).filter((shot) => !shot.hidden);
-    const at = (test: (shot: Shot) => boolean) => shots.flatMap((shot, index) => test(shot) ? [index + 1] : []);
-    const empty = at((shot) => !shot.keyframeAssetId && !shot.clipAssetId);
-    const unread = at((shot) => Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId);
-    const cut = at((shot) => Boolean(shot.clipAssetId && shot.voiceSec && shot.voiceSec > (shot.clipTrim ? shot.clipTrim.endSec - shot.clipTrim.startSec : shot.clipSec ?? shot.durationSec) + CLIP_TAIL_SEC));
-    const wordy = at((shot) => shotVoiceLine(shot).length > 140);
+    const at = (code: ProductionWarningCode, test: (shot: Shot) => boolean): ProductionWarning[] => shots.flatMap((shot, index) => test(shot) ? [{ code, shot: index + 1 }] : []);
     return [
-        ...(empty.length ? [`${numbers(empty)}: no picture, so it isn't in the video.`] : []),
-        ...(unread.length ? [`${numbers(unread)}: the line is only a caption, because it couldn't be read aloud.`] : []),
-        ...(cut.length ? [`${numbers(cut)}: the end of the line is cut off, because the clip is shorter than it.`] : []),
-        ...(wordy.length ? [`${numbers(wordy)}: the caption is long and fills much of the picture.`] : []),
-        ...(finishedSec && Math.abs(finishedSec - story.targetSec) > Math.max(5, story.targetSec * 0.35) ? [`It lasts ${Math.round(finishedSec)} s; ${story.targetSec} s were asked for.`] : []),
+        ...at("picture_missing", (shot) => !shot.keyframeAssetId && !shot.clipAssetId),
+        ...at("voice_missing", (shot) => Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId),
+        ...at("line_cut", (shot) => Boolean(shot.clipAssetId && shot.voiceSec && shot.voiceSec > (shot.clipTrim ? shot.clipTrim.endSec - shot.clipTrim.startSec : shot.clipSec ?? shot.durationSec) + CLIP_TAIL_SEC)),
+        ...at("long_caption", (shot) => shotVoiceLine(shot).length > 140),
+        ...(finishedSec && Math.abs(finishedSec - story.targetSec) > Math.max(5, story.targetSec * 0.35) ? [{ code: "length" as const, seconds: Math.round(finishedSec), asked: story.targetSec }] : []),
     ];
 }
 

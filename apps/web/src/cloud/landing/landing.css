@@ -1,22 +1,51 @@
-/* The page people see before they sign in (landing.tsx): near-black studio surfaces, amber for what you press, mint for done. */
+/* The page people see before they sign in (landing.tsx), in the app's own look (shell/theme.css): black film on a bright table. */
 .landing {
-    --ink: #070a12;
-    --ink-elevated: #0e1320;
-    --sun: #f5a642;
-    --sun-hover: #ffba5e;
-    --sun-text: #b85609;
-    --mint: #34d399;
-    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "Hiragino Mincho ProN", serif;
+    --ink: #0c0d0f;
+    --ink-elevated: #20262b;
+    --sun: var(--primary);
+    --sun-hover: color-mix(in srgb, var(--primary) 86%, var(--background));
+    --on-sun: var(--primary-foreground);
+    --sun-text: var(--link);
+    --mint: #e9edf0;
     font-size: 1rem;
     line-height: 1.6;
 }
 
-.dark .landing {
-    --sun-text: #f5b254;
+/* What lies on film: what you press is white there, in either theme. */
+.landing .on-film {
+    --sun: #fff;
+    --sun-hover: #dfe5e9;
+    --on-sun: #14181c;
+    --sun-text: #8ccbf2;
+}
+
+.landing .on-paper {
+    --sun: #14181c;
+    --sun-hover: #2a3036;
+    --on-sun: #fff;
 }
 
 .landing-display {
-    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+.landing-scene {
+    mask-image: linear-gradient(to bottom, black 75%, transparent);
+}
+
+.landing-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--ink), rgb(12 13 15 / 80%) 39%, transparent 69%);
+}
+
+@media (width < 768px) {
+    .landing-scene {
+        height: clamp(15rem, 76vw, 25rem);
+        mask-image: linear-gradient(to bottom, black 40%, transparent 84%);
+    }
+    .landing-scene::after { display: none; }
 }
 
 /* Japanese and Chinese have no spaces, so headlines would break inside words: break at punctuation, and in Japanese
@@ -30,15 +59,6 @@
     .landing :is(h1, h2, h3, dt):lang(ja) {
         word-break: auto-phrase;
     }
-}
-
-/* Faint grid behind the assistant example. */
-.landing-grid {
-    background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, black 20%, transparent 100%);
 }
 
 /* The hero reels and the example's steps rise into place. Text that says what the page is about never waits for this. */

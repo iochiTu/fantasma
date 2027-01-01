@@ -56,7 +56,7 @@
     "packName_one": "{{credits}} Fantasmai credit",
     "packName_other": "{{credits}} Fantasmai credits",
     "openBilling": "Credits balance — open billing & usage",
-    "buyAction": "Buy credits",
+    "buyAction": "Add credits",
     "tabs": {
       "buy": "Buy",
       "usage": "Usage",
@@ -137,13 +137,14 @@
     "videoWaiting": "Your video is waiting for you",
     "videoFailed": "Your video couldn't be finished",
     "videoWaits": {
-      "pictures": "Its pictures are ready to look at. Tell your assistant to go on.",
+      "pictures": "Its pictures are ready. Have a look, then let it go on.",
       "credits": "It needs more credits to go on.",
       "limit": "It reached the credit limit you agreed to.",
       "key_limit": "Your assistant's key has reached its credit limit.",
       "computer": "Open your assistant on your computer to put it together.",
       "renderer": "It can't be put together right now. Try again later."
-    }
+    },
+    "videoFinished": "Your video is ready to post"
   },
   "jobs": {
     "title": "Active jobs",
@@ -214,7 +215,7 @@
     "description": "Make finished videos on this computer: shorts, clips from long videos, and edits of your own footage.",
     "longDescription": "Say what you want in one sentence, and Claude makes the video: it looks at your files, writes down what is said, cuts, adds captions, titles and music, and checks the result. Everything runs on this computer, free, and nothing is uploaded. With a Fantasmai key it also makes new pictures, AI clips and voices, which use your Fantasmai credits.\n\nNeeds Google Chrome or Microsoft Edge.",
     "keyTitle": "Fantasmai key (optional)",
-    "keyDescription": "Only for new AI pictures, clips and voices. Create one in the Fantasmai web app: account menu, Agents & API. Leave it empty to work with your own videos for free."
+    "keyDescription": "Only for new AI pictures, clips and voices. Create one in the Fantasmai web app: Assistants. Leave it empty to work with your own videos for free."
   },
   "card": {
     "label": "Fantasmai video",
@@ -225,6 +226,7 @@
     "more_one": "{{count}} more",
     "more_other": "{{count}} more",
     "status": {
+      "writing": "Being written",
       "planned": "Plan",
       "running": "Being made",
       "waiting": "Waiting for you",
@@ -266,7 +268,7 @@
     "copy": "Copy the post text",
     "copied": "Copied",
     "selected": "Selected. Copy it with your keyboard or menu.",
-    "onComputer": "The video is on your computer. In the Fantasmai web app it is in Assets.",
+    "onComputer": "The video is on your computer. In the Fantasmai web app it is in your Library.",
     "picture": "Picture of shot {{number}}",
     "unreachable": "Fantasmai couldn't be reached.",
     "refused": "That didn't work: {{reason}}",
@@ -294,11 +296,31 @@
         "another": "I'd like another version. Ask me what should be different.",
         "animate": "Turn it into a short video clip. Tell me the price first."
       }
-    }
+    },
+    "writing": "The script is being written. The plan and its price appear here.",
+    "notWritten": "The script couldn't be written."
   },
   "chatgptDirectory": {
     "subtitle": "Videos from one sentence",
     "description": "Say what you want in your own words, and ChatGPT makes the video with Fantasmai: it writes the script, shows you the plan with its price, and then makes the pictures, AI clips, voices, captions and music. You follow it in the chat, watch the finished video there, and get a caption and hashtags to post.\n\nGood for shorts, explainers, product videos, small dramas and series, in English, Spanish, Japanese, Portuguese, Chinese and other languages. Change one shot, the look or the language afterwards, and only what changes is made again.\n\nYou need a Fantasmai account. Making media uses its credits, and nothing starts before you agree to the price."
+  },
+  "videoWarnings": {
+    "clip_failed": "a still picture: its clip couldn't be made and wasn't charged.",
+    "clip_refused": "a still picture: the safety check refused its clip.",
+    "clip_over_limit": "a still picture, to stay within the credits you agreed to.",
+    "line_too_long": "a still picture: its line is longer than the longest clip.",
+    "neighbour_picture": "shows the picture of the shot beside it: its own couldn't be made.",
+    "old_picture_kept": "keeps its old picture: the new one couldn't be made.",
+    "reworded": "the safety check refused it, so it now shows: “{{value}}”",
+    "voice_missing": "its words are only a caption: they couldn't be read aloud.",
+    "line_cut": "the end of its line is cut off.",
+    "card_missing": "The closing card is missing.",
+    "look_may_differ": "{{value}} may look a little different from shot to shot.",
+    "picture_missing": "has no picture.",
+    "long_caption": "its caption is long; check that it can be read in time.",
+    "length": "It is {{seconds}} long; you asked for {{asked}}.",
+    "shots_one": "Shot {{shots}}: {{text}}",
+    "shots_other": "Shots {{shots}}: {{text}}"
   },
   "recipeLibrary": {
     "saved": "Saved from the Recipes page",
@@ -338,5 +360,10 @@
       "title": "Cut-out meme",
       "description": "Characters cut out and put together in one room, with name tags and a “POV” line."
     }
-  }
+  },
+  "videoPhotos": {
+    "product": "The product",
+    "subject": "The one in the photos"
+  },
+  "recipeKept": "Kept from a finished video"
 }

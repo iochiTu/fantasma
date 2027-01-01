@@ -1,4 +1,9 @@
 {
   "title": "Documentación",
-  "pages": ["index", "canvas", "agents"]
+  "pages": [
+    "index",
+    "videos",
+    "agents",
+    "canvas"
+  ]
 }

@@ -7,7 +7,7 @@ import type { CAPTION_LOOKS, CaptionStyle } from "./render";
  * plan_video makes. The handle and logo become part of the story's style, so every renderer draws them (`brandMark`).
  */
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-export const BRAND_LIMITS = { handleChars: 60, closingChars: 90, closingLineChars: 60, coverTitleChars: 90, coverLineChars: 60 } as const;
+export const BRAND_LIMITS = { looks: 10, nameChars: 40, handleChars: 60, closingChars: 90, closingLineChars: 60, coverTitleChars: 90, coverLineChars: 60 } as const;
 export const DEFAULT_BRAND_COLORS = { accent: "#F59E0B", background: "#0B0B0F" } as const;
 
 export const brandSchema = z.object({
@@ -21,6 +21,15 @@ export const brandSchema = z.object({
     closing: z.object({ title: z.string(), line: z.string().optional() }).optional(),
 });
 export type Brand = z.infer<typeof brandSchema>;
+
+/** How a cover's words look: warm white with a gold label, large in the look's color (else yellow), or plain white. */
+export const COVER_THEMES = ["drama", "viral", "minimal"] as const;
+export type CoverTheme = (typeof COVER_THEMES)[number];
+
+/** One of an account's looks (`/v1/looks`, session only). The usual one is on every new video that doesn't name another. */
+export const savedLookSchema = z.object({ id: z.string(), name: z.string(), usual: z.boolean(), brand: brandSchema, logo: z.object({ url: z.string() }).optional() });
+export type SavedLookView = z.infer<typeof savedLookSchema>;
+export const looksResponseSchema = z.object({ looks: z.array(savedLookSchema) });
 
 /** How long the closing card is shown. */
 export const CLOSING_CARD_SEC = 2.5;

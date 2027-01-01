@@ -183,6 +183,7 @@ export default function CreatePage() {
 
     useEffect(() => {
         if (sessionParam || promptParam) return;
+        if (searchParams.get("type") === "image") setType("image");
         const id = createSessionId();
         setActiveSessionId(id);
         setSearchParams({ session: id }, { replace: true });

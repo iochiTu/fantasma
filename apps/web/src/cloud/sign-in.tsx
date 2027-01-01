@@ -1,7 +1,7 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import type { LibraryRecipe } from "@fantasmai/contracts";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, KeyRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, KeyRound, LoaderCircle, Mail } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trans, useTranslation } from "react-i18next";
@@ -21,7 +21,7 @@ const OAUTH_LABELS: Record<OAuthProvider, string> = { google: "Google", apple: "
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same look as the top bar's buttons (builtin-application-actions imports stores, which can't load before startup). */
-const iconButton = "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
+const iconButton = "inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
 const RESEND_AFTER_SEC = 60;
 
 /** Email sign-in with a one-time code, shown before the workbench starts. `idea` is what they typed on the landing page, `recipe` what they chose on the Recipes page. */
@@ -31,131 +31,199 @@ function SignInScreen({ invited, idea, recipe, onSignedIn, onOwnKey, onBack }: {
     const [email, setEmail] = useState("");
     const [code, setCode] = useState("");
     const [password, setPassword] = useState("");
-    const [busy, setBusy] = useState(false);
+    const [operation, setOperation] = useState<"send" | "verify" | "provider">();
+    const busy = Boolean(operation);
     const [problem, setProblem] = useState<AuthProblem>();
     const [resendAt, setResendAt] = useState(0);
     const [now, setNow] = useState(Date.now());
+    const [resent, setResent] = useState(false);
+    const [sentTo, setSentTo] = useState("");
     const lastAutoSubmitted = useRef("");
+    const field = useRef<HTMLInputElement>(null);
+    const checking = step === "code";
+    const trimmed = email.trim().toLowerCase();
+    const withPassword = !!REVIEW_EMAIL && trimmed === REVIEW_EMAIL;
+    const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const counting = waitSec > 0;
+    const resume = !checking && counting && trimmed === sentTo;
+    const title = t(checking ? "cloud.signIn.checkInbox" : withPassword ? "cloud.signIn.title" : "cloud.signIn.entry");
 
     useEffect(() => {
-        if (step !== "code") return;
+        const before = document.title;
+        document.title = `${title} · ${t("common:app.name")}`;
+        return () => { document.title = before; };
+    }, [title, t]);
+
+    useEffect(() => {
+        if (!counting) return;
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
-    }, [step]);
+    }, [counting]);
 
-    const trimmed = email.trim().toLowerCase();
-    const run = async (action: () => Promise<void>) => {
-        setBusy(true);
+    useEffect(() => {
+        if (checking || problem === "emailInvalid") field.current?.focus();
+        if (checking && problem === "codeInvalid") field.current?.select();
+    }, [checking, problem, resendAt]);
+
+    const run = async (kind: NonNullable<typeof operation>, action: () => Promise<void>) => {
+        if (busy) return;
+        setOperation(kind);
         setProblem(undefined);
+        setResent(false);
         try {
             await action();
         } catch (error) {
             setProblem(authProblem(error));
         } finally {
-            setBusy(false);
+            setOperation(undefined);
         }
     };
-    const requestCode = () => run(async () => {
-        if (!EMAIL.test(trimmed)) throw { code: "email_address_invalid" };
+    const requestCode = () => run("send", async () => {
+        if (resume) {
+            setStep("code");
+            return;
+        }
+        if (!EMAIL.test(trimmed) || field.current?.validity.typeMismatch) throw { code: "email_address_invalid" };
         await sendCode(trimmed, i18n.language);
+        setSentTo(trimmed);
+        setResent(checking);
         lastAutoSubmitted.current = "";
         setStep("code");
         setCode("");
         setResendAt(Date.now() + RESEND_AFTER_SEC * 1000);
         setNow(Date.now());
     });
-    const submitCode = (token = code) => run(async () => onSignedIn(await verifyCode(trimmed, token.trim())));
+    const submitCode = (token = code) => run("verify", async () => onSignedIn(await verifyCode(trimmed, token.trim())));
     const handleCodeChange = (raw: string) => {
         const digits = raw.replace(/\D/g, "");
+        setProblem(undefined);
+        setResent(false);
         setCode(digits);
         if (digits.length === 6 && !busy && lastAutoSubmitted.current !== digits) {
             lastAutoSubmitted.current = digits;
             void submitCode(digits);
         }
     };
-    const withPassword = !!REVIEW_EMAIL && trimmed === REVIEW_EMAIL;
-    const submitPassword = () => run(async () => onSignedIn(await signInWithPassword(trimmed, password)));
-    const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const submitPassword = () => run("verify", async () => onSignedIn(await signInWithPassword(trimmed, password)));
+    const changeEmail = () => {
+        setProblem(undefined);
+        setCode("");
+        setResent(false);
+        setStep("email");
+        requestAnimationFrame(() => field.current?.select());
+    };
 
-    return <div className="relative grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
-        <div className="relative isolate flex min-h-36 flex-col justify-end overflow-hidden bg-[#09152d] p-6 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-2xl lg:p-12">
-            <img src="/studio/sky.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[83%_center] lg:object-[76%_center]" />
-            <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#09152d] via-[#09152d]/20 to-transparent" />
-            <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight lg:gap-4 lg:text-5xl">
-                <span className="size-7 shrink-0 bg-current lg:size-12" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+    const submit = checking ? submitCode : withPassword ? submitPassword : requestCode;
+    const invalid = problem === "emailInvalid" || problem === "codeInvalid";
+    const disabled = checking ? code.length < 6 : withPassword ? !password : !trimmed;
+    const actionLabel = checking || withPassword
+        ? t(operation === "verify" ? "cloud.signIn.verifying" : "cloud.signIn.verify")
+        : t(resume ? "cloud.signIn.enter" : operation === "send" ? "cloud.signIn.sending" : "cloud.signIn.sendCode");
+    const button = "h-auto min-h-12 w-full whitespace-normal text-base";
+    return <div className="grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
+        <div className="relative isolate hidden flex-col justify-end overflow-hidden rounded-xl bg-[#0c0d0f] p-12 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:flex lg:h-[calc(100dvh-1.5rem)]">
+            <img src="/studio/sky.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[76%_center]" />
+            <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#0c0d0f] via-[#0c0d0f]/20 to-transparent" />
+            <div className="flex items-center gap-4 text-5xl font-semibold tracking-tight">
+                <span className="size-12 shrink-0 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
             </div>
-            <p className="mt-5 hidden max-w-md text-balance font-serif text-3xl leading-tight text-white/90 lg:block">{t("common:app.tagline")}</p>
+            <p className="mt-5 max-w-md text-2xl leading-snug font-medium text-balance text-white/90">{t("common:app.tagline")}</p>
         </div>
-        <div className="absolute top-3 left-3 flex items-center gap-1 rounded-xl bg-background/95 p-0.5 lg:right-3 lg:left-auto">
-            <PageControls buttonClassName={iconButton} />
-        </div>
-        <main className="mx-auto my-auto w-full max-w-md px-6 py-8 sm:px-8 lg:pt-16">
-            {onBack ? <button type="button" onClick={onBack} className="mb-6 -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded px-1 text-sm text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="size-4" aria-hidden />{t("common:actions.back")}
-            </button> : null}
-            {idea ? <div className="mb-6 border-l-2 border-primary pl-4 text-sm">
-                <p className="text-muted-foreground">{t("cloud.landing.savedIdea")}</p>
-                <p className="mt-1 line-clamp-3 text-base">{idea}</p>
-            </div> : null}
-            {recipe ? <div className="mb-6 border-l-2 border-primary pl-4 text-sm">
-                <p className="text-muted-foreground">{t("cloud.recipes.chosen")}</p>
-                <p className="mt-1 text-base">{t(`common:recipeLibrary.${recipe.id}.title`)}</p>
-            </div> : null}
-            {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
-            <h1 className="text-3xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t(withPassword ? "cloud.signIn.passwordIntro" : "cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
-            {step === "email" && oauthProviders.length ? <div className="mt-5 flex flex-col gap-2">
-                {oauthProviders.map((provider) => (
-                    <Button key={provider} type="button" variant="outline" disabled={busy} onClick={() => void run(() => signInWithOAuth(provider))}>
-                        {t("cloud.signIn.continueWith", { provider: OAUTH_LABELS[provider] })}
-                    </Button>
-                ))}
-                <div className="relative my-2 flex items-center justify-center">
-                    <span className="h-px w-full bg-border" />
-                    <span className="bg-background px-2 text-xs whitespace-nowrap text-muted-foreground">{t("cloud.signIn.orEmail")}</span>
-                    <span className="h-px w-full bg-border" />
-                </div>
-            </div> : null}
-            <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "code" ? submitCode() : withPassword ? submitPassword() : requestCode()); }}>
-                {step === "email" ? <>
-                    <Label htmlFor="cloud-email">{t("cloud.signIn.emailLabel")}</Label>
-                    <Input id="cloud-email" type="email" autoComplete="email" autoFocus value={email} placeholder={t("cloud.signIn.emailPlaceholder")}
-                        onChange={(event) => setEmail(event.target.value)} />
-                    {withPassword ? <>
-                        <Label htmlFor="cloud-password">{t("cloud.signIn.passwordLabel")}</Label>
-                        <Input id="cloud-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-                        <Button type="submit" disabled={busy || !password}>{busy ? t("cloud.signIn.verifying") : t("cloud.signIn.verify")}</Button>
-                    </> : <Button type="submit" disabled={busy || !trimmed}>{busy ? t("cloud.signIn.sending") : t("cloud.signIn.sendCode")}</Button>}
-                </> : <>
-                    <Label htmlFor="cloud-code">{t("cloud.signIn.codeLabel")}</Label>
-                    <Input id="cloud-code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} value={code} placeholder="000000"
-                        className="text-center text-lg tracking-[0.4em]" onChange={(event) => handleCodeChange(event.target.value)} />
-                    <Button type="submit" disabled={busy || code.length < 6}>{busy ? t("cloud.signIn.verifying") : t("cloud.signIn.verify")}</Button>
-                    <div className="flex items-center justify-between text-sm">
-                        <Button type="button" variant="link" className="h-auto px-0" disabled={busy || waitSec > 0} onClick={() => void requestCode()}>
-                            {waitSec ? t("cloud.signIn.resendIn", { seconds: waitSec }) : t("cloud.signIn.resend")}
-                        </Button>
-                        <Button type="button" variant="link" className="h-auto px-0" disabled={busy} onClick={() => { setStep("email"); setProblem(undefined); }}>
-                            {t("cloud.signIn.changeEmail")}
-                        </Button>
-                    </div>
+        <div className="flex min-w-0 flex-col">
+            <header className="flex items-center justify-between gap-1 px-3 py-2 lg:px-6 lg:py-3">
+                {onBack || checking ? <Button type="button" variant="ghost" className="h-11 px-2" disabled={busy} onClick={checking ? changeEmail : onBack}>
+                    <ArrowLeft aria-hidden />{t("common:actions.back")}
+                </Button> : onOwnKey ? <Button asChild variant="ghost" className="h-11 px-2">
+                    <a href="/"><ArrowLeft aria-hidden />{t("nav.home")}</a>
+                </Button> : null}
+                <span className="flex items-center gap-1.5 font-semibold tracking-tight lg:hidden">
+                    <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+                </span>
+                <div className="flex lg:ml-auto"><PageControls buttonClassName={iconButton} /></div>
+            </header>
+            <main className="mx-auto my-auto w-full max-w-[29rem] px-5 pt-4 pb-8 sm:px-8">
+                {checking && <img src="/studio/inbox.webp" alt="" className="mx-auto mb-3 size-24 sm:size-28" />}
+                <h1 className={`text-3xl leading-tight font-semibold tracking-tight text-balance ${checking ? "text-center" : ""}`}>{title}</h1>
+                {checking ? <div className="mt-2 text-center">
+                    <p className="text-muted-foreground">{t("cloud.signIn.sentTo")}</p>
+                    <p className="font-semibold [overflow-wrap:anywhere]">{trimmed}</p>
+                    <Button type="button" variant="link" className="h-auto min-h-11 underline underline-offset-4" disabled={busy} onClick={changeEmail}>{t("cloud.signIn.changeEmail")}</Button>
+                </div> : <>
+                    <p className="mt-2 text-pretty text-muted-foreground">{t(withPassword ? "cloud.signIn.passwordIntro" : "cloud.signIn.newHere")}</p>
+                    {invited && <p className="mt-4 rounded-lg bg-muted p-3 text-sm">{t("common:referral.invitedNote")}</p>}
+                    {(idea || recipe) && <div className="mt-4 rounded-lg border bg-card px-4 py-3 text-sm">
+                        <p className="font-medium text-muted-foreground">{t(idea ? "cloud.landing.savedIdea" : "cloud.recipes.chosen")}</p>
+                        <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere]">{idea || (recipe && t(`common:recipeLibrary.${recipe.id}.title`))}</p>
+                    </div>}
                 </>}
-                {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem === "codeInvalid" && withPassword && step === "email" ? "passwordInvalid" : problem}`)}</p> : null}
-            </form>
-            <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                <Trans t={t} i18nKey="cloud.signIn.agreement" components={{
-                    terms: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer" />,
-                    privacy: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("privacy", i18n.language)} target="_blank" rel="noreferrer" />,
-                }} />
-            </p>
-            {onOwnKey ? <div className="mt-6 border-t border-border pt-5">
-                <Button type="button" variant="outline" className="h-auto min-h-10 w-full whitespace-normal" disabled={busy} onClick={onOwnKey}>
-                    <KeyRound className="size-4" aria-hidden />{t("cloud.ownKey.useOwnKeys")}
-                </Button>
-                <p className="mt-2 text-xs text-muted-foreground">{t("cloud.ownKey.signInHint")}</p>
-            </div> : null}
-        </main>
+                <form className="mt-5 flex flex-col gap-3" noValidate onSubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
+                    {checking ? <>
+                        <Label htmlFor="cloud-code">{t("cloud.signIn.codeLabel")}</Label>
+                        <Input key="code" ref={field} id="cloud-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} readOnly={busy}
+                            aria-invalid={invalid} aria-describedby={problem ? "sign-in-error" : "code-help"}
+                            className="h-14 bg-card text-center text-2xl font-semibold tracking-[0.32em] tabular-nums md:text-2xl"
+                            onChange={(event) => handleCodeChange(event.target.value)} />
+                        {resent && <p role="status" className="text-sm">{t("cloud.signIn.resent")}</p>}
+                    </> : <>
+                        <Label htmlFor="cloud-email">{t("cloud.signIn.emailLabel")}</Label>
+                        <Input key="email" ref={field} id="cloud-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                            className="h-12 bg-card md:text-base" value={email} readOnly={busy} placeholder={t("cloud.signIn.emailPlaceholder")}
+                            aria-invalid={problem === "emailInvalid"} aria-describedby={problem === "emailInvalid" ? "sign-in-error" : withPassword ? undefined : "email-help"}
+                            onChange={(event) => { setEmail(event.target.value); setPassword(""); setProblem(undefined); }} />
+                        {withPassword ? <>
+                            <Label htmlFor="cloud-password">{t("cloud.signIn.passwordLabel")}</Label>
+                            <Input id="cloud-password" type="password" autoComplete="current-password" className="h-12 bg-card md:text-base" value={password} readOnly={busy}
+                                aria-invalid={problem === "codeInvalid"} aria-describedby={problem ? "sign-in-error" : undefined}
+                                onChange={(event) => { setPassword(event.target.value); setProblem(undefined); }} />
+                        </> : <p id="email-help" className="text-sm text-muted-foreground">{t(resume ? "cloud.signIn.sentAlready" : "cloud.signIn.intro")}</p>}
+                    </>}
+                    {problem && <p id="sign-in-error" role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem === "codeInvalid" && withPassword ? "passwordInvalid" : problem}`)}</p>}
+                    <Button type="submit" disabled={busy || disabled} className={button}>
+                        {operation === "verify" || (operation === "send" && !checking) ? <LoaderCircle className="animate-spin" aria-hidden /> : !checking && !withPassword ? <Mail aria-hidden /> : null}
+                        {actionLabel}
+                    </Button>
+                </form>
+                {checking ? <div className="mt-5 text-center text-sm">
+                    <p id="code-help" className="text-pretty text-muted-foreground">{t("cloud.signIn.noCode")}</p>
+                    <Button type="button" variant="link" className="h-auto min-h-11 whitespace-normal underline underline-offset-4 disabled:text-muted-foreground disabled:no-underline disabled:opacity-100"
+                        disabled={busy || waitSec > 0} onClick={() => void requestCode()}>
+                        {operation === "send" ? t("cloud.signIn.sending") : waitSec ? t("cloud.signIn.resendIn", { seconds: waitSec }) : t("cloud.signIn.resend")}
+                    </Button>
+                </div> : <>
+                    {oauthProviders.length > 0 && <div className="mt-4 grid gap-2">
+                        <div className="mb-2 flex items-center gap-3 text-sm text-muted-foreground">
+                            <span className="h-px flex-1 bg-border" />{t("cloud.signIn.or")}<span className="h-px flex-1 bg-border" />
+                        </div>
+                        {oauthProviders.map((provider) => (
+                            <Button key={provider} type="button" variant="outline" className={button} disabled={busy} onClick={() => void run("provider", () => signInWithOAuth(provider))}>
+                                {t("cloud.signIn.continueWith", { provider: OAUTH_LABELS[provider] })}
+                            </Button>
+                        ))}
+                    </div>}
+                    <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+                        <Trans t={t} i18nKey="cloud.signIn.agreement" components={{
+                            terms: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer" />,
+                            privacy: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("privacy", i18n.language)} target="_blank" rel="noreferrer" />,
+                        }} />
+                    </p>
+                    <details className="group mt-4 border-t text-sm">
+                        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 font-medium">
+                            {t("cloud.signIn.storage")}<ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
+                        </summary>
+                        <p className="pb-3 leading-relaxed text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
+                    </details>
+                    {onOwnKey && <details className="group border-t text-sm">
+                        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 font-medium">
+                            {t("cloud.shell.advanced")}<ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
+                        </summary>
+                        <p className="mb-3 text-muted-foreground">{t("cloud.ownKey.signInHint")}</p>
+                        <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal" disabled={busy} onClick={onOwnKey}>
+                            <KeyRound aria-hidden />{t("cloud.ownKey.useOwnKeys")}
+                        </Button>
+                    </details>}
+                </>}
+            </main>
+        </div>
     </div>;
 }
 
@@ -180,15 +248,16 @@ function PagesThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; 
         history.pushState(signingIn ? { [SIGN_IN_ENTRY]: true } : null, "", path);
         setAt({ path: location.pathname, signingIn });
     };
-    const signIn = ({ idea = "", recipe, path = location.href }: { idea?: string; recipe?: LibraryRecipe; path?: string } = {}) => {
-        setPendingIdea(idea);
+    const signIn = ({ idea, recipe, path = location.href }: { idea?: string; recipe?: LibraryRecipe; path?: string } = {}) => {
+        // Signing in from Recipes must leave the landing draft intact if the visitor goes back.
+        if (idea !== undefined) setPendingIdea(idea);
         setPendingRecipe(recipe?.id);
         go(path, true);
     };
-    if (at.signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
+    if (at.signingIn) return <SignInScreen invited={invited} idea={at.path === "/" ? pendingIdea() : undefined} recipe={pendingRecipe()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
     const recipes = recipesPage(at.path);
     if (recipes) return <PublicRecipes recipe={recipes.recipe} go={go} onSignIn={signIn} />;
-    return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} onSignIn={() => signIn()} go={go}
+    return <LandingPage invited={invited} onStart={(idea) => signIn({ idea })} go={go}
         onOwnKey={onOwnKey ? (idea) => { setPendingIdea(idea); onOwnKey(); } : undefined} />;
 }
 

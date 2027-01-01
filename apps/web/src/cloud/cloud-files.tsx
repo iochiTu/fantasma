@@ -1,10 +1,10 @@
 import { assetListSchema, storageSize, storageStatusSchema, type Asset, type StorageStatus } from "@fantasmai/contracts";
 import { formatDate, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
-import { AudioLines, Image as ImageIcon, Loader2, Trash2, Video } from "lucide-react";
+import { AudioLines, HardDrive, Image as ImageIcon, Loader2, Trash2, Video } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { i18n, t as translate } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -12,7 +12,7 @@ import { cloudFetch, cloudJson } from "./api";
 import { isOwnKeyMode } from "./mode";
 
 /**
- * Account menu → Cloud storage: how much the account keeps on the server, what that costs (storage.ts in contracts) and
+ * Library → In my account: how much the account keeps on the server, what that costs (storage.ts in contracts) and
  * its files, to delete the ones no longer wanted. The web's own work isn't here: it stays in the browser.
  */
 
@@ -75,7 +75,8 @@ function StorageSummary({ storage }: { storage: StorageStatus }) {
     </div>;
 }
 
-export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** The account's files, to look through and delete: Library → In my account (shell/library.tsx). */
+export function CloudFiles() {
     const { t } = useTranslation(["workbench", "common"]);
     const storage = useStorageStatus();
     const [assets, setAssets] = useState<Asset[]>();
@@ -96,13 +97,9 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
             .finally(() => setLoading(false));
     }, []);
     useEffect(() => {
-        if (!open) return;
-        setAssets(undefined);
-        setSelected(new Set());
-        setConfirming(false);
         void refreshStorage();
         load(null);
-    }, [open, load]);
+    }, [load]);
 
     const chosen = (assets ?? []).filter((asset) => selected.has(asset.id));
     const toggle = (id: string) => {
@@ -131,33 +128,36 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
         if (left) toast.error(t("cloud.files.failed", { count: left, reason: problem }), workbenchMessageOptions.error);
     };
 
-    return <Dialog open={open} onOpenChange={(next) => { if (!deleting) onOpenChange(next); }}>
-        <DialogContent className="workbench-dialog flex max-h-[85vh] flex-col sm:max-w-2xl">
-            <DialogHeader>
-                <DialogTitle>{t("common:storage.title")}</DialogTitle>
-                <DialogDescription>{t("common:storage.what")}</DialogDescription>
-            </DialogHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+    return <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
+            <div className="flex flex-col gap-3">
                 {storage ? <StorageSummary storage={storage} /> : null}
                 {failed && !assets ? <div className="flex flex-col items-start gap-2">
                     <p role="alert" className="text-sm text-destructive">{t("cloud.files.load")}</p>
                     <Button type="button" size="sm" variant="outline" onClick={() => load(null)}>{t("common:actions.retry")}</Button>
                 </div> : !assets ? <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{t("common:status.loading")}</p>
-                    : !assets.length && !cursor ? <p className="py-6 text-center text-sm text-muted-foreground">{t("cloud.files.empty")}</p>
-                        : <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    : !assets.length && !cursor ? <div className="grid justify-items-center gap-3 py-5 text-center">
+                        <img src="/studio/first-file.webp" alt="" width={480} height={360} className="w-36 sm:w-44" />
+                        <h2 className="text-xl font-bold">{t("cloud.files.empty")}</h2>
+                        <p className="max-w-md text-muted-foreground">{t("cloud.files.findLocal")}</p>
+                        <Button asChild variant="outline" className="min-h-11"><Link to="/assets" replace><HardDrive aria-hidden />{t("cloud.library.here")}</Link></Button>
+                    </div>
+                        : <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                             {assets.map((asset) => {
                                 const Icon = asset.kind === "video" ? Video : asset.kind === "audio" ? AudioLines : ImageIcon;
-                                const name = asset.prompt || t(`assetSources.untitled.${asset.kind}`);
-                                return <li key={asset.id}>
-                                    <label className={`flex cursor-pointer flex-col gap-1.5 rounded-lg border p-2 ${selected.has(asset.id) ? "border-primary bg-accent" : "border-border"}`}>
+                                const name = asset.prompt || t(`assets.kindFilter.${asset.kind}`);
+                                return <li key={asset.id} className={`relative min-w-0 rounded-lg border ${selected.has(asset.id) ? "border-primary bg-accent" : "border-border bg-card hover:border-primary"}`}>
+                                    <Link className="flex flex-col gap-1.5 rounded-lg p-2" to={`/made/${encodeURIComponent(asset.id)}`} state={{ fromLibrary: true }}>
                                         <span className="relative flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
-                                            {asset.thumbnailUrl || asset.kind === "image" ? <img src={asset.thumbnailUrl ?? asset.url} alt="" className="size-full object-cover" draggable={false}
-                                                onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /> : <Icon className="size-5" aria-hidden />}
-                                            <input type="checkbox" className="absolute top-1.5 left-1.5 size-4 cursor-pointer accent-primary" checked={selected.has(asset.id)} disabled={deleting}
-                                                aria-label={t("cloud.files.select", { name })} onChange={() => toggle(asset.id)} />
+                                            <span className="flex flex-col items-center gap-1 text-sm"><Icon className="size-5" aria-hidden />{t("assets.view")}</span>
+                                            {asset.thumbnailUrl ? <img src={asset.thumbnailUrl} alt="" className="absolute inset-0 size-full object-cover" draggable={false}
+                                                onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /> : null}
                                         </span>
-                                        <span className="truncate text-xs" title={name}>{name}</span>
+                                        <span className="truncate text-sm font-medium" title={name}>{name}</span>
                                         <span className="text-xs text-muted-foreground">{sizeText(asset.bytes)} · {formatDate(i18n.language, asset.createdAt)}</span>
+                                    </Link>
+                                    <label className="absolute left-0 top-0 grid size-11 cursor-pointer place-items-center">
+                                        <input type="checkbox" className="size-5 cursor-pointer accent-primary" checked={selected.has(asset.id)} disabled={deleting}
+                                            aria-label={t("cloud.files.select", { name })} onChange={() => toggle(asset.id)} />
                                     </label>
                                 </li>;
                             })}
@@ -167,19 +167,18 @@ export function CloudFilesDialog({ open, onOpenChange }: { open: boolean; onOpen
                 </Button> : null}
                 {assets && failed ? <p role="alert" className="text-sm text-destructive">{t("cloud.files.load")}</p> : null}
             </div>
-            {chosen.length ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            {chosen.length ? <div className="flex flex-wrap items-center justify-between gap-2 sticky bottom-0 border-t border-border bg-background py-3">
                 <p className="min-w-0 flex-1 basis-60 text-sm" aria-live="polite">
                     {confirming ? t("cloud.files.confirm", { count: chosen.length })
                         : t("cloud.files.selected", { count: chosen.length, size: sizeText(chosen.reduce((sum, asset) => sum + asset.bytes, 0)) })}
                 </p>
-                <div className="flex gap-2">
-                    {confirming ? <Button type="button" size="sm" variant="outline" disabled={deleting} onClick={() => setConfirming(false)}>{t("common:actions.cancel")}</Button> : null}
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={deleting} onClick={() => confirming ? setConfirming(false) : setSelected(new Set())}>{t(confirming ? "common:actions.cancel" : "assets.deselectAll")}</Button>
                     <Button type="button" size="sm" variant="destructive" disabled={deleting} onClick={() => confirming ? void remove() : setConfirming(true)}>
                         {deleting ? <Loader2 className="animate-spin" aria-hidden /> : <Trash2 aria-hidden />}
                         {deleting ? t("common:actions.deleting") : confirming ? t("common:actions.confirmDelete") : t("cloud.files.delete")}
                     </Button>
                 </div>
             </div> : null}
-        </DialogContent>
-    </Dialog>;
+    </div>;
 }

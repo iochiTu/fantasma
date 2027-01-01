@@ -1,4 +1,5 @@
 import path from "node:path";
+import { keysMatch, type WebPushKeys } from "./web-push";
 
 export type AuthConfig =
     | { mode: "dev" }
@@ -33,6 +34,11 @@ export type ApiConfig = {
     maxActiveTextPerUser: number;
     /** Browser origins allowed to call the API. Empty: any http://localhost or 127.0.0.1 port (development). */
     corsOrigins: string[];
+    /**
+     * VIDEO_PHOTOS=1 offers "Add photos" in the web's box; on in development. Off in production until it was tried with real products:
+     * AI redraws what is on the photos, and a seller's product has to look right (REDESIGN_PLAN.md, "Risks").
+     */
+    videoPhotos: boolean;
     /** The web app's address, for links assistants give their user. */
     webUrl: string;
     /** OPENAI_APPS_CHALLENGE: the token OpenAI asks this address to show before it lists the plugin in ChatGPT (deploy/fly/README.md). */
@@ -59,6 +65,8 @@ export type ApiConfig = {
     };
     /** EXPO_ACCESS_TOKEN: needed to send push notifications only if the EAS project turns on enhanced push security. */
     expoAccessToken?: string;
+    /** WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY and WEB_PUSH_SUBJECT: tells browsers when a video is finished (web-push.ts). Unset: the web app doesn't offer it. */
+    webPush?: WebPushKeys;
     /**
      * ADMINS: accounts that are always admins of the admin portal, by email (lowercased) or by sign-in id
      * (`dev:<id>` with the development sign-in). Others become staff when an admin gives them a role.
@@ -156,6 +164,14 @@ function storageBilling(env: NodeJS.ProcessEnv): ApiConfig["storageBilling"] {
     return { startsAt: creditsPerGbMonth > 0 ? startsAt : null, creditsPerGbMonth, freeBytes: int(env.STORAGE_FREE_MB, 2048) * 1024 * 1024 };
 }
 
+function webPush(env: NodeJS.ProcessEnv): { webPush?: WebPushKeys } {
+    const publicKey = env.WEB_PUSH_PUBLIC_KEY?.trim(), privateKey = env.WEB_PUSH_PRIVATE_KEY?.trim(), subject = env.WEB_PUSH_SUBJECT?.trim();
+    if (!publicKey && !privateKey) return {};
+    if (!publicKey || !privateKey || !keysMatch({ publicKey, privateKey })) throw new Error("[api] WEB_PUSH_PUBLIC_KEY and WEB_PUSH_PRIVATE_KEY don't belong together: make a pair with pnpm --filter @fantasmai/api web-push-keys.");
+    if (!subject || !/^(mailto:|https:\/\/)/.test(subject)) throw new Error("[api] Set WEB_PUSH_SUBJECT to an address push services can write to: mailto:… or https://…");
+    return { webPush: { publicKey, privateKey, subject } };
+}
+
 function social(env: NodeJS.ProcessEnv, production: boolean): ApiConfig["social"] {
     const pair = (id: string, secret: string) => {
         if (Boolean(env[id]) !== Boolean(env[secret])) throw new Error(`[api] Set both ${id} and ${secret}, or neither.`);
@@ -218,6 +234,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins,
+        videoPhotos: env.VIDEO_PHOTOS ? env.VIDEO_PHOTOS !== "0" : !production,
         webUrl: (env.WEB_URL || corsOrigins[0] || "http://localhost:3100").replace(/\/+$/, ""),
         ...(env.OPENAI_APPS_CHALLENGE?.trim() ? { openAiChallenge: env.OPENAI_APPS_CHALLENGE.trim() } : {}),
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
@@ -232,6 +249,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
             maxSsePerUser: int(env.MAX_SSE_PER_USER, 5),
         },
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
+        ...webPush(env),
         admins: parseAdmins(env.ADMINS),
         spendAlerts: { ratio: decimal(env.SPEND_ALERT_RATIO, 3), minimumMicrousd: Math.round(decimal(env.SPEND_ALERT_MIN_USD, 25) * 1_000_000) },
         fileCleanup: {
@@ -268,6 +286,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveJobsPerUser: 4,
         maxActiveTextPerUser: 4,
         corsOrigins: [],
+        videoPhotos: true,
         webUrl: "http://localhost:3100",
         syncQuotaBytes: 10 * 1024 * 1024,
         assetQuotaBytes: 50 * 1024 * 1024,

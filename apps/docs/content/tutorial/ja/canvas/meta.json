@@ -1,5 +1,16 @@
 {
-  "title": "無限キャンバス",
+  "title": "自分で作る：キャンバス",
   "defaultOpen": true,
-  "pages": ["getting-started", "navigation", "nodes", "generate", "references", "media-tools", "assistant", "library-and-saving", "shortcuts", "workflows"]
+  "pages": [
+    "getting-started",
+    "navigation",
+    "nodes",
+    "generate",
+    "references",
+    "media-tools",
+    "assistant",
+    "library-and-saving",
+    "shortcuts",
+    "workflows"
+  ]
 }

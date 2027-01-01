@@ -37,7 +37,7 @@ export type NotOpen = { status: "not_open"; reason: "switched_off" | "closed" | 
 export type AppReply = NotOpen | { status: "unanswered"; next: string } | { status: "answered"; origin?: string; result: Record<string, unknown>; picture?: AppAnswer["picture"] };
 
 const NOT_OPEN_TEXT: Record<NotOpen["reason"], string> = {
-    switched_off: "Nothing was done. The user hasn't let assistants use their browser yet. Give them the link: it opens Agents & API in the web app, where they turn on \"Let my assistants use this browser\". Then repeat this call.",
+    switched_off: "Nothing was done. The user hasn't let assistants use their browser yet. Give them the link: it opens Assistants in the web app, where they turn on \"Work on my projects here\". Then repeat this call.",
     closed: "Nothing was done. The web app isn't open in their browser. Give them the link and repeat this call once they have opened it; the tab only has to stay open.",
     paused: "Nothing was done. The user pressed Stop in the web app. Don't try again by yourself: ask what they want, and tell them \"Continue\" in the bar at the bottom of the web app lets you go on.",
     asleep: "Nothing was done. The web app's tab didn't answer; the browser may have put it to sleep. Ask the user to click that tab (or open the link), then repeat this call.",

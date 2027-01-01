@@ -26,7 +26,7 @@ export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asse
         modelId: row.modelId,
         jobId: row.jobId,
         parentAssetIds: row.parentAssetIds,
-        ...(row.apiKeyId && (row.source === "generated" || row.kind === "video") ? { agentMade: true as const } : {}),
+        ...((row.apiKeyId || row.forAgent) && (row.source === "generated" || row.kind === "video") ? { agentMade: true as const } : {}),
         createdAt: row.createdAt,
     };
 }
@@ -103,6 +103,7 @@ export async function jobsToContract(store: Store, jobs: JobRow[], sign: Signer)
             parentAssetIds: job.parentAssetIds,
             render: job.kind === "render" ? { on: job.provider === BROWSER_RENDER_PROVIDER ? "device" as const : "server" as const } : undefined,
             errorCode: job.errorCode,
+            ...(job.productionId ? { videoId: job.productionId } : {}),
             createdAt: job.createdAt,
             updatedAt: job.updatedAt,
             finishedAt: job.finishedAt,

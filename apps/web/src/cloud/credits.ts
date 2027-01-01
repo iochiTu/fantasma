@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { cloudJson } from "./api";
 import { isOwnKeyMode } from "./mode";
 
-let balance: CreditBalance | undefined;
+let status: { balance?: CreditBalance; failed: boolean } = { failed: false };
 const listeners = new Set<() => void>();
 let loading: Promise<CreditBalance | undefined> | null = null;
 
@@ -12,21 +12,26 @@ export function refreshCredits(): Promise<CreditBalance | undefined> {
     if (isOwnKeyMode()) return Promise.resolve(undefined);
     loading ??= (async () => {
         try {
-            balance = (await cloudJson("/v1/credits?limit=1", creditsResponseSchema)).credits;
-            listeners.forEach((listener) => listener());
+            status = { balance: (await cloudJson("/v1/credits?limit=1", creditsResponseSchema)).credits, failed: false };
         } catch (error) {
+            status = { ...status, failed: true };
             console.warn("[cloud] credits unavailable", error);
         } finally {
             loading = null;
+            listeners.forEach((listener) => listener());
         }
-        return balance;
+        return status.balance;
     })();
     return loading;
 }
 
-export function useCredits(): CreditBalance | undefined {
+export function useCreditStatus() {
     return useSyncExternalStore((listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
-    }, () => balance);
+    }, () => status);
+}
+
+export function useCredits(): CreditBalance | undefined {
+    return useCreditStatus().balance;
 }

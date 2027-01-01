@@ -1,4 +1,5 @@
 import { deleteAccountResponseSchema } from "@fantasmai/contracts";
+import { useDialogReturnFocus } from "@workbench/hooks/use-dialog-return-focus";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -15,6 +16,7 @@ const GONE = ["files", "work", "credits", "keys"] as const;
  */
 export function DeleteAccountDialog({ open, onOpenChange, email, onDeleted }: { open: boolean; onOpenChange: (open: boolean) => void; email: string; onDeleted: () => Promise<void> }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
+    const returnFocus = useDialogReturnFocus();
     const [typed, setTyped] = useState("");
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string>();
@@ -32,8 +34,14 @@ export function DeleteAccountDialog({ open, onOpenChange, email, onDeleted }: { 
         }
     }
 
-    return <Dialog open={open} onOpenChange={(next) => { if (!busy) { onOpenChange(next); setTyped(""); setProblem(undefined); } }}>
-        <DialogContent className="workbench-dialog sm:max-w-md">
+    const close = () => {
+        if (busy) return;
+        setTyped("");
+        setProblem(undefined);
+        onOpenChange(false);
+    };
+    return <Dialog open={open} onOpenChange={close}>
+        <DialogContent {...returnFocus} className="workbench-dialog max-h-[calc(100dvh-2rem)] overflow-y-auto [overflow-wrap:anywhere] max-sm:p-4 sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>{t("cloud.deleteAccount.title")}</DialogTitle>
                 <DialogDescription>{t("cloud.deleteAccount.goneTitle")}</DialogDescription>
@@ -47,8 +55,8 @@ export function DeleteAccountDialog({ open, onOpenChange, email, onDeleted }: { 
                 <Input id="cloud-delete-account-email" type="email" autoComplete="off" spellCheck={false} value={typed} placeholder={email}
                     onChange={(event) => setTyped(event.target.value)} disabled={busy} />
                 {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
-                <DialogFooter>
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t("common:actions.cancel")}</Button>
+                <DialogFooter className="gap-2 pt-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
+                    <Button type="button" variant="outline" disabled={busy} onClick={close}>{t("common:actions.cancel")}</Button>
                     <Button type="submit" variant="destructive" disabled={!confirmed || busy}>{busy ? t("cloud.deleteAccount.deleting") : t("cloud.deleteAccount.delete")}</Button>
                 </DialogFooter>
             </form>

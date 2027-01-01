@@ -1,5 +1,16 @@
 {
-  "title": "Lienzo infinito",
+  "title": "A mano: el lienzo",
   "defaultOpen": true,
-  "pages": ["getting-started", "navigation", "nodes", "generate", "references", "media-tools", "assistant", "library-and-saving", "shortcuts", "workflows"]
+  "pages": [
+    "getting-started",
+    "navigation",
+    "nodes",
+    "generate",
+    "references",
+    "media-tools",
+    "assistant",
+    "library-and-saving",
+    "shortcuts",
+    "workflows"
+  ]
 }

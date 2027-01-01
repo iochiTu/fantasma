@@ -1,0 +1,37 @@
+/*
+ * The look of the whole app (REDESIGN_PLAN.md, "The look"): black film on a bright, nearly empty table. It only gives the workbench's own variables other
+ * values; ":root:root" wins over its style sheet, which loads later, and a palette chosen in Settings (set on the element) still wins over this.
+ */
+:root:root {
+    --background: #eef2f4; --foreground: #14181c;
+    --card: #fff; --card-foreground: #14181c;
+    --popover: #fff; --popover-foreground: #14181c;
+    --primary: #14181c; --primary-foreground: #fff;
+    --secondary: #e2e8ec; --secondary-foreground: #14181c;
+    --muted: #e2e8ec; --muted-foreground: #4e5a64;
+    --accent: #e2e8ec; --accent-foreground: #14181c;
+    --destructive: #a8321f;
+    --border: #c9d2d8; --input: #76838d; --ring: #0b5c8a;
+    --sidebar: #fff; --sidebar-foreground: #14181c; --sidebar-accent: #e2e8ec; --sidebar-accent-foreground: #14181c; --sidebar-border: #c9d2d8;
+    --radius: 0.375rem;
+    --workbench-elevated-text: #14181c;
+    --film: #0c0d0f; --film-text: #e9edf0; --film-quiet: #a3adb5; --frame-empty: #2a3036; --needs-you: #ffcb1f; --link: #0b5c8a;
+    --font-sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+:root:root.dark {
+    --background: #171b1f; --foreground: #edf1f3;
+    --card: #20262b; --card-foreground: #edf1f3;
+    --popover: #20262b; --popover-foreground: #edf1f3;
+    --primary: #edf1f3; --primary-foreground: #171b1f;
+    --secondary: #2a3137; --secondary-foreground: #edf1f3;
+    --muted: #2a3137; --muted-foreground: #a7b2ba;
+    --accent: #2a3137; --accent-foreground: #edf1f3;
+    --destructive: #ff9a85;
+    --border: #343c43; --input: #7c8992; --ring: #8ccbf2;
+    --sidebar: #20262b; --sidebar-foreground: #edf1f3; --sidebar-accent: #2a3137; --sidebar-accent-foreground: #edf1f3; --sidebar-border: #343c43;
+    --workbench-elevated-panel: #20262b; --workbench-elevated-text: #edf1f3;
+    --film: #060708; --link: #8ccbf2;
+}
+
+html:root { font-family: var(--font-sans); }

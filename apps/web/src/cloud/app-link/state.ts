@@ -2,7 +2,7 @@ import type { AppCommandTool } from "@fantasmai/contracts";
 import { useSyncExternalStore } from "react";
 
 /**
- * "Let my assistants use this browser": off until the user turns it on, per browser and account; whether they pressed Stop; and what
+ * "Work on my projects here": off until the user turns it on, per browser and account; whether they pressed Stop; and what
  * the bar shows of what an assistant does (bar.tsx). Apart from index.ts, so screens can show it without loading the canvas.
  */
 

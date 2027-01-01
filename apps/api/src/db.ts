@@ -957,4 +957,47 @@ export const MIGRATIONS = [
     ALTER TABLE video_recipes ADD COLUMN library_id TEXT;
     CREATE UNIQUE INDEX video_recipes_library ON video_recipes(user_id, library_id);
     `,
+    `
+    -- Videos asked for in the web app too (videos.ts). A script our text model writes is followed like the rest of the work: status 'writing'.
+    -- IF NOT EXISTS, and the two lines on recipes: a development database may have had this one before the one above.
+    ALTER TABLE video_recipes ADD COLUMN IF NOT EXISTS library_id TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS video_recipes_library ON video_recipes(user_id, library_id);
+    -- request_key: the client's name for one request, so that asking again after a lost answer finds the same video. made_by_key_id: the key
+    -- or app that asked for it, for good; api_key_id is who pays now. marks: what the user noted, such as where it was posted.
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS request_key TEXT;
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS made_by_key_id TEXT;
+    ALTER TABLE productions ADD COLUMN IF NOT EXISTS marks JSONB NOT NULL DEFAULT '{}';
+    UPDATE productions SET made_by_key_id = api_key_id;
+    CREATE UNIQUE INDEX IF NOT EXISTS productions_request ON productions(user_id, request_key) WHERE request_key IS NOT NULL;
+    DROP INDEX IF EXISTS productions_running;
+    CREATE INDEX productions_running ON productions(updated_at) WHERE status IN ('running', 'writing');
+    `,
+    `
+    -- Another version of a video shows the pictures, lines and clips of the first one: their takes, noted again for its own shots.
+    -- copied: made and charged for the other story, so it isn't what this one cost.
+    ALTER TABLE story_takes ADD COLUMN copied BOOLEAN NOT NULL DEFAULT false;
+    `,
+    `
+    -- An account may have several looks, one for each channel or shop. The one it had is its usual one, on every new video.
+    ALTER TABLE brands ADD COLUMN id TEXT;
+    UPDATE brands SET id = 'look_' || md5(user_id);
+    ALTER TABLE brands ALTER COLUMN id SET NOT NULL;
+    ALTER TABLE brands ADD COLUMN name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE brands ADD COLUMN usual BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE brands DROP CONSTRAINT brands_pkey;
+    ALTER TABLE brands ADD PRIMARY KEY (id);
+    CREATE INDEX brands_user ON brands(user_id);
+    CREATE UNIQUE INDEX brands_usual ON brands(user_id) WHERE usual;
+    -- Browsers that want to be told when a video is finished (web-push.ts): where to send it and the keys only that browser can open it with.
+    CREATE TABLE web_push_browsers (
+        endpoint TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX web_push_browsers_user ON web_push_browsers(user_id);
+    ALTER TABLE web_push_browsers ENABLE ROW LEVEL SECURITY;
+    `,
 ];

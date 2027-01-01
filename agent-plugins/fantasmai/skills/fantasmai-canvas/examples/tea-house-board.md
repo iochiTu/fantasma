@@ -56,4 +56,4 @@ Then wait again, and look at the whole board with `view_app_project`.
 
 **If the app isn't open**, the first call says so and brings a link. Then the first message is:
 
-> I'll put it on your canvas while you watch. Open this link and turn on "Let my assistants use this browser": [link]. It will be six pictures for 48 credits. Shall I?
+> I'll put it on your canvas while you watch. Open this link and turn on "Work on my projects here": [link]. It will be six pictures for 48 credits. Shall I?

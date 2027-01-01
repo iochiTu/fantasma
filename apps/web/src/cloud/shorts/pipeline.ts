@@ -1101,7 +1101,8 @@ export function shortPlayback(project: ShortProject) {
         audioCues.push({ assetId, atSec, volume });
     }
     const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
-    return { readyShots, clips, clipAudio, captions, audioCues, voices, timeline };
+    const canRenderOnServer = readyShots.every((shot, index) => shot.serverAssetId && (!clips[index]!.voiceAssetId || shot.voiceServerAssetId));
+    return { readyShots, clips, clipAudio, captions, audioCues, voices, timeline, canRenderOnServer };
 }
 
 export async function renderProjectVideo(
@@ -1257,9 +1258,7 @@ export async function renderProjectVideo(
     }
 
     // Browser cannot encode H.264/AAC here: fall back to Cloud MCP server render when server assets are available.
-    const allHaveServerVisuals = readyShots.every((shot) => Boolean(shot.serverAssetId));
-    const allHaveServerVoices = readyShots.every((shot, index) => !clips[index]!.voiceAssetId || Boolean(shot.voiceServerAssetId));
-    if (ownKey || !allHaveServerVisuals || !allHaveServerVoices) {
+    if (ownKey || !playback.canRenderOnServer) {
         throw new BrowserRenderUnsupportedError();
     }
 

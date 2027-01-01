@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
     BUILTIN_BGM_IDS, CAPTION_LOOKS, PRODUCTION_DEFAULTS, PRODUCTION_KINDS, STORY_LIMITS, chooseClips, clipOrder, clipSecondsFor, clipsToMake, finishedWarnings, naturalShotSeconds,
-    picturesToMake, productionOffers, productionPrice, scriptWarnings, sheetsWorthMaking, spokenSeconds, storySchema, styleBibleSchema,
+    picturesToMake, productionOffers, productionPrice, scriptWarnings, sheetsWorthMaking, spokenSeconds, storySchema, styleBibleSchema, warningLines,
     type ModelCatalogEntry, type Shot, type Story,
 } from "../src/index.ts";
 
@@ -76,7 +76,7 @@ test("weak scripts and finished videos with faults are named", () => {
     assert.match(found, /opening is slow.*Shot 3: the line takes more than 15 s.*Shot 2: narrator and dialogue/);
     assert.deepEqual(scriptWarnings(story(["a", "b", "c", "d", "e"].map((id) => shot(id))), { ...plan(), clipShotIds: [] }, models), []);
     assert.match(scriptWarnings(story([shot("a")]), { ...plan(), clipShotIds: [] }, models).join(" "), /about 4 s, not the 20 s/);
-    const done = finishedWarnings(story([shot("a"), shot("b", { keyframeAssetId: "a_1", voiceAssetId: "a_2", clipAssetId: "a_3", clipSec: 4, voiceSec: 6 }), shot("c", { keyframeAssetId: "a_1" })]), 40).join(" ");
+    const done = warningLines(finishedWarnings(story([shot("a"), shot("b", { keyframeAssetId: "a_1", voiceAssetId: "a_2", clipAssetId: "a_3", clipSec: 4, voiceSec: 6 }), shot("c", { keyframeAssetId: "a_1" })]), 40)).join(" ");
     assert.match(done, /Shot 1: no picture.*Shots 1 and 3: the line is only a caption.*Shot 2: the end of the line is cut off.*lasts 40 s; 20 s/);
 });
 

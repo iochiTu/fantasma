@@ -296,7 +296,7 @@ export function openApiDocument(baseUrl: string) {
                 `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. renderOn works as in startRender.`, [storyIdParam], "StoryRenderRequest"),
         },
         components: {
-            securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "A Fantasmai API key (fm_…), made in the web app: account menu → Agents & API." } },
+            securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "A Fantasmai API key (fm_…), made in the web app: Assistants." } },
             schemas: {
                 ...Object.fromEntries(Object.entries(ZOD_COMPONENTS).map(([name, zod]) => [name, schema(zod, name)])),
                 StoryTake: {

@@ -98,7 +98,7 @@ function stepInApp(story: StoryRecord): string {
     if (all && looks.length) return `Show the user the script and the price (${run()} without maxCredits names it). So that ${looks.map((item) => item.name).join(", ")} look${looks.length > 1 ? "" : "s"} the same in every shot: generate_image one sheet each, and put its a_… id in refAssetIds with update_story_cast. Then ${run(" and make [\"pictures\"]")}, and look at them.`;
     if (keyframes.length || voiceLines.length || clips.length) return `Still to be made: ${count(keyframes.length, "picture", "pictures")}, ${count(voiceLines.length, "voice line", "voice lines")}, ${count(clips.length, "clip", "clips")}. ${run()} makes it all and joins the video; it names the price first. A shot without a clip shows its picture, slowly zooming, so make ["pictures","voices","video"] is a far cheaper video.`;
     if (!story.render?.assetId) return `Everything is made: ${run(" and make [\"video\"]")} joins it.`;
-    return `There is a finished video, in the web app's Assets: view_app_project with id "${story.id}" and ids ["video"] shows it. A shot whose description you changed is made again with its id in ids, and the video joined anew; after other changes, make ["video"] does.`;
+    return `There is a finished video, in the web app's Library: view_app_project with id "${story.id}" and ids ["video"] shows it. A shot whose description you changed is made again with its id in ids, and the video joined anew; after other changes, make ["video"] does.`;
 }
 
 function plannedStep(story: StoryRecord): string {
@@ -134,7 +134,7 @@ function plannedStep(story: StoryRecord): string {
     if (shots.some((shot) => [...shot.takes, ...shot.voiceTakes, ...shot.clipTakes].some(takeIsRunning))) return "Something is still being made (see \"making\"): wait with get_generation on its job.id (list_generations finds it).";
     if (story.render && takeIsRunning(story.render)) return "The video is being joined: wait with get_generation on the job.id render_story gave (list_generations finds it).";
     if (!story.render?.assetId && story.render?.renderedOn !== "device") return "Everything is made: render_story.";
-    return `There is a finished video${story.render.assetId ? " (render.assetId; list_files with that id gives its link)" : " on the user's computer, in the web app's Assets"}. After changes, render_story makes a new one.`;
+    return `There is a finished video${story.render.assetId ? " (render.assetId; list_files with that id gives its link)" : " on the user's computer, in the web app's Library"}. After changes, render_story makes a new one.`;
 }
 
 export type StoryCredits = Record<keyof ReturnType<typeof missingShots>, number | null>;

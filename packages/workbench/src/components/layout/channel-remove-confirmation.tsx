@@ -15,7 +15,7 @@ export function ChannelRemoveConfirmation({ question, description, action = "con
     return <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger ref={setTrigger} asChild>{children}</Popover.Trigger>
         <Popover.Portal container={trigger?.closest<HTMLElement>('[role="dialog"]')}>
-            <Popover.Content side="top" sideOffset={5} role="alertdialog" aria-label={question} aria-describedby={description ? descriptionId : undefined}
+            <Popover.Content side="top" sideOffset={5} collisionPadding={8} role="alertdialog" aria-label={question} aria-describedby={description ? descriptionId : undefined}
                 className={`${styles.channelConfirmation} workbench-dialog generation-workspace-controls settings-network pointer-events-auto z-[1100] max-w-[calc(100vw_-_16px)] rounded-lg bg-(--workbench-elevated-panel) p-3 shadow-lg outline-none`}
                 onEscapeKeyDown={(event) => event.stopPropagation()} onCloseAutoFocus={(event) => {
                     if ((!trigger?.isConnected || trigger.disabled) && document.activeElement === document.body) {
@@ -26,7 +26,7 @@ export function ChannelRemoveConfirmation({ question, description, action = "con
                 }}>
                 <div className="flex items-start gap-2"><CircleAlert aria-hidden className="mt-1 size-3.5 shrink-0 fill-[light-dark(#faad14,#d89614)] text-(--workbench-elevated-panel)" /><span className="min-w-0 break-words">{question}</span></div>
                 {description && <p id={descriptionId} className="mt-1 ml-[22px]">{description}</p>}
-                <div className="mt-2 flex justify-end gap-2">
+                <div className="mt-3 flex flex-wrap justify-end gap-2 [&_button]:min-h-11 sm:[&_button]:min-h-8">
                     <Popover.Close asChild><Button type="button" variant="outline" size="xs" aria-label={t("common:actions.cancel")}>{t("channels.confirmPopover.cancel")}</Button></Popover.Close>
                     <Button type="button" variant={action === "remove" ? "destructive" : "default"} size="xs" aria-label={t(`channels.confirmPopover.${action}`)} disabled={pending} onClick={async (event) => {
                         const button = event.currentTarget;

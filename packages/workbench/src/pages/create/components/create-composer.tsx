@@ -1,5 +1,5 @@
 import { BookOpen, Bot, FolderOpen, ImageIcon, ImagePlus, LoaderCircle, AudioLines, Send, Video, SlidersHorizontal, Square, X } from "lucide-react";
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -18,7 +18,7 @@ import { inferMediaRatio } from "@workbench/lib/media-size";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { useHostFeatures } from "@workbench/services/host-features";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
-import type { AiConfig } from "@workbench/stores/use-config-store";
+import { selectableModelsByCapability, type AiConfig } from "@workbench/stores/use-config-store";
 import type { ReferenceImage } from "@workbench/types/image";
 import type { CreateMode } from "@workbench/services/create/logs";
 import { CreationPromptEditor } from "./create-prompt-editor";
@@ -58,9 +58,12 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
     // 输入框会在空白页和底部之间换位，按实例区分滑动指示条，避免跨位置飞入。
     const typeIndicatorId = useId();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
-    const disabled = !prompt.trim() || running;
     const modelKey = type === "agent" ? "textModel" : type === "image" ? "imageModel" : type === "video" ? "videoModel" : "audioModel";
     const activeModel = type === "agent" ? config.textModel : config[modelKey] || config.model;
+    const capability = type === "agent" ? "text" : type;
+    const models = useMemo(() => selectableModelsByCapability(config, capability), [config, capability]);
+    const hasModel = models.includes(activeModel);
+    const disabled = !prompt.trim() || running || !hasModel;
     const constraints = type === "agent" ? undefined : features.modelConstraints?.(type, activeModel);
     const effectiveImageCount = Math.max(1, Math.min(constraints?.maxImageCount ?? 10, Number(config.count) || 1));
     const effectiveImageRatio = (() => {
@@ -84,7 +87,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                 ? audioVoiceSummary
                 : `${audioVoiceSummary} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
     return (
-        <div className={inline ? "relative w-full" : "relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5"}>
+        <div className={inline ? "relative w-full" : "relative shrink-0 px-3 [@media(max-height:600px)]:max-h-[75dvh] [@media(max-height:600px)]:overflow-y-auto pb-3 sm:px-6 sm:pb-5"}>
             <div className="mx-auto max-w-[1000px] rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-[0_10px_35px_rgba(0,0,0,0.09)] transition-[border-color] focus-within:border-primary/60 sm:p-4"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
@@ -104,14 +107,12 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                             </button>
                         ))}
                     </div>
-                    <div className="flex items-center gap-1">
-                        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" aria-label={t("composer.addReference")} onClick={() => fileInput.current?.click()}>
-                            <ImagePlus className="size-4" />{t("composer.reference")}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-between [&_button]:min-h-10 [&_button]:gap-1 [&_button]:px-2 max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs">
+                        <Button type="button" variant="ghost" size="sm" title={t("composer.addReference")} onClick={() => fileInput.current?.click()}>
+                            <ImagePlus />{t("composer.reference")}
                         </Button>
-                        <TooltipProvider>
-                            <ComposerTool label={t("composer.myAssets")} icon={<FolderOpen className="size-4" />} onClick={onOpenAssets} />
-                            <ComposerTool label={t("composer.promptLibrary")} icon={<BookOpen className="size-4" />} onClick={onOpenPrompts} />
-                        </TooltipProvider>
+                        <Button type="button" variant="ghost" size="sm" onClick={onOpenAssets}><FolderOpen />{t("composer.myAssets")}</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={onOpenPrompts}><BookOpen />{t("composer.examples")}</Button>
                     </div>
                 </div>
                 {references.length > 0 && <div className="mb-2 flex items-center gap-2 overflow-x-auto">
@@ -148,21 +149,25 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                     references={references}
                     placeholder={t(`composer.placeholders.${type}`)}
                     onChange={onPromptChange}
+                    submitOnEnter={type === "agent"}
                     onSubmit={() => { if (!disabled) onGenerate(); }}
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <ModelPicker
+                    {models.length ? <ModelPicker
                         config={config}
-                        value={type === "agent" ? config.textModel : config[modelKey] || config.model}
-                        capability={type === "agent" ? "text" : type}
+                        value={activeModel}
+                        capability={capability}
                         onChange={(model) => updateConfig(modelKey, model)}
-                        className="min-w-24 flex-1 rounded-lg sm:max-w-[240px]"
-                        onMissingConfig={() => openConfigDialog(false)}
-                    />
-                    {type === "agent" ? <CreateAgentSettings /> : <Popover>
+                        className="min-h-10 min-w-24 flex-1 rounded-lg sm:max-w-[240px]"
+                    /> : <>
+                        <span role="status" className="text-sm text-muted-foreground">{t("composer.unavailable", { mode: t(`composer.types.${type}Short`) })}</span>
+                        <Button type="button" variant="outline" className="min-h-10" onClick={() => openConfigDialog(false)}>{t("actions.settings")}</Button>
+                    </>}
+                    {!models.length ? null : type === "agent" ? <CreateAgentSettings /> : <Popover>
                         <PopoverTrigger asChild>
-                            <Button type="button" variant="outline" aria-label={t("composer.parameters")} className="h-8 shrink-0 rounded-lg px-2.5 font-normal sm:px-3">
+                            <Button type="button" variant="outline" aria-label={t("composer.parameters")} className="min-h-10 shrink-0 rounded-lg px-2.5 font-normal sm:px-3">
                                 <SlidersHorizontal data-icon="inline-start" />
+                                <span className="md:hidden">{t("composer.options")}</span>
                                 <span className="hidden truncate md:inline">{summary}</span>
                             </Button>
                         </PopoverTrigger>
@@ -175,12 +180,12 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                                     : <AudioSettingsPanel config={config} onConfigChange={(key, value) => updateConfig(key, value)} theme={theme} showTitle={false} className="w-full space-y-4" />}
                         </PopoverContent>
                     </Popover>}
-                    <div className="ml-auto flex shrink-0 items-center gap-2">
-                    {type === "agent" || running ? null : <GenerationCost capability={type} model={activeModel} count={type === "image" ? effectiveImageCount : 1} prompt={prompt} config={config} />}
-                    <Button type="button" className="shrink-0 rounded-lg px-3 sm:px-5" disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
-                        {running && onStop ? <Square className="size-4 fill-current" /> : running ? <LoaderCircle className="animate-spin" /> : <Send />}
-                        <span className="max-sm:sr-only">{running && onStop ? t("composer.stop") : type === "agent" ? t("composer.ask") : t("composer.generate")}</span>
-                    </Button>
+                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full">
+                        {type === "agent" || running || !hasModel ? null : <GenerationCost showLabel capability={type} model={activeModel} count={type === "image" ? effectiveImageCount : 1} prompt={prompt} config={config} />}
+                        <Button type="button" className="min-h-11 shrink-0 rounded-lg px-3 sm:px-5" title={running || type === "agent" ? undefined : t("composer.shortcut")} aria-keyshortcuts={running ? undefined : type === "agent" ? "Enter" : "Control+Enter Meta+Enter"} disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
+                            {running && onStop ? <Square className="size-4 fill-current" /> : running ? <LoaderCircle className="animate-spin" /> : <Send />}
+                            <span>{running && onStop ? t("composer.stop") : type === "agent" ? t("composer.ask") : t("composer.generate")}</span>
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -196,16 +201,5 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                 }}
             />
         </div>
-    );
-}
-
-function ComposerTool({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>{icon}</Button>
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
     );
 }

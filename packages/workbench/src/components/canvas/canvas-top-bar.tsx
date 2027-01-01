@@ -7,7 +7,7 @@ export function CanvasTopBar({ canvasScope }: { canvasScope: ScopeBinding }) {
         <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2">
             <UserStatusActions variant="canvas" region="canvas-leading" canvasScope={canvasScope} />
         </div>
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 max-md:gap-1 max-md:[&_[data-drawer-action]]:hidden max-md:[&_[data-application-action='builtin:shortcuts']]:hidden">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 max-md:gap-1 max-sm:[&_[data-application-action='builtin:fantasmai-credits']]:hidden max-md:[&_[data-drawer-action]]:hidden max-md:[&_[data-application-action='builtin:shortcuts']]:hidden">
             <UserStatusActions variant="canvas" canvasScope={canvasScope} />
         </div>
     </div>;

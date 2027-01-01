@@ -72,12 +72,12 @@ export async function exportWorkArchive(works: PluginStandaloneWork[], signal: A
     return zip;
 }
 
-async function prepare(archive: WorkArchive, operation: "import" | "copy", signal: AbortSignal, title?: string): Promise<Prepared[]> {
+async function prepare(archive: WorkArchive, operation: "import" | "copy", signal: AbortSignal, title?: string, keepId = false): Promise<Prepared[]> {
     const blobs = new Map(archive.files.map(({ resource, blob }) => [archiveResourceId(resource), blob]));
     const prepared: Prepared[] = [];
     for (const entry of archive.entries) {
         signal.throwIfAborted();
-        const id = crypto.randomUUID();
+        const id = keepId && entry.kind === "canvas" ? entry.document.id : crypto.randomUUID();
         const files: ArchiveInstall["files"] = [];
         const targets = new Map<string, string>();
         for (const [identity, source] of archiveResources(entry)) {
@@ -131,19 +131,20 @@ async function publish(make: () => Promise<Prepared[]>, signal: AbortSignal): Pr
         ? { workId: install.target.document.id, title: install.target.document.title } : { workId: install.target.work.workId, title: install.target.work.title });
 }
 
-async function importArchive(file: Blob, author: { owner: string; packageName: string } | null, signal: AbortSignal) {
+async function importArchive(file: Blob, author: { owner: string; packageName: string } | null, signal: AbortSignal, keepId = false) {
     signal.throwIfAborted();
     const bytes = await file.arrayBuffer();
     signal.throwIfAborted();
     return publish(async () => {
         const archive = decodeWorkArchive(new Uint8Array(bytes));
         if (archive.entries.some((entry) => author === null ? entry.kind !== "canvas" : entry.kind !== "work" || entry.work.owner !== author.owner || entry.work.packageName !== author.packageName)) throw new StorageError("STORAGE_INVALID");
-        return prepare(archive, "import", signal);
+        return prepare(archive, "import", signal, undefined, keepId);
     }, signal);
 }
 
-export async function importProjectArchive(file: Blob, signal: AbortSignal) {
-    return (await importArchive(file, null, signal)).map((entry) => entry.workId);
+/** `keepId`: a backup of canvases that are gone; the caller makes sure they are. */
+export async function importProjectArchive(file: Blob, signal: AbortSignal, { keepId = false }: { keepId?: boolean } = {}) {
+    return (await importArchive(file, null, signal, keepId)).map((entry) => entry.workId);
 }
 
 export async function importWorkArchive(file: Blob, author: { owner: string; packageName: string }, signal: AbortSignal): Promise<PluginWorkInfo[]> {

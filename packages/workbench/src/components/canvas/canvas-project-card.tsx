@@ -61,7 +61,7 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
 
     return (
         <SpotlightCard
-            className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#ebe6dc] dark:bg-white/5 dark:hover:bg-white/10"
+            className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl border border-border bg-card p-5 transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-accent"
             onClick={() => !editing && open()}
         >
             <div className="flex items-start gap-3">
@@ -85,15 +85,15 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
                         }}
                     >
                         <h2 className="truncate text-xl font-semibold">{project.title}</h2>
-                        <p className="mt-3 text-sm leading-6 text-stone-600 dark:text-stone-400">
-                            {deletionStatus === "pending" ? t("projectCard.deleting") : deletionStatus === "error" ? t("projectCard.deleteFailed") : `${t("projectCard.nodes", { count: project.nodes.length })} · ${t("projectCard.connections", { count: project.connections.length })}`}
+                        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                            {deletionStatus === "pending" ? t("projectCard.deleting") : deletionStatus === "error" ? t("projectCard.deleteFailed") : `${t("canvasLibrary.items", { count: project.nodes.length })} · ${t("projectCard.connections", { count: project.connections.length })}`}
                         </p>
                     </button>
                 )}
             </div>
-            <div className="mt-8 flex items-end justify-between gap-3">
-                <p className="text-xs text-stone-500">{t("projectCard.updated", { date: formatDate(i18n.language, project.updatedAt, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })}</p>
-                <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">{t("projectCard.updated", { date: formatDate(i18n.language, project.updatedAt, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })}</p>
+                <div className="ml-auto flex items-center gap-1 [&_button]:size-10" onClick={(event) => event.stopPropagation()}>
                     {editing ? (
                         <>
                             <Button variant="ghost" size="icon-xs" onClick={saveTitle} aria-label={t("projectCard.saveName")}><Check className="size-4" /></Button>

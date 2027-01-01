@@ -10,6 +10,7 @@ import type { StoreBillingConfig } from "../src/iap.ts";
 import type { BlobStore } from "../src/blobs.ts";
 import type { MediaModel, ProviderSetup } from "../src/catalog.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
+import type { WebPushSender } from "../src/web-push.ts";
 import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
 import type { Moderator } from "../src/jobs.ts";
 import type { PushSender } from "../src/push.ts";
@@ -77,7 +78,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, providers, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, openRemote, renderer, identities, pushSender }: {
+export function setup({ config, adapters, providers, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, openRemote, renderer, identities, pushSender, webPush }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     /** The providers settings define and how keys saved in the admin portal set them up (providerSetupFromEnv). */
@@ -103,6 +104,7 @@ export function setup({ config, adapters, providers, models, fetch, chat, modera
     identities?: IdentityAdmin;
     /** Sends push notifications; none by default. */
     pushSender?: PushSender;
+    webPush?: WebPushSender;
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
@@ -126,6 +128,7 @@ export function setup({ config, adapters, providers, models, fetch, chat, modera
         renderer,
         identities: identities ?? null,
         pushSender: pushSender ?? null,
+        webPush: webPush ?? null,
     });
     const app = createApp(services);
     const call = (path: string, init: RequestInit & { user?: string } = {}) => {

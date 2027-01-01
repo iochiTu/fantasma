@@ -1,6 +1,7 @@
 import "./landing.css";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
-import { ArrowDown, ArrowRight, Bot, Check, ChevronDown, Copy, KeyRound, Pause } from "lucide-react";
+import { ArrowDown, ArrowRight, Bot, Check, ChevronDown, Copy, KeyRound, Menu, Pause, Play, Undo2 } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { legalUrl } from "../config";
@@ -12,8 +13,8 @@ import { RecipeStrip } from "../recipes/view";
 import { LiveCaption, Phone, useBeat, type LandingImage } from "./phone";
 
 /**
- * What visitors see at "/" before they sign in: AI agents that make videos, how creators earn from short videos, and a
- * prompt bar whose idea opens as a new Short once signed in (./idea). Everything it says must be true of the app today: no
+ * What visitors see at "/" before they sign in: what they can make and an idea that follows them to Create
+ * once signed in (./idea). Everything it says must be true of the app today: no
  * invented numbers or reviews, no tools that don't exist (./demo), nothing about posting without you, and no promised income.
  */
 
@@ -29,7 +30,7 @@ const PHONES = [
 const PHONE_PLACES = ["lg:translate-y-14 lg:-rotate-5", "lg:translate-y-4 lg:-rotate-2", "", "lg:translate-y-4 lg:rotate-2", "lg:translate-y-14 lg:rotate-5"];
 /** Marks this page's entry in the browser history when it was left from its recipes. */
 const LEFT_AT_RECIPES = "fantasmaiRecipes";
-const SECTIONS = ["assistants", "earn", "how", "recipes", "features", "price", "faq"] as const;
+const SECTIONS = ["recipes", "how", "assistants", "earn", "features", "price", "faq"] as const;
 const POINTS = ["connect", "plan", "control"] as const;
 const EARNINGS = [
     { id: "payouts", image: "reel-tips", objectPosition: "center" },
@@ -47,12 +48,12 @@ const WAVE = [28, 52, 80, 44, 66, 96, 58, 34, 72, 90, 48, 30, 62, 84, 40, 56, 76
 const DUB_BEATS = 14;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sun)]";
-const sunButton = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--sun)] font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--sun-hover)] ${focusRing} [&_svg]:size-4`;
-const navButton = `inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white ${focusRing} [&_svg]:size-4`;
+const sunButton = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--sun)] font-semibold text-[var(--on-sun)] transition-colors hover:bg-[var(--sun-hover)] ${focusRing} [&_svg]:size-4`;
+const navButton = `inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white ${focusRing} [&_svg]:size-4`;
 const heading = "landing-display text-[clamp(2rem,4.3vw,3.45rem)] leading-[1.06] tracking-[-0.025em] text-balance";
 const container = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
 /** Sections take focus when the menu jumps to them, so the Tab key goes on from there. */
-const section = "scroll-mt-16 py-18 outline-none sm:py-26";
+const section = "scroll-mt-16 py-12 outline-none sm:py-18";
 
 function Wave({ className = "", lit }: { className?: string; lit?: (index: number) => boolean }) {
     return <span aria-hidden className={`landing-wave flex items-center gap-[3px] ${className}`}>
@@ -71,11 +72,10 @@ function Thumb({ image, className = "", objectPosition = "center" }: { image: La
     return <img src={`/landing/${image}.webp`} alt="" loading="lazy" style={{ objectPosition }} className={`object-cover ${className}`} />;
 }
 
-export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
+export function LandingPage({ invited, onStart, onOwnKey, go }: {
     invited: boolean;
     /** Continue to sign-in, with the idea typed so far ("" for none). */
     onStart: (idea: string) => void;
-    onSignIn: () => void;
     /** Continue without an account, with the idea typed so far. */
     onOwnKey?: (idea: string) => void;
     /** Opens another page for visitors: the Recipes page. */
@@ -84,6 +84,14 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const [idea, setIdea] = useState(pendingIdea);
     const ideaBox = useRef<HTMLTextAreaElement>(null);
+    const menuTarget = useRef<string | null>(null);
+    const [original, setOriginal] = useState("");
+    const example = EXAMPLES.find((id) => idea === t(`cloud.landing.hero.examples.${id}`));
+    const tryExample = (id: typeof EXAMPLES[number]) => {
+        if (!example) setOriginal(idea);
+        setIdea(t(`cloud.landing.hero.examples.${id}`));
+        ideaBox.current?.focus();
+    };
     const start = () => onStart(cleanIdea(idea));
     /** To the Recipes page. Back finds what was typed, and the page where it was left. */
     const openRecipes = (path: string) => {
@@ -113,106 +121,99 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
     const startButton = <button type="button" onClick={start} className={`${sunButton} h-12 px-6 text-base`}>{t("cloud.landing.start")}<ArrowRight aria-hidden /></button>;
 
     return <div className="landing h-dvh overflow-x-hidden overflow-y-auto bg-background text-foreground">
-        <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[var(--ink)]/95 text-white backdrop-blur-xl">
+        <header className="on-film sticky top-0 z-20 border-b border-white/[0.08] bg-[var(--ink)]/95 text-white backdrop-blur-xl">
             <div className={`${container} flex h-16 items-center gap-2`}>
-                <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+                <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                        <button type="button" className={`${navButton} -ml-2 shrink-0 xl:hidden`} aria-label={t("cloud.landing.nav.label")}><Menu aria-hidden /></button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                        <DropdownMenu.Content align="start" sideOffset={8} className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+                            onCloseAutoFocus={(event) => {
+                                if (!menuTarget.current) return;
+                                event.preventDefault();
+                                goTo(menuTarget.current);
+                                menuTarget.current = null;
+                            }}>
+                            {SECTIONS.map((id) => <DropdownMenu.Item key={id} onSelect={() => { menuTarget.current = id; }} className="flex min-h-11 cursor-pointer items-center rounded px-3 outline-none data-highlighted:bg-accent">
+                                {t(`cloud.landing.nav.${id}`)}
+                            </DropdownMenu.Item>)}
+                        </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+                <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                     <span className="size-6 shrink-0 bg-[var(--sun)]" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />
-                    {t("common:app.name")}
+                    <span className="max-[375px]:sr-only">{t("common:app.name")}</span>
                 </span>
-                {/* All of them don't fit beside "Start free" on a narrower screen in every language: there the last is only at the foot of the page. */}
-                <nav aria-label={t("cloud.landing.nav.label")} className="mx-auto hidden items-center lg:flex">
+                <nav aria-label={t("cloud.landing.nav.label")} className="mx-auto hidden items-center xl:flex">
                     {SECTIONS.map((id) => <a key={id} href={`#${id}`} onClick={(event) => { event.preventDefault(); goTo(id); }}
-                        className={`rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap text-white/75 transition-colors hover:bg-white/10 hover:text-white xl:px-3.5 ${id === "faq" ? "max-xl:hidden" : ""} ${focusRing}`}>
+                        className={`rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap text-white/75 transition-colors hover:bg-white/10 hover:text-white ${focusRing}`}>
                         {t(`cloud.landing.nav.${id}`)}
                     </a>)}
                 </nav>
-                <div className="ml-auto flex items-center gap-0.5 lg:ml-0">
+                <div className="ml-auto flex items-center gap-0.5 xl:ml-0">
                     <PageControls buttonClassName={navButton} />
-                    <button type="button" onClick={onSignIn} className={`ml-1 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-white/85 transition-colors hover:bg-white/10 hover:text-white ${focusRing}`}>{t("cloud.signIn.title")}</button>
-                    <button type="button" onClick={start} className={`${sunButton} ml-1 h-9 px-4 text-sm whitespace-nowrap max-sm:hidden`}>{t("cloud.landing.start")}</button>
+                    <button type="button" onClick={start} className={`cursor-pointer rounded-full px-1 py-2 text-sm font-medium whitespace-nowrap text-white/85 transition-colors hover:bg-white/10 hover:text-white sm:px-3.5 ${focusRing}`}>{t("cloud.signIn.title")}</button>
+                    <button type="button" onClick={start} className={`${sunButton} ml-1 h-10 px-4 text-sm whitespace-nowrap max-sm:hidden`}>{t("cloud.signIn.signUp")}</button>
                 </div>
             </div>
         </header>
 
         <main>
-            <section className="relative isolate -mt-16 overflow-hidden bg-[var(--ink)] pt-16 text-white">
-                <img src="/landing/hero-bg.webp" alt="" fetchPriority="high"
-                    className="absolute inset-0 -z-20 size-full object-cover object-[74%_center] opacity-50 sm:opacity-90" />
-                <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-[var(--ink)]/80 via-[var(--ink)]/45 to-[var(--ink)]" />
-
-                <div className={`${container} flex flex-col items-center pt-12 text-center sm:pt-18`}>
+            <section className="on-film overflow-hidden bg-[var(--ink)] text-white">
+              <div className="relative isolate">
+                <div className="landing-scene absolute inset-0 -z-10">
+                    <img src={`/landing/${example ?? "cat"}.webp`} alt="" fetchPriority="high" className="size-full object-cover object-[74%_36%]" />
+                </div>
+                <div className={`${container} pt-[clamp(10rem,48vw,17rem)] pb-9 md:py-12 lg:py-16`}>
+                  <div className="max-w-xl md:w-[56%]">
                     {invited ? <p className="mb-6 rounded-full bg-[var(--sun)]/18 px-4 py-1.5 text-sm">{t("common:referral.invitedNote")}</p> : null}
-                    <h1 className="landing-display text-[clamp(2.5rem,6.6vw,5.15rem)] leading-[1.03] tracking-[-0.035em]">
+                    <h1 className="landing-display text-[clamp(2rem,5vw,3.65rem)] leading-[1.05] tracking-[-0.035em]">
                         <span className="block text-balance">{t("cloud.landing.hero.titleAgents")}</span>{" "}
                         <span className="block text-balance">{t("cloud.landing.hero.titleYou")}</span>
                     </h1>
-                    <p className="mt-6 max-w-[42em] text-base text-balance text-white/80 sm:text-lg">{t("cloud.landing.hero.subtitle")}</p>
-
-                    <IdeaForm className="mt-9" box={ideaBox} idea={idea} onChange={setIdea} onSubmit={start} />
-                    <div role="group" aria-label={t("cloud.landing.hero.examplesLabel")}
-                        className="hide-scrollbar mt-4 flex max-w-[calc(100%+2.5rem)] gap-2 overflow-x-auto max-sm:-mx-5 max-sm:px-5 sm:flex-wrap sm:justify-center sm:overflow-visible">
-                        {EXAMPLES.map((id) => <button key={id} type="button" onClick={() => { setIdea(t(`cloud.landing.hero.examples.${id}`)); ideaBox.current?.focus(); }}
-                            className={`shrink-0 cursor-pointer rounded-full border border-white/20 px-3.5 py-1.5 text-sm whitespace-nowrap text-white/85 transition-colors hover:border-white/50 hover:text-white ${focusRing}`}>
-                            {t(`cloud.landing.hero.examples.${id}`)}
+                    <p className="mt-4 max-w-[29em] text-base leading-relaxed text-pretty text-white/85 lg:text-lg">{t("cloud.landing.hero.subtitle")}</p>
+                    <IdeaForm className="mt-6" box={ideaBox} idea={idea} onChange={setIdea} onSubmit={start} />
+                    <p className="mt-3 text-sm text-pretty text-white/85">{t(idea.trim() ? "cloud.landing.hero.next" : "cloud.landing.hero.note")}</p>
+                    <div className="mt-5 flex min-h-9 flex-wrap items-center justify-between gap-x-3 text-sm font-medium">
+                        <span>{t("cloud.landing.hero.examplesLabel")}</span>
+                        {original.trim() || example ? <button type="button" className={`flex min-h-10 cursor-pointer items-center gap-1 underline underline-offset-4 ${focusRing}`}
+                            onClick={() => { setIdea(original); setOriginal(""); ideaBox.current?.focus(); }}><Undo2 className="size-4" aria-hidden />{t(original.trim() ? "cloud.landing.hero.restore" : "cloud.box.clearExample")}</button> : null}
+                    </div>
+                    <div role="group" aria-label={t("cloud.landing.hero.examplesLabel")} className="grid grid-cols-3 gap-2 sm:gap-3">
+                        {EXAMPLES.map((id) => <button key={id} type="button" onClick={() => tryExample(id)}
+                            aria-pressed={example === id} title={t(`cloud.landing.hero.examples.${id}`)}
+                            className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-white/20 bg-black/40 p-1.5 text-sm leading-tight font-medium text-pretty transition-colors hover:border-white/60 aria-pressed:border-white aria-pressed:bg-white/20 sm:flex-row sm:gap-2.5 sm:text-left ${focusRing}`}>
+                            <img src={`/landing/${id}-small.webp`} alt="" className="h-11 w-full rounded object-cover object-[80%_38%] sm:w-12" />
+                            {t(`cloud.landing.hero.labels.${id}`)}
                         </button>)}
                     </div>
-                    <p className="mt-6 text-sm text-balance text-white/70">{t("cloud.landing.hero.note")}</p>
-                    <button type="button" onClick={() => goTo("assistants")} className={`mt-1.5 cursor-pointer rounded text-sm text-balance text-white/90 underline decoration-white/35 underline-offset-4 hover:decoration-white ${focusRing}`}>
-                        {t("cloud.landing.hero.connect")}<ArrowDown className="ml-1 inline size-3.5" aria-hidden />
-                    </button>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+                        <button type="button" onClick={() => goTo("recipes")} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded text-sm font-semibold hover:underline ${focusRing}`}>
+                            <Play className="size-4 fill-current" aria-hidden />{t("cloud.landing.hero.watch")}
+                        </button>
+                        <button type="button" onClick={() => goTo("assistants")} className={`min-h-11 cursor-pointer rounded text-left text-sm text-pretty text-white/80 underline decoration-white/35 underline-offset-4 hover:decoration-white ${focusRing}`}>
+                            {t("cloud.landing.hero.connect")}<ArrowDown className="ml-1 inline size-3.5" aria-hidden />
+                        </button>
+                    </div>
+                  </div>
                 </div>
-
-                <ul aria-label={t("cloud.landing.hero.gallery")} className="hide-scrollbar mx-auto mt-12 flex max-w-[1260px] snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-16 sm:scroll-px-8 sm:px-8 lg:justify-center lg:gap-5 lg:overflow-visible lg:pb-28">
-                    {PHONES.map(({ id, image }, index) => <li key={id} style={{ animationDelay: `${Math.abs(index - 2) * 90}ms` }}
-                        className={`landing-rise w-[214px] shrink-0 snap-start lg:w-auto lg:max-w-[222px] lg:flex-1 ${PHONE_PLACES[index]}`}>
-                        <Phone image={image} label={t(`cloud.landing.phones.${id}.label`)} line={t(`cloud.landing.phones.${id}.line`)} offset={index * 3} className="shadow-2xl shadow-black/70" />
-                    </li>)}
-                </ul>
+              </div>
             </section>
 
-            <section id="assistants" tabIndex={-1} className={`${section} relative isolate overflow-hidden border-t border-white/[0.08] bg-[var(--ink)] text-white`}>
-                <div className="landing-grid pointer-events-none absolute inset-0 -z-10" />
-                {/* On phones the example comes right after the promise, before the small print. */}
-                <div className={`${container} grid gap-x-14 gap-y-10 lg:grid-cols-[0.95fr_1.15fr] lg:grid-rows-[auto_1fr]`}>
-                    <div>
-                        <h2 className={heading}>{t("cloud.landing.assistants.title")}</h2>
-                        <p className="mt-5 max-w-[36em] text-lg text-pretty text-white/78">{t("cloud.landing.assistants.intro")}</p>
-                    </div>
-                    <AssistantDemo />
-                    <div>
-                        <dl className="divide-y divide-white/12 border-y border-white/12">
-                            {POINTS.map((id) => <div key={id} className="py-4">
-                                <dt className="font-semibold">{t(`cloud.landing.assistants.${id}.title`)}</dt>
-                                <dd className="m-0 mt-0.5 text-white/72">{t(`cloud.landing.assistants.${id}.body`)}</dd>
-                            </div>)}
-                        </dl>
-                        <div className="mt-8">{startButton}</div>
-                        <p className="mt-5 max-w-[40em] text-sm text-white/65">{t("cloud.landing.assistants.others")}</p>
-                    </div>
-                </div>
-            </section>
-
-            <section id="earn" tabIndex={-1} className={section}>
+            <section id="recipes" tabIndex={-1} className={section}>
                 <div className={container}>
-                    <h2 className={`${heading} max-w-[14em]`}>{t("cloud.landing.earn.title")}</h2>
-                    <p className="mt-5 max-w-[42em] text-lg text-pretty text-muted-foreground">{t("cloud.landing.earn.intro")}</p>
-                    <ul className="mt-10 divide-y divide-border border-y border-border">
-                        {EARNINGS.map(({ id, image, objectPosition }) => <li key={id} className="grid grid-cols-[4.5rem_1fr] gap-x-5 py-6 lg:grid-cols-[4.5rem_0.8fr_1.25fr_1.1fr] lg:items-center lg:gap-x-9">
-                            <Thumb image={image} objectPosition={objectPosition} className="aspect-9/16 w-full rounded-lg max-lg:row-span-3" />
-                            <div>
-                                <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{t(`cloud.landing.earn.${id}.title`)}</h3>
-                                <p className="text-sm text-muted-foreground">{t(`cloud.landing.earn.${id}.tag`)}</p>
-                            </div>
-                            <p className="mt-2.5 text-pretty text-muted-foreground lg:mt-0">{t(`cloud.landing.earn.${id}.body`)}</p>
-                            <p className="mt-2.5 flex items-start gap-2.5 text-pretty lg:mt-0">
-                                <Check className="mt-1 size-4 shrink-0 text-[var(--sun-text)]" strokeWidth={2.5} aria-hidden />{t(`cloud.landing.earn.${id}.agentRole`, { count: SUPPORTED_LOCALES.length })}
-                            </p>
-                        </li>)}
-                    </ul>
-                    <div className="mt-8 flex flex-col items-start gap-x-8 gap-y-5 sm:flex-row sm:items-center">
-                        <div className="shrink-0">{startButton}</div>
-                        <p className="max-w-[48em] text-sm text-pretty text-muted-foreground">{t("cloud.landing.earn.note")}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1 basis-lg">
+                            <h2 className={heading}>{t("cloud.landing.recipes.title")}</h2>
+                            <p className="mt-3 max-w-[40em] text-pretty text-muted-foreground sm:text-lg">{t("cloud.landing.recipes.body")}</p>
+                        </div>
+                        <a href={recipesPath()} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); openRecipes(recipesPath()); }}
+                            className={`${sunButton} min-h-12 px-5`}>
+                            {t("cloud.landing.recipes.all")}<ArrowRight aria-hidden />
+                        </a>
                     </div>
+                    <RecipeStrip go={openRecipes} className="mt-7" />
                 </div>
             </section>
 
@@ -266,15 +267,54 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
                 </div>
             </section>
 
-            <section id="recipes" tabIndex={-1} className={`${section} border-t border-border`}>
+            <section id="assistants" tabIndex={-1} className={`on-film ${section} relative isolate overflow-hidden border-t border-white/[0.08] bg-[var(--ink)] text-white`}>
+                {/* On phones the example comes right after the promise, before the small print. */}
+                <div className={`${container} grid gap-x-14 gap-y-10 lg:grid-cols-[0.95fr_1.15fr] lg:grid-rows-[auto_1fr]`}>
+                    <div>
+                        <h2 className={heading}>{t("cloud.landing.assistants.title")}</h2>
+                        <p className="mt-5 max-w-[36em] text-lg text-pretty text-white/78">{t("cloud.landing.assistants.intro")}</p>
+                    </div>
+                    <AssistantDemo />
+                    <div>
+                        <dl className="divide-y divide-white/12 border-y border-white/12">
+                            {POINTS.map((id) => <div key={id} className="py-4">
+                                <dt className="font-semibold">{t(`cloud.landing.assistants.${id}.title`)}</dt>
+                                <dd className="m-0 mt-0.5 text-white/72">{t(`cloud.landing.assistants.${id}.body`)}</dd>
+                            </div>)}
+                        </dl>
+                        <div className="mt-8">{startButton}</div>
+                        <p className="mt-5 max-w-[40em] text-sm text-white/65">{t("cloud.landing.assistants.others")}</p>
+                    </div>
+                </div>
+                <ul aria-label={t("cloud.landing.hero.gallery")} className="hide-scrollbar mx-auto mt-12 flex max-w-[1260px] snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-5 sm:scroll-px-8 sm:px-8 lg:justify-center lg:gap-5 lg:overflow-visible lg:pb-16">
+                    {PHONES.map(({ id, image }, index) => <li key={id} style={{ animationDelay: `${Math.abs(index - 2) * 90}ms` }}
+                        className={`landing-rise w-[214px] shrink-0 snap-start lg:w-auto lg:max-w-[222px] lg:flex-1 ${PHONE_PLACES[index]}`}>
+                        <Phone image={image} label={t(`cloud.landing.phones.${id}.label`)} line={t(`cloud.landing.phones.${id}.line`)} offset={index * 3} className="shadow-2xl shadow-black/70" />
+                    </li>)}
+                </ul>
+            </section>
+
+            <section id="earn" tabIndex={-1} className={section}>
                 <div className={container}>
-                    <h2 className={`${heading} max-w-[16em]`}>{t("cloud.landing.recipes.title")}</h2>
-                    <p className="mt-5 max-w-[42em] text-lg text-pretty text-muted-foreground">{t("cloud.landing.recipes.body")}</p>
-                    <RecipeStrip go={openRecipes} className="mt-10" />
-                    <a href={recipesPath()} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); openRecipes(recipesPath()); }}
-                        className={`mt-9 inline-flex h-12 items-center gap-2 rounded-full border border-border px-5 font-medium transition-colors hover:bg-accent ${focusRing}`}>
-                        {t("cloud.landing.recipes.all")}<ArrowRight className="size-4" aria-hidden />
-                    </a>
+                    <h2 className={`${heading} max-w-[14em]`}>{t("cloud.landing.earn.title")}</h2>
+                    <p className="mt-5 max-w-[42em] text-lg text-pretty text-muted-foreground">{t("cloud.landing.earn.intro")}</p>
+                    <ul className="mt-10 divide-y divide-border border-y border-border">
+                        {EARNINGS.map(({ id, image, objectPosition }) => <li key={id} className="grid grid-cols-[4.5rem_1fr] gap-x-5 py-6 lg:grid-cols-[4.5rem_0.8fr_1.25fr_1.1fr] lg:items-center lg:gap-x-9">
+                            <Thumb image={image} objectPosition={objectPosition} className="aspect-9/16 w-full rounded-lg max-lg:row-span-3" />
+                            <div>
+                                <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{t(`cloud.landing.earn.${id}.title`)}</h3>
+                                <p className="text-sm text-muted-foreground">{t(`cloud.landing.earn.${id}.tag`)}</p>
+                            </div>
+                            <p className="mt-2.5 text-pretty text-muted-foreground lg:mt-0">{t(`cloud.landing.earn.${id}.body`)}</p>
+                            <p className="mt-2.5 flex items-start gap-2.5 text-pretty lg:mt-0">
+                                <Check className="mt-1 size-4 shrink-0 text-[var(--sun-text)]" strokeWidth={2.5} aria-hidden />{t(`cloud.landing.earn.${id}.agentRole`, { count: SUPPORTED_LOCALES.length })}
+                            </p>
+                        </li>)}
+                    </ul>
+                    <div className="mt-8 flex flex-col items-start gap-x-8 gap-y-5 sm:flex-row sm:items-center">
+                        <div className="shrink-0">{startButton}</div>
+                        <p className="max-w-[48em] text-sm text-pretty text-muted-foreground">{t("cloud.landing.earn.note")}</p>
+                    </div>
                 </div>
             </section>
 
@@ -310,7 +350,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
 
                         <Feature className="lg:col-span-2" title={t("cloud.landing.features.hooks.title")} body={t("cloud.landing.features.hooks.body")}>
                             <ol className="flex h-full flex-col justify-center gap-2 text-sm">
-                                {(["one", "two", "three"] as const).map((id, index) => <li key={id} className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 leading-snug ${index === 1 ? "bg-[var(--sun)] font-medium text-[var(--ink)]" : "bg-foreground/6"}`}>
+                                {(["one", "two", "three"] as const).map((id, index) => <li key={id} className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 leading-snug ${index === 1 ? "bg-[var(--sun)] font-medium text-[var(--on-sun)]" : "bg-foreground/6"}`}>
                                     {t(`cloud.landing.features.hooks.${id}`)}
                                     {index === 1 ? <span className="flex shrink-0 items-center gap-1 text-xs"><Check className="size-3.5" strokeWidth={2.5} aria-hidden />{t("cloud.landing.features.hooks.pick")}</span> : null}
                                 </li>)}
@@ -367,7 +407,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
                 </div>
             </section>
 
-            <section className="relative isolate overflow-hidden bg-[var(--ink)] text-white">
+            <section className="on-film relative isolate overflow-hidden bg-[var(--ink)] text-white">
                 <img src="/landing/final-bg.webp" alt="" loading="lazy" className="absolute inset-0 -z-20 size-full object-cover object-[78%_center]" />
                 <div className="absolute inset-0 -z-10 bg-linear-to-r from-[var(--ink)]/95 via-[var(--ink)]/70 to-[var(--ink)]/15 max-sm:to-[var(--ink)]/60" />
                 <div className={`${container} py-20 sm:py-32`}>
@@ -377,7 +417,7 @@ export function LandingPage({ invited, onStart, onSignIn, onOwnKey, go }: {
             </section>
         </main>
 
-        <footer className="border-t border-white/[0.08] bg-[var(--ink)] py-10 text-sm text-white/65">
+        <footer className="on-film border-t border-white/[0.08] bg-[var(--ink)] py-10 text-sm text-white/65">
             <div className={`${container} flex flex-col gap-4`}>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                     <a className={`rounded transition-colors hover:text-white ${focusRing}`} href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer">{t("cloud.landing.footer.terms")}</a>
@@ -396,16 +436,16 @@ function IdeaForm({ idea, onChange, onSubmit, box, className }: {
 }) {
     const { t } = useTranslation("workbench");
     return <form className={`w-full max-w-2xl ${className}`} onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
-        <div className="flex flex-col gap-2 rounded-[1.65rem] bg-white p-2.5 text-left text-[var(--ink)] shadow-2xl shadow-black/50 focus-within:outline-3 focus-within:outline-[var(--sun)] sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-2 on-paper rounded-lg bg-white p-2.5 text-left text-[var(--ink)] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[#8ccbf2] sm:flex-row sm:items-end">
             <textarea ref={box} rows={2} maxLength={1000} value={idea} onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
-                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return;
                     event.preventDefault();
                     onSubmit();
                 }}
                 aria-label={t("cloud.landing.hero.ideaLabel")} placeholder={t("cloud.landing.hero.placeholder")}
                 className="min-w-0 flex-1 bg-transparent px-3.5 py-2 text-base outline-none placeholder:text-[var(--ink)]/60" />
-            <button type="submit" className={`${sunButton} h-12 px-6 text-base whitespace-nowrap`}>{t("cloud.landing.hero.make")}<ArrowRight aria-hidden /></button>
+            <button type="submit" className={`${sunButton} h-12 px-5 text-base whitespace-nowrap`}>{t(idea.trim() ? "cloud.landing.hero.make" : "cloud.landing.start")}<ArrowRight aria-hidden /></button>
         </div>
     </form>;
 }
@@ -417,13 +457,13 @@ function AssistantDemo() {
     const panel = useId();
     const demo = DEMOS.find((item) => item.id === chosen) ?? DEMOS[0];
     const text = (key: "user" | "reply" | "where" | "step1" | "step2" | "step3" | "step4") => t(`cloud.landing.assistants.demos.${demo.id}.${key}`);
-    return <figure aria-label={t("cloud.landing.assistants.chat.label")} className="m-0 self-start overflow-hidden rounded-[1.75rem] border border-white/14 bg-[var(--ink-elevated)] lg:row-span-2">
+    return <figure aria-label={t("cloud.landing.assistants.chat.label")} className="m-0 self-start overflow-hidden rounded-lg border border-white/14 bg-[var(--ink-elevated)] lg:row-span-2">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-white/10 px-5 py-3 sm:px-6">
             <span className="flex items-center gap-2 text-sm font-medium text-white/80"><Bot className="size-4 text-[var(--sun)]" aria-hidden />{t("cloud.landing.assistants.chat.assistant")}</span>
-            <div role="group" aria-label={t("cloud.landing.assistants.presetsLabel")} className="-mx-1.5 flex gap-1">
+            <div role="group" aria-label={t("cloud.landing.assistants.presetsLabel")} className="-mx-1.5 flex flex-wrap gap-1">
                 {DEMOS.map(({ id }) => <button key={id} type="button" aria-pressed={id === demo.id} aria-controls={panel} onClick={() => setChosen(id)}
                     className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${focusRing} ${id === demo.id
-                        ? "bg-[var(--sun)] text-[var(--ink)]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
+                        ? "bg-[var(--sun)] text-[var(--on-sun)]" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
                     {t(`cloud.landing.assistants.demos.${id}.tab`)}
                 </button>)}
             </div>
@@ -435,10 +475,7 @@ function AssistantDemo() {
                     <ol className="flex flex-col gap-3.5">
                         {demo.tools.map((tool, index) => <li key={tool} className="landing-rise flex items-start gap-3" style={{ animationDelay: `${index * 140}ms` }}>
                             <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--mint)]/18 text-[var(--mint)]"><Check className="size-3" strokeWidth={3} aria-hidden /></span>
-                            <span className="min-w-0 leading-snug">
-                                {text(DEMO_STEPS[index])}
-                                <code className="mt-0.5 block font-mono text-xs text-white/55">{tool}</code>
-                            </span>
+                            <span className="min-w-0 leading-snug">{text(DEMO_STEPS[index])}</span>
                         </li>)}
                     </ol>
                     <p className="landing-rise border-t border-white/12 pt-4 text-pretty text-white/90" style={{ animationDelay: "560ms" }}>{text("reply")}</p>
@@ -459,7 +496,7 @@ function DubbedReel({ first }: { first: Locale }) {
     return <div className="flex h-full items-center gap-5">
         <Phone lazy image="reel-ad" lang={spoken} line={i18n.getFixedT(spoken, "workbench")("cloud.landing.phones.ad.line")} captionClassName="text-xs" className="h-full shrink-0" />
         <ul className="flex flex-col items-start gap-1 text-sm">
-            {locales.map((locale) => <li key={locale} lang={locale} className={`rounded-full px-3 py-1 transition-colors ${locale === spoken ? "bg-[var(--sun)] font-medium text-[var(--ink)]" : "text-muted-foreground"}`}>{LOCALE_NAMES[locale]}</li>)}
+            {locales.map((locale) => <li key={locale} lang={locale} className={`rounded-full px-3 py-1 transition-colors ${locale === spoken ? "bg-[var(--sun)] font-medium text-[var(--on-sun)]" : "text-muted-foreground"}`}>{LOCALE_NAMES[locale]}</li>)}
         </ul>
     </div>;
 }

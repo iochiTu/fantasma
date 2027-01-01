@@ -133,6 +133,14 @@ it: with another one, keys saved there can't be read, and the API uses the secre
 fly secrets set --app fantasmai-api-staging --stage PROVIDER_KEYS_SECRET="$(openssl rand -hex 32)"
 ```
 
+To tell people in their browser when a video is finished, make a key pair once with
+`pnpm --filter @fantasmai/api web-push-keys` and set both lines it prints, plus the address push services may write to.
+Keep the pair: with a new one everybody is asked again. Without it the web app doesn't offer notifications.
+
+```bash
+fly secrets set --app fantasmai-api-staging --stage WEB_PUSH_PUBLIC_KEY=… WEB_PUSH_PRIVATE_KEY=… WEB_PUSH_SUBJECT=https://…
+```
+
 The API won't start without a model that checks images, videos and renders before they're saved (one call per file;
 videos and renders are checked on up to 12 stills, and a file it can't check is refused). It runs on a text provider, so it also
 needs `OPENROUTER_API_KEY` (below), and the model must read images. Staging uses DeepSeek V4.1 Flash 1017:
@@ -264,7 +272,7 @@ Both reviews look at the privacy policy (`/legal/privacy`, "Posting to TikTok an
 ### ChatGPT's directory (optional)
 
 Without a listing, people can add the server to ChatGPT by hand, where their plan allows it. A listing puts it in ChatGPT's own directory.
-Claude's directory doesn't take plugins that make pictures or videos with AI, so there it stays with the steps in Agents & API.
+Claude's directory doesn't take plugins that make pictures or videos with AI, so there it stays with the steps in Assistants.
 
 1. At OpenAI, verify the person or company that publishes (platform settings). Only the owner of the organization can send a plugin.
 2. Deploy the API and the web app. They need their final addresses, with `PUBLIC_BASE_URL`: people's sign-ins belong to them.
@@ -311,6 +319,7 @@ or the local agent change, or installed plugins don't update.
 - Deploy again with the same two commands. With one API machine, the API is unavailable for a few seconds while the
   new one starts; jobs in progress carry on afterwards.
 - `fly secrets set` restarts the app's machines; add `--stage` to batch changes until the next deploy.
+- `VIDEO_PHOTOS=1` (API secret) offers "Add photos" in the web's box. Try about ten real products on staging first.
 - Changing a `[build.args]` value in web.toml or admin.toml needs a deploy of that app.
 - A look at the database: `fly mpg connect` (psql through a proxy; the database is not on the public internet).
 - More API machines (`fly scale count 2 --app fantasmai-api-staging`) can share the database: each task runs on one

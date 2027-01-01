@@ -1,0 +1,37 @@
+{
+  "en": {
+    "title": ["title"],
+    "heading": ["shot", "scene", "clip"],
+    "visual": ["visual", "visuals", "visual prompt", "scene description", "b-roll", "broll", "video", "image", "picture", "pictures", "shows", "on screen", "what we see", "what you see"],
+    "narration": ["narration", "narrator", "voiceover", "voice-over", "voice over", "vo", "v.o.", "caption", "text", "audio", "says", "said", "spoken", "spoken line", "line", "dialogue", "script", "what is said"],
+    "ignored": ["on-screen text", "text on screen", "on screen text", "text overlay", "overlay", "music", "sound", "sounds", "sound effect", "sound effects", "sfx", "camera", "duration", "length", "timing", "transition", "hashtags", "notes", "note"]
+  },
+  "es": {
+    "title": ["título", "titulo", "título del vídeo", "título del video"],
+    "heading": ["toma", "plano", "escena", "clip"],
+    "visual": ["visual", "imagen", "vídeo", "imágenes", "se ve", "qué se ve", "descripción visual"],
+    "narration": ["narración", "narracion", "narrador", "voz en off", "texto", "subtítulo", "dice", "se dice", "locución", "voz", "diálogo", "guion", "qué se dice"],
+    "ignored": ["texto en pantalla", "música", "sonido", "sonidos", "efectos de sonido", "cámara", "duración", "transición", "hashtags", "nota", "notas"]
+  },
+  "ja": {
+    "title": ["タイトル"],
+    "heading": ["ショット", "シーン", "カット", "場面"],
+    "visual": ["映像", "画像", "ビジュアル", "絵", "映像の内容", "画面"],
+    "narration": ["ナレーション", "セリフ", "台詞", "テロップ", "字幕", "読み上げ", "音声", "言葉", "せりふ"],
+    "ignored": ["画面上のテキスト", "テキスト", "音楽", "BGM", "効果音", "カメラ", "長さ", "秒数", "ハッシュタグ", "メモ"]
+  },
+  "pt-BR": {
+    "title": ["título", "titulo"],
+    "heading": ["cena", "tomada", "plano", "clipe"],
+    "visual": ["visual", "imagem", "vídeo", "imagens", "mostra", "o que aparece", "descrição visual"],
+    "narration": ["narração", "narracao", "narrador", "locução", "locucao", "texto", "legenda", "diz", "fala", "voz", "diálogo", "roteiro", "o que é dito"],
+    "ignored": ["texto na tela", "música", "som", "sons", "efeitos sonoros", "câmera", "duração", "transição", "hashtags", "nota", "notas"]
+  },
+  "zh-CN": {
+    "title": ["标题", "標題"],
+    "heading": ["镜头", "分镜", "场景", "鏡頭", "分鏡", "場景", "镜", "幕", "分镜头"],
+    "visual": ["画面", "视觉", "镜头描述", "畫面", "图片", "图像", "画面内容", "画面描述"],
+    "narration": ["旁白", "配音", "字幕", "台词", "文案", "说", "口播", "旁白文案", "说的话", "对白", "解说"],
+    "ignored": ["屏幕文字", "画面文字", "音乐", "背景音乐", "音效", "镜头运动", "时长", "转场", "话题标签", "备注"]
+  }
+}

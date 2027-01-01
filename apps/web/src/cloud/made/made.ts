@@ -11,6 +11,8 @@ export type Made = {
     /** A story's pictures, small. */
     pictures: Asset[];
     storyId?: string;
+    /** A story without a video, which Fantasmai can finish. */
+    finish?: true;
     making?: boolean;
     note?: "making" | "failed" | "canceled" | "onDevice" | "noVideo";
 };
@@ -29,9 +31,11 @@ export function madeOfStory(story: StoryRecord, now: number): Made {
     const pictures = shots.filter((shot) => !shot.hidden).flatMap((shot) => (shot.keyframeAssetId ? assets[shot.keyframeAssetId] ?? [] : []));
     const { render } = story, video = render?.status === "succeeded" && render.assetId ? assets[render.assetId] : undefined;
     const running = [render, ...shots.flatMap((shot) => [...shot.takes, ...shot.voiceTakes, ...shot.clipTakes])].some((take) => take && takeIsRunning(take)) || story.batches.some(({ status }) => status === "running");
-    const making = running || (!video && now - Date.parse(story.updatedAt) < 10 * 60_000);
+    // One whose pictures and voices were never asked for waits for someone: it isn't being made.
+    const begun = shots.some((shot) => shot.keyframeAssetId || shot.takes.length || shot.voiceTakes.length || shot.clipTakes.length) || !shots.length;
+    const making = running || (!video && begun && now - Date.parse(story.updatedAt) < 10 * 60_000);
     const note = running || (making && !video) ? "making" : video ? undefined : render?.renderedOn === "device" ? "onDevice" : "noVideo";
-    return { title: story.title || story.idea, files: video ? [video] : [], pictures, storyId: story.id, ...(making ? { making } : {}), ...(note ? { note } : {}) };
+    return { title: story.title || story.idea, ...(!running && !video && !render?.renderedOn && shots.length ? { finish: true as const } : {}), files: video ? [video] : [], pictures, storyId: story.id, ...(making ? { making } : {}), ...(note ? { note } : {}) };
 }
 
 /** The soonest any of the links runs out, in ms since 1970. */

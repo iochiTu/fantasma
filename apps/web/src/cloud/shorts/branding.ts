@@ -1,11 +1,9 @@
-import { renderSize, type AspectRatio, type RenderResolution } from "@fantasmai/contracts";
+import { renderSize, type AspectRatio, type CoverTheme, type RenderResolution } from "@fantasmai/contracts";
 import { t } from "@workbench/lib/i18n";
 import type { ShortProject } from "./store";
 
 export const OUTRO_DURATION_SEC = 2;
 export const OUTRO_ASSET_ID = "__outro_card__";
-export const COVER_THEMES = ["drama", "viral", "minimal"] as const;
-export type CoverTheme = (typeof COVER_THEMES)[number];
 
 const FONT_FAMILY = 'system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 

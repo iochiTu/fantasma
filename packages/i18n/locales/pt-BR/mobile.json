@@ -11,14 +11,14 @@
     "openEditor": "Abrir editor",
     "startShort": "Criar short",
     "startImage": "Criar imagem",
-    "agentsHint": "Copie o link MCP e prompts prontos para Claude, ChatGPT, Gemini ou Grok",
+    "agentsHint": "Conecte Claude, ChatGPT, Gemini ou Grok, com frases para testar",
     "howItWorks": {
       "step1": "Ideia",
       "step2": "Cenas",
       "step3": "Vídeo 9:16"
     },
     "heroHeadline": "Automatize TikTok, Reels e Shorts",
-    "heroSubtitle": "Produza minidramas completos com Claude, ChatGPT ou Gemini via MCP ou crie vídeos 9:16 em toques.",
+    "heroSubtitle": "Peça um vídeo completo ao Claude, ao ChatGPT ou ao Gemini, ou faça um vertical aqui em poucos toques.",
     "replaceHint": "Usar esta cena no lugar do prompt que você editou?",
     "title": "O que você quer criar?",
     "image": {
@@ -371,7 +371,7 @@
     "animaticRunning": "Criando o animatic…",
     "animaticFailed": "Não foi possível criar o último animatic.",
     "animaticSaved": "Ele também está na sua biblioteca.",
-    "madeOnComputer": "O vídeo mais recente do seu agente foi criado no seu computador. Você o encontra lá, em Recursos no Fantasmai.",
+    "madeOnComputer": "O último vídeo do seu assistente foi feito no seu computador. Ele está lá, na Biblioteca do Fantasmai.",
     "animaticSkipped_one": "{{count}} plano ainda não tem quadro-chave e fica de fora.",
     "animaticSkipped_other": "{{count}} planos ainda não têm quadro-chave e ficam de fora.",
     "animaticUnvoiced_one": "{{count}} fala ainda não foi lida: aparece só como legenda.",
@@ -514,17 +514,17 @@
       "dark": "Escuro"
     },
     "agents": {
-      "sectionTitle": "Agentes IA",
+      "sectionTitle": "Assistentes",
       "title": "Use com Claude, ChatGPT, Gemini ou Grok",
-      "description": "Conecte seu agente de IA via MCP e cole este prompt para criar vídeos verticais 9:16 para TikTok/Reels automaticamente.",
-      "copyPrompt": "Copiar prompt para agente IA",
-      "copyMcpUrl": "Copiar URL MCP",
+      "description": "Conecte seu assistente uma vez. Depois diga o que quer; ele mostra primeiro o plano e o preço.",
+      "copyPrompt": "Copiar o pedido",
+      "copyMcpUrl": "Copiar o endereço",
       "copied": "Copiado!",
-      "spotlightBadge": "MCP · AGENTES IA",
+      "spotlightBadge": "Assistentes",
       "spotlightTitle": "Deixe o Claude, o ChatGPT ou o Gemini criar seus vídeos",
-      "spotlightSubtitle": "Copie um prompt com nosso link MCP para automatizar TikTok, Reels e YouTube Shorts.",
-      "setupMcp": "Configurar MCP",
-      "mcpBadge": "MCP",
+      "spotlightSubtitle": "Diga na conversa que você já usa. Você aceita o preço e você aperta postar.",
+      "setupMcp": "Conectar",
+      "mcpBadge": "Assistentes",
       "connect": {
         "title": "Conecte uma vez",
         "hint": "Escolha seu assistente. Isso é feito no site dele; depois, em geral, também funciona no app.",
@@ -542,23 +542,23 @@
       "presets": {
         "drama": {
           "label": "Minidrama 30s",
-          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Crie um minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre uma diretora disfarçada de barista discreta que surpreende um cliente VIP arrogante. Escreva o roteiro, gere visuais consistentes e narração expressiva, adicione legendas grandes e legíveis, renderize no servidor para MP4 e envie o link de download com legenda e hashtags."
+          "prompt": "Com o Fantasmai, faça um minidrama de 30 segundos: uma barista quieta é, na verdade, a dona da empresa, e um cliente grosseiro descobre."
         },
         "season": {
           "label": "Temporada 3 episódios",
-          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Produza uma minissérie vertical 9:16 conectada de 3 episódios usando create_story (passando previousStoryId do Ep 1 -> Ep 2 -> Ep 3 para manter elenco e cenários idênticos). Trave as fichas de personagem, adicione legendas animadas (captionStyle.animation: \"pop\"), termine os episódios 1 e 2 em suspense, renderize cada episódio em MP4 no servidor e envie os 3 links de download com legendas para TikTok/Reels."
+          "prompt": "Com o Fantasmai, faça um drama em três episódios com as mesmas pessoas e lugares. Os dois primeiros terminam em suspense. Mostre antes o plano e o preço."
         },
         "storytime": {
           "label": "Storytime TikTok",
-          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Crie um vídeo vertical 9:16 narrado de 30 segundos para Reels/TikTok sobre uma pequena padaria noturna que só abre após a meia-noite. Crie o gancho e as cenas, gere visuais e locução, queime legendas amarelas chamativas no centro, renderize em MP4 no servidor e responda com a URL de download e o texto do post."
+          "prompt": "Com o Fantasmai, conte uma história de 30 segundos sobre uma padaria minúscula que só abre depois da meia-noite."
         },
         "promo": {
           "label": "Anúncio 15s",
-          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Faça um vídeo promocional vertical 9:16 de 15 segundos destacando uma luminária de mesa inteligente transformando um ambiente aconchegante. Gere as cenas, adicione narração amigável e legendas limpas, renderize no servidor para MP4 e compartilhe o link para baixar e o texto da publicação."
+          "prompt": "Com o Fantasmai, faça um anúncio de 15 segundos da minha luminária de mesa. Ela é pequena, tem luz quente e diminui sozinha."
         },
         "recipe": {
           "label": "Meu próprio formato",
-          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Crie um jogo diário de adivinhação: uma cidade, três pistas da difícil para a fácil e a resposta no final. Salve como receita na minha conta e depois me mostre o roteiro e o preço de hoje para Lisboa. Não faça o vídeo ainda."
+          "prompt": "Com o Fantasmai, crie um jogo diário de adivinhação: uma cidade, três pistas da difícil para a fácil e a resposta no final. Salve como receita e me mostre o roteiro e o preço de hoje para Lisboa. Não faça o vídeo ainda."
         }
       }
     },
@@ -803,7 +803,7 @@
     "none": "Ainda não há clipes",
     "noneHint": "Abra “O que é dito” e toque na primeira e na última linha de um bom momento, ou peça ao seu assistente para escolher.",
     "noWords": "Ninguém fala neste vídeo.",
-    "onComputer": "O vídeo está no seu computador. Para ver os clipes e criar os vídeos, abra Cortes no app da web por lá: suas alterações já estão nele.",
+    "onComputer": "O vídeo está no seu computador. Para ver os clipes e fazer os vídeos, abra Projetos no app web de lá: suas mudanças já estão nele.",
     "delete": "Excluir projeto",
     "deleteBody": "O texto e os clipes de “{{name}}” serão excluídos da sua conta. O navegador que os tiver mantém a própria cópia.",
     "search": "Buscar no que é dito",

@@ -7,7 +7,7 @@ description: Edits the user's own videos and photos on their computer into one f
 
 On the user's computer, free, nothing uploaded, their files never changed. `get_guide` with topics `local`, `captions` and `code` has every option.
 
-**Only online tools?** You can't see their files. They can connect Fantasmai on their computer (web app, Agents & API), or use "Add my video" in Shorts in the web app.
+**Only online tools?** You can't see their files. They can connect Fantasmai on their computer (web app, Assistants), or use "Add my video" in Shorts in the web app.
 
 ## Steps
 

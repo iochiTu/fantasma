@@ -27,7 +27,7 @@ export function setPendingRecipe(id: string | undefined) {
     } catch { /* private mode: they press the button again */ }
 }
 
-/** Recipes whose name or description has every word that was typed, that work where the reader is. */
+/** Recipes whose search text contains every word that was typed, that work where the reader is. */
 export function findRecipes(recipes: readonly LibraryRecipe[], text: (recipe: LibraryRecipe) => string, query: string, on?: LibraryRecipe["on"]): LibraryRecipe[] {
     const plain = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
     const words = plain(query).split(/\s+/).filter(Boolean);

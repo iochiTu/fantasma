@@ -29,6 +29,7 @@ const made = { pictures: "4 of 6", voices: "6 of 6", clips: "0 of 2" };
 const versions = [{ version: "pictures", clips: 0, credits: 58 }, { version: "some_clips", clips: 2, credits: 146 }, { version: "all_clips", clips: 6, credits: 410 }];
 const shownFile = (index: number) => ({ id: `a_${index}`, kind: "image", url: picture(index * 55), link: "http://localhost:3103/made/a_0", width: 90, height: 160 });
 const states: Record<string, { answer: Record<string, unknown>; card?: Record<string, unknown> }> = {
+    writing: { answer: { video: { ...video, title: "", status: "writing" }, script: [] } },
     planned: { answer: { video: { ...video, status: "planned" }, script: script(0), price: { total: 146 }, balance: 300, versions } },
     short: { answer: { video: { ...video, status: "planned" }, script: script(0), price: { total: 146 }, balance: 40, versions } },
     long: { answer: { video: { ...video, status: "planned", lengthSec: 912 }, script: [...script(0), ...script(0), ...script(0)], price: { total: 146 }, balance: 3000 }, card: { long: true } },

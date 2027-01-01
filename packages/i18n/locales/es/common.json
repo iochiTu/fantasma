@@ -56,7 +56,7 @@
     "packName_one": "{{credits}} crédito de Fantasmai",
     "packName_other": "{{credits}} créditos de Fantasmai",
     "openBilling": "Saldo de créditos — abrir facturación y uso",
-    "buyAction": "Comprar créditos",
+    "buyAction": "Agregar créditos",
     "tabs": {
       "buy": "Comprar",
       "usage": "Uso",
@@ -137,13 +137,14 @@
     "videoWaiting": "Tu vídeo te está esperando",
     "videoFailed": "No se pudo terminar tu vídeo",
     "videoWaits": {
-      "pictures": "Sus imágenes ya se pueden ver. Dile a tu asistente que continúe.",
+      "pictures": "Sus imágenes están listas. Míralas y deja que continúe.",
       "credits": "Necesita más créditos para continuar.",
       "limit": "Ha llegado al límite de créditos que aceptaste.",
       "key_limit": "La clave de tu asistente ha llegado a su límite de créditos.",
       "computer": "Abre tu asistente en el ordenador para montarlo.",
       "renderer": "Ahora no se puede montar. Inténtalo más tarde."
-    }
+    },
+    "videoFinished": "Tu video está listo para publicar"
   },
   "jobs": {
     "title": "Tareas activas",
@@ -214,7 +215,7 @@
     "description": "Crea videos terminados en este equipo: cortos, clips de videos largos y montajes de tus propias grabaciones.",
     "longDescription": "Di lo que quieres en una frase y Claude hace el video: mira tus archivos, transcribe lo que se dice, corta, añade subtítulos, títulos y música, y revisa el resultado. Todo se hace en este equipo, gratis, y no se sube nada. Con una clave de Fantasmai también crea imágenes, clips con IA y voces nuevas, que gastan tus créditos de Fantasmai.\n\nNecesita Google Chrome o Microsoft Edge.",
     "keyTitle": "Clave de Fantasmai (opcional)",
-    "keyDescription": "Solo para imágenes, clips y voces nuevas con IA. Créala en la web de Fantasmai: menú de la cuenta, Agentes y API. Déjala vacía para trabajar gratis con tus propios videos."
+    "keyDescription": "Solo para imágenes, clips y voces nuevas con IA. Créala en la web de Fantasmai: menú, Asistentes. Déjala vacía para trabajar gratis con tus propios videos."
   },
   "card": {
     "label": "Video de Fantasmai",
@@ -225,6 +226,7 @@
     "more_one": "{{count}} más",
     "more_other": "{{count}} más",
     "status": {
+      "writing": "Escribiendo",
       "planned": "Plan",
       "running": "En proceso",
       "waiting": "Te espera",
@@ -266,7 +268,7 @@
     "copy": "Copiar el texto",
     "copied": "Copiado",
     "selected": "Seleccionado. Cópialo con el teclado o el menú.",
-    "onComputer": "El video está en tu computadora. En la app web de Fantasmai está en Recursos.",
+    "onComputer": "El video está en tu computadora. En la app web de Fantasmai está en la Biblioteca.",
     "picture": "Imagen del plano {{number}}",
     "unreachable": "No se pudo conectar con Fantasmai.",
     "refused": "No funcionó: {{reason}}",
@@ -294,11 +296,31 @@
         "another": "Quiero otra versión. Pregúntame qué debe cambiar.",
         "animate": "Conviértela en un clip de video corto. Dime primero el precio."
       }
-    }
+    },
+    "writing": "Se está escribiendo el guion. El plan y su precio aparecerán aquí.",
+    "notWritten": "No se pudo escribir el guion."
   },
   "chatgptDirectory": {
     "subtitle": "Videos con una sola frase",
     "description": "Di con tus palabras lo que quieres y ChatGPT crea el video con Fantasmai: escribe el guion, te muestra el plan con su precio y luego crea las imágenes, los clips con IA, las voces, los subtítulos y la música. Lo sigues en el chat, ves ahí el video terminado y recibes un texto y hashtags para publicarlo.\n\nSirve para shorts, explicaciones, videos de productos, pequeños dramas y series, en español, inglés, japonés, portugués, chino y otros idiomas. Después puedes cambiar un plano, el estilo o el idioma, y solo se vuelve a crear lo que cambia.\n\nNecesitas una cuenta de Fantasmai. Crear contenido usa sus créditos, y nada empieza antes de que aceptes el precio."
+  },
+  "videoWarnings": {
+    "clip_failed": "imagen fija: su clip no se pudo crear y no se cobró.",
+    "clip_refused": "imagen fija: el control de seguridad rechazó su clip.",
+    "clip_over_limit": "imagen fija, para no pasar de los créditos que aceptaste.",
+    "line_too_long": "imagen fija: su frase dura más que el clip más largo.",
+    "neighbour_picture": "muestra la imagen del plano de al lado: la suya no se pudo crear.",
+    "old_picture_kept": "conserva su imagen anterior: la nueva no se pudo crear.",
+    "reworded": "el control de seguridad lo rechazó, así que ahora muestra: «{{value}}»",
+    "voice_missing": "su texto es solo un subtítulo: no se pudo leer en voz alta.",
+    "line_cut": "el final de su frase queda cortado.",
+    "card_missing": "Falta la tarjeta final.",
+    "look_may_differ": "{{value}} puede verse un poco distinto de un plano a otro.",
+    "picture_missing": "no tiene imagen.",
+    "long_caption": "su subtítulo es largo; comprueba que dé tiempo a leerlo.",
+    "length": "Dura {{seconds}}; pediste {{asked}}.",
+    "shots_one": "Plano {{shots}}: {{text}}",
+    "shots_other": "Planos {{shots}}: {{text}}"
   },
   "recipeLibrary": {
     "saved": "Guardada desde la página Recetas",
@@ -338,5 +360,10 @@
       "title": "Meme de recortes",
       "description": "Personajes recortados y reunidos en una misma habitación, con sus nombres y una frase «POV»."
     }
-  }
+  },
+  "videoPhotos": {
+    "product": "El producto",
+    "subject": "Lo que muestran las fotos"
+  },
+  "recipeKept": "Guardado de un video terminado"
 }

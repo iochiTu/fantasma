@@ -11,7 +11,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 - `apps/docs` is now ours: the user tutorial (infinite canvas, AI agents & MCP) in every app locale, under
-  `content/tutorial/<lang>/` with the same files in each (English is the source; "docs" in `.claude/launch.json`, port 3300).
+  `content/tutorial/<lang>/` (sections `videos`, `agents`, `canvas`) with the same files in each (English is the source; "docs" in `.claude/launch.json`, port 3300).
   Name buttons with `<UI k="…" />`, which the build replaces with the app's label from `packages/i18n/locales`;
   `pnpm --dir apps/docs test` keeps the translations in step (see `apps/docs/README.md`). Upstream's Chinese site is gone and
   `apps/docs/index.md` no longer exists; `apps/docs/content/docs/` (the todo, pending-test, features and development notes
@@ -104,9 +104,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
   drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
   Shorts Studio (web, `/shorts`, `apps/web/src/cloud/shorts/`): projects live in this browser (`store.ts`; a change made while typing must be
-  applied synchronously, or React puts the field's old text back). Web Home defaults to the Shorts launcher (`defaultHomeMode: "shorts"`,
-  `homeModesFirst: true` on `HostFeatures`, `widgets.tsx`; sidebar puts Shorts and Stories first in `apps/web/src/navigation.ts`).
-  `/shorts` defaults to a 3-step Easy Mode (`components/easy-studio.tsx`: Idea & Style → Story & Cast → Preview & Export, with `CAPTION_PRESETS`,
+  applied synchronously, or React puts the field's old text back). With own keys, Home defaults to the Shorts launcher (`defaultHomeMode: "shorts"`,
+  `homeModesFirst: true` on `HostFeatures`, `widgets.tsx`) and `apps/web/src/navigation.ts` orders its sidebar; Cloud mode has its own Home and menu ("The shell" below).
+  `/shorts` defaults to a 3-step Easy Mode ("Simple" in the app; the other is "Full"; `components/easy-studio.tsx`: Idea & Style → Story & Cast → Preview & Export, with `CAPTION_PRESETS`,
   quick templates with animated 9:16 preview cards in `components/template-preview.tsx`, built-in royalty-free PCM WAV BGM & SFX (`audio-library.ts`, `components/builtin-audio-picker.tsx`), a toggleable 9:16 TikTok/Reels safe-zone overlay (`components/safe-zone-overlay.tsx`), multi-episode series continuation carrying over cast/style/BGM (`series.ts`, `components/series-controls.tsx`), native dialogue lip-sync speaking mode (`shot.speaking` in `pipeline.ts`), 3-hook A/B opening generator (`components/hook-variants.tsx`), 1-click TikTok draft handoff (`sendToTikTokDraft` in `publish.ts`), and `?autodraft=1` auto-drafting from Home) with a 1-click toggle to the 3-column Pro Studio persisted in
   `localStorage["fantasmai:shorts-studio-mode"]`. A script comes from the AI draft or is written by hand
   (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
@@ -118,13 +118,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Paid Cloud requests there go through `runPaidJob` (`paid-jobs.ts`): what was sent is kept in localStorage with its Idempotency-Key until the
   result is saved, so trying again after a lost answer picks up the same job. A new paid call needs it too, with a `request` that is the
   same on every try (local file ids, never the uploads').
-  Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
+  "Ideas for today" on Create shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
   gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
   (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
-  publish time, end time, language and genre (`FEED_GENRES`, names in `common:feed.genres`; an item has one type and at most one genre). The web
-  sidebar (`news-sidebar.tsx`, `shorts/components/feed-panel.tsx`) and the phone's drawer (`apps/mobile/src/components/newsSidebar.tsx`) have one
+  publish time, end time, language and genre (`FEED_GENRES`, names in `common:feed.genres`; an item has one type and at most one genre). The web's
+  sheet of all ideas (`Ideas` in `create/page.tsx`, `shorts/components/feed-panel.tsx`) and the phone's drawer (`apps/mobile/src/components/newsSidebar.tsx`) have one
   filter over types and genres, offering only those with items (`feedFilters` in contracts `feed.ts`); a new type or genre also needs its icon and
-  color in `LOOKS` in both. Own-key mode has no sidebar and asks for nothing.
+  color in `LOOKS` in both. Own-key mode shows no ideas and asks for nothing.
   Drafts for it come from the feed collector (`pnpm feed:collect`, `apps/api/scripts/collect-feed.ts`, `src/feed-collector.ts`), run on a staff
   member's computer, never by the API: it reads `FEED_SOURCES`, has the local Claude Code (`claude -p`, no tools or connectors, since feed text is
   untrusted) pick and write items in every language, saves them under `apps/api/.data/feed-collector` and uploads them to `POST /v1/feed/drafts`, signed with
@@ -224,7 +224,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Hourly, `meterStorage` adds a day's use to `storage_meters` (each file from when it was saved; temporary files never) and every 30 days takes the
   whole credits (ledger reason `storage`), at most what the account has: the rest isn't owed, and files are never deleted for it. Without credits,
   new files past the free amount get `STORAGE_NEEDS_CREDITS`. Every route that saves a user's file asks `StorageBilling.checkRoom` first; results of
-  paid jobs are always saved. `GET /v1/storage` gives use, limit and price (web: account menu → Cloud storage, `cloud-files.tsx`, which also deletes
+  paid jobs are always saved. `GET /v1/storage` gives use, limit and price (web: Library → In my account, `cloud-files.tsx`, which also deletes
   files; phone: Profile; agents: `get_account`). The limits (`ASSET_QUOTA_MB`, `ASSET_QUOTA_PAID_MB`) still apply.
   Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
   (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
@@ -271,23 +271,22 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Idempotency-Key, and `canvas-jobs.ts` follows it as `ModelAdapter.mediaTasks`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
   model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
   Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
-  Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
+  Add credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
   variables it is upstream's local-only workbench.
   Signed out, `/` shows the landing page (`apps/web/src/cloud/landing/`, texts in `workbench:cloud.landing`) with sign-in one step behind it
-  (`PagesThenSignIn` in `sign-in.tsx`); the Recipes page (`/recipes`) is public too, and every other address goes straight to sign-in. An idea typed there waits in sessionStorage and opens as a new
-  Short after sign-in (`openPendingIdea`, with `?autodraft=1` in Cloud mode), made of zooming still pictures (`ideaProject`) so that the free signup
-  credits pay for it; Home's stay AI video. The page runs before the workbench starts, so it may import no stores but the theme's. Keep its claims
+  (`PagesThenSignIn` in `sign-in.tsx`); the Recipes page (`/recipes`) is public too, and every other address goes straight to sign-in. An idea typed there waits in sessionStorage and, after sign-in, in the box on Home (Cloud mode),
+  or opens as a new Short of zooming still pictures (own keys; `openPendingIdea`, `ideaProject`). The page runs before the workbench starts, so it may import no stores but the theme's. Keep its claims
   true: no invented numbers or reviews, no posting by itself (the app opens the upload page), no promised income. The assistant examples
   (`landing/demo.ts`) name the MCP tools really called, tested against the agent guide; clipping runs only on the user's computer.
-  The workspace stays in the browser (upstream's IndexedDB), the only copy: nothing syncs to the account. Generations and
+  The workspace stays in the browser (upstream's IndexedDB), the only copy: nothing syncs to the account (videos asked for in the box are the account's, not the workspace's). Generations and
   reference uploads are temporary on the server (`keep: false`), and `models.ts` deletes each result's server copy once
   downloaded. Signing out keeps the work; another account signing in is asked to sign in as its owner or remove it
   (`local-data.ts`, `other-account.tsx`). Startup asks for persistent storage (`storage.ts`); Account menu → Back up and
   restore exports canvases and assets in upstream's archive formats (`backup.tsx`). A workspace copy synced before this
   (`/v1/sync/*`) is brought down once per account and browser (`pullCloudCopyOnce`, `sync.ts`) and deleted on request
   (`DELETE /v1/sync`; `GET /v1/sync` gives its size).
-  The web's stories (available in both Cloud mode and Own-key mode, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
-  `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the script, cast, Storyboard and Clips steps: takes to pick,
+  The web's stories (available in both Cloud mode and Own-key mode, `apps/web/src/cloud/stories/`): a page under Tools (`/stories/<id>`; `registerStoriesPage()` keeps the old address
+  `/extensions/builtin%3Afantasmai-stories?story=<id>` going) with the script, cast, Storyboard and Clips steps: takes to pick,
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
   The web's stories live only in this browser, apart from the phone's: IndexedDB `fantasmai-stories` (`local-store.ts`; other tabs
   hear changes on a BroadcastChannel), as `LocalStory` documents whose files are the workbench Library's assets (`files.ts`).
@@ -316,7 +315,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Cloud mode's Settings → Models & Pricing has the reverse button and Buy credits (`model-settings.tsx`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
   session exists in `localStorage["fantasmai:auth"]`, third-party plugins (`cloudPlugins`, `builtin:plugins`) stay locked until
   the user explicitly signs out locally or via Cloud mode.
-- Agents (Codex, Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
+- Agents (Codex, Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, Assistants → keys;
   `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
   1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
   only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): agents can make media/speech/renders, create and draft
@@ -335,6 +334,26 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   defaults in contracts `productions.ts`). A production is an ordinary story that the job runner makes by itself (`advanceAll`: cast, pictures, voice, clips, render, check), so nothing depends on the chat. All its state is in the table; a server works on one
   only while it holds its lease, and each part's idempotency key names the run and the try, so two servers never pay for a part twice. Its limit counts from the plan's first start (`state.base`): jobs, holds and credit entries carry `production_id`, and
   `Store.productionAllows` refuses a hold that would pass it. What doesn't fit becomes a moving picture; a failed part gets one more try, a refused shot new words once. Above `ASK_AGAIN_ABOVE_CREDITS` it waits once with the pictures. Plans take ids an assistant made up and places only a scene names (`withOwnNames`); `scriptWarnings` says which shots can't be shorter and why (a shot lasts at least the video model's shortest clip). Anything new it pays for must carry the `productionId`.
+  The web's box (release 1 of `REDESIGN_PLAN.md`): one sentence on Home becomes a production, through session-only `/v1/videos` (`apps/api/src/videos.ts`, `VideoService`; shapes in contracts `videos.ts`). `POST /v1/videos` needs an `Idempotency-Key` and answers at once with status `writing`: the job runner writes the plan
+  under the same lease (`ProductionService`, `state.writing`), charged like any draft; nothing else is made before `/start` names a `maxCredits`. `GET /v1/videos/:id` takes a `pv_…` or `st_…` id and holds with `?since=<updatedAt>&wait=`, so `updated_at` moves only when something changed. `marks` keeps what the user posted where. What had to change is a code
+  (`warnings`, texts in `common:videoWarnings`), not a sentence. Web: `apps/web/src/cloud/create/` (the box and "Your videos", Cloud mode's Home; `wish.ts` pure) and `cloud/video/` (`/made/<st_…>`: `page.tsx`, `strip.tsx`, `post.tsx`, `state.ts` pure and tested, `api.ts` follows it). `fm.css` holds the new look, only inside `.fm`.
+  Changing a finished video: `POST /v1/videos/:id/change` (`changeVideoRequestSchema`, with an `Idempotency-Key`; `video/change.tsx`, `waysToChange` and `changeRequest` in `state.ts`) makes a new version, an ordinary production with `plan.versionOf` and `versionNumber`, and answers its price; the version before stays and keeps playing. `copy()` in `productions.ts`
+  takes over every take that still fits (`story_takes.copied`: pictures, clips, voice lines with the same words and voice), so only what changed is paid for. Lists show one row for all versions (`asOne`: the one that waits for an answer, else the newest that wasn't stopped and didn't fail).
+  Again and better (release 5): everything a text model writes for a video beside its plan is in `apps/api/src/video-writer.ts` (`VideoWriter`; prompts and forgiving parsers in contracts `video-writer.ts`, tested), charged like any text and paid once per `Idempotency-Key` (`sendOnce` in `wish.ts` keeps it until answered). Session-only routes under `/v1/videos`:
+  `ideas`, `like`, `finish`, `:id/rewrite|openings|understand|format|translate`; `create` takes `after` (the next episode) and `format`. `understand` changes nothing: its answer is filled into the page's own choices (`understoodAs`) for the user to check before the price. A translation is a version (`plan.inLanguage`) with the old pictures and clips.
+  Covers (`video/cover.tsx`, `POST /v1/videos/:id/cover`, free): `BrandService.cover`, the same as `make_cover`, over the picture of one shot and in the look that is on the video (`plan.brand`), never simply the usual one. The newest is noted in `marks.coverAssetId` and answered as `cover`, an assistant's too. `covers` in the list says whether the server can draw words (FFmpeg with libass).
+  A plan much like another video of the user says so before it is paid for (`like` on a video, `resemblance` in contracts `formats.ts`). Web: `video/again.tsx`, `video/plan-parts.tsx`, `create/formats.tsx`. "Make one like this" needs FFmpeg on the server and judges by pictures and cuts only; the uploaded file is deleted afterwards.
+  Several looks: an account has named looks, one of them `usual` (`/v1/looks`, session only; web `/looks`, `cloud/looks/`); `save_brand` takes `name` and `usual`, `plan_video` `brandName`.
+  Browser notifications: `WEB_PUSH_*` (pair from `pnpm --filter @fantasmai/api web-push-keys`; `apps/api/src/web-push.ts`, table `web_push_browsers`), sent from `push.ts` when a video is done or waits. In the browser `cloud/push.ts` and `packages/workbench/public/push-sw.js`, whose scope is `/push/` so that it never handles pages. Signing out turns them off.
+  Photos in the box (`create/photos.tsx`, up to `MAX_VIDEO_PHOTOS`): uploaded as they are added, named in `photos`, and put on a cast member that every picture is drawn after. New pictures are drawn, so the page says to compare them. Off in production unless `VIDEO_PHOTOS=1`; `GET /v1/videos` tells the web.
+  A script from another chat (`create/paste.tsx`): `splitScript` (contracts `script-split.ts`, labels per language in `script-labels.json`, shared with Shorts) reads it in the browser, and `script` in `createVideoSchema` makes the plan from exactly those words, without a text request or a charge.
+  The shell (web, Cloud mode, `apps/web/src/cloud/shell/`; release 4 of `REDESIGN_PLAN.md`): `HostFeatures.shell` replaces the workbench's sidebar and top bar (`user-layout.tsx`), and own-key mode keeps those and its Home. The menu is Create, Projects, Library, Assistants, Learn and Tools; on a phone four tabs, with the rest under Profile (`/profile`).
+  `state.ts` (pure, tested in `tests/shell.test.ts`) says which entry an address lights up and what Create shows: a new page needs its address there and in that test. The editors are under `/tools`, which is in the menu only for those who made something by hand or opened one (`tools-shown.ts`), else in the account menu. An open canvas fills the screen, with the credits and account in its own bar.
+  Create (`create/page.tsx`): what needs an answer, the box, what is being made, what is ready to post, the last projects, ideas. The list of videos is asked for once for the whole app (`video/api.ts`). `theme.css` puts the `.fm` colors on the workbench's own tokens, so use tokens, never fixed colors; `startTheme()` follows the device until the user picks one, as the inline script in `index.html` does before.
+  Say Library, never Assets, and Create, Projects, Tools… as `nav.*` and `cloud.tools.names.*` name them, in tool texts, the guide and the skills too.
+  Projects (web, `/projects`, both modes, `apps/web/src/cloud/projects/`): one list of everything, in the account and in this browser. `merge.ts` (pure, tested) joins copies and versions into a row; `state.ts` reads the stores and renames, deletes and copies. With own keys it asks the server nothing. A new kind of project needs an entry there and in the backup.
+  Backup: "Back up everything" (`backup-all.ts`, `packEverything`/`restoreEverything`; `backup-records.ts` pure, tested; `zip.ts` stores without compressing, over 4 GB too) puts every store and its files in one .zip. Restoring puts back what is missing under its old id and changes nothing that is there, so doing it twice is harmless.
+  After something the user did, call the hook's `show`: it starts following afresh. A story that isn't a production falls back to the old `/made` page. An idea from the landing page waits in the box; with own keys it still opens as a Short.
   Extras of a plan (part 5): `template` (contracts `video-templates.ts`, the web's eight), `openings` (kept in the plan with the script's own as number 1; `start_video` `opening` puts one in shot 1 before the price is set), `season`/`episode`/`previousVideoId` (contracts `seasons.ts`) and
   `change_video` `copy` (same pictures, another version; shot ids are mapped to the copy's). `check_video` is `retentionReport` in contracts `retention.ts`, the web's retention coach too: change the rules there. The web's Shorts take templates, season prompt and rules from contracts and keep only their texts and stores.
   The user's look (`save_brand`, table `brands`, `apps/api/src/brand.ts`, `mcp-brand.ts`; shapes and `brandMark` in contracts `brand.ts`): what the user asks for goes first, then the brand, then format or template, then the kind. Handle and logo become the story's `style.watermark` and `style.logoAssetId` and the render request's `logoAssetId`, drawn where
@@ -355,8 +374,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
-  `apps/web/src/cloud/agent-setup.tsx` (in Agents & API) asks "Which assistant do you use?" and shows one path for each, ending with a question that costs nothing; what people paste comes from
-  `agent-setup-commands.ts` (pure, tested). Claude opens first, with the online connector; `Fantasmai.mcpb` stays under Advanced there with its warning explained, since Claude Desktop
+  Assistants (web, `/assistants`, `apps/web/src/cloud/assistants/`; `state.ts` pure and tested) is where they are connected, asked and limited: `?connect=<claude|chatgpt|gemini|grok|other>` shows one path, and `#this-browser` (`APP_PAGES.assistants`) the switches. Claude's form opens filled in (`claudeConnectorLink`). An assistant is "connected"
+  only after its first request; the page asks every few seconds until then. A new one starts with a limit of 100 credits, also on the consent page. Disconnecting stops the videos it is making (`openOfKey`). "Ask in Claude" on Home copies the request and opens the chat, never putting the user's words in an address; the slip on Home goes once that assistant's plan is there.
+  Notes for an assistant (`marks.notes`, `video/notes.tsx`): the user leaves changes on a video's page, `get_video` answers them as `userNotes`, and `change_video` with `notesDone` clears them. `show_video` keeps its caption and hashtags as the video's post text (`marks.post.by`), never over what the user wrote.
+  Lessons (web, `/learn` and one `LessonSlot` a screen, `apps/web/src/cloud/learn/`): `LESSONS` in contracts `lessons.ts`, texts in `workbench:cloud.lessons`, which name buttons with `$t(…)` so that they follow the app. Three drawn steps each (`pictures.tsx`, no words in them) until a film is added to `lesson-films.json` in contracts (data only, checked by `lessonFilmsSchema`: address, length, chapters), with captions in its language and English under `/lesson-films/`. Without a film nothing says one is coming.
+  `VITE_DOCS_URL` adds the link to the tutorial.
+  `apps/web/src/cloud/agent-setup.tsx` has the paths of assistants that live in a terminal or an editor, each ending with a question that costs nothing; what people paste comes from
+  `agent-setup-commands.ts` (pure, tested). `Fantasmai.mcpb` stays under Advanced on Claude's own path with its warning explained, since Claude Desktop
   warns before installing any extension from a file. Buttons in other companies' apps are named in English, as those apps show them; check their docs before changing a step. The example sentences under it
   (`cloud.agents.promptPresets`) are plain requests, the same in the tutorial.
   `agent-plugins/fantasmai/` is one plugin for Claude, Codex and ChatGPT: `plugin.json` (the only manifest written by hand; its version is everyone's) and eight skills with examples. `pnpm agents:skills` writes
@@ -381,7 +405,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `GET /v1/agent-guide`, the site's `/llms.txt`). Tests check it names every tool, so a new tool or app feature needs a line there.
   Local agent (`apps/local-agent`): a stdio MCP server the user's assistant starts on their computer, built into one file
   (`pnpm --filter @fantasmai/local-agent build` → `dist/fantasmai-local.mjs`) that the web build serves at `/fantasmai-local.mjs`
-  (`apps/web/vite.config.ts`) and Agents & API → On this computer explains. It notes the user's files where they are (`library.ts`, media only, by
+  (`apps/web/vite.config.ts`) and Assistants → On this computer explains. It notes the user's files where they are (`library.ts`, media only, by
   their bytes; `~/Fantasmai` or `FANTASMAI_HOME` holds the list, downloads and videos), downloads direct public links (`download.ts`, the API's address
   checks in `apps/api/src/public-address.ts`), and renders with `renderMedia` in the computer's Chrome or Edge, headless with an empty profile
   (`browser.ts`, page in `host/`, served on 127.0.0.1 under a random path). `plan.ts` (pure, tested) turns an agent's edit into a render request.
@@ -400,7 +424,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Without one (`own-videos.ts`, ids `v_…`, plans in `~/Fantasmai/video-plans`) an assistant writes shots of local files, `find` (Wikimedia Commons) or `html`. A search that wasn't answered (`SearchUnavailable`) is never reported as nothing found.
   The app link (part 4 of `AGENT_PLATFORM_PLAN.md`): assistants work in the user's open web app, on canvases, Shorts, Stories and clips (ids `canvas/…`, `short/…`, `story/…`, `clips/…`, files `file/…`). Shapes, limits and addresses in contracts `app-link.ts`; on the server `app-link.ts` (tables `app_links`,
   `app_commands`) and `mcp-app.ts` (`list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `edit_short`, `edit_clips`, `run_app_project`; MCP only). A tool call is a command: the tab holding the Web Lock claims it from the session-only stream `GET /v1/app-link/events`
-  and answers it, or the tool answers `not_open` with a link (at the address of the user's last tab, else `WEB_URL`, else the first of `CORS_ORIGINS`). Off until "Let my assistants use this browser" is on (Agents & API, per browser and account; `/?assistants=link` opens it), never in own-key mode.
+  and answers it, or the tool answers `not_open` with a link (at the address of the user's last tab, else `WEB_URL`, else the first of `CORS_ORIGINS`). Off until "Work on my projects here" is on (Assistants, per browser and account; `/assistants#this-browser` opens it), never in own-key mode.
   Web: `apps/web/src/cloud/app-link/`: `board.ts` (pure, tested: edits to canvas operations, reading, undo, `boardProblems`), `work.ts` (does a command, through the open canvas's session or a temporary one), `index.ts` (lock, stream; the tab looked at last takes over and reads other tabs' changes first, `catchUp`),
   `bar.tsx` (Undo, Stop, Continue, Open). Each `edit_canvas` is one undo step that keeps what the user did since. Generating needs the canvas's page: the tab goes there by itself only when that takes the user away from nothing, else the bar offers "Open". `run_app_project` starts nothing without a
   `maxCredits` that covers the price, and its jobs name their command (`X-App-Command`), so they count for the assistant's key. No tool deletes a canvas. A generator's shape is the nearest its model makes, so results fit their place. The local app adds `open_app` (`open-app.ts`; only our own address:
@@ -479,7 +503,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `packages/transcribe/src/project.ts` (`editClips`, `readLines`, `viewClip`, `mergedProject`) and contracts `undo.ts`. `read_app_project` and `edit_clips` use the account's copy when the web app is closed or lacks the project (`askOrAccount` in `mcp-app.ts`); seeing and making clips needs the browser with the video. The phone: `apps/mobile/src/app/clips/[id].tsx`,
   `src/clipLines.ts`, listed under Projects. A new field of a clip goes into `clippingContentSchema`, or the account drops it.
   `find_reactions` answers clips around reactions, and `make_clips` works without a transcript (exact times, no captions) and takes `cutaways`. Files may be of any size: the agent puts them in a file field of its page over DevTools (`localFiles` in transcribe), and only a browser that may not open them gets them over HTTP. Downloads stop at 10 GB (`MAX_DOWNLOAD_BYTES`) or when the disk is nearly full.
-  Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
+  Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Put videos together on this computer" on (Assistants; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the
   place, and on the story render and animatic routes too: `auto` (default for keys and apps: a connected tab, else the server), `device`

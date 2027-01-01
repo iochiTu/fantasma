@@ -12,7 +12,7 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 ## 1. Get the video
 
 - **On the user's computer:** `add_local_files` with its path. If a subtitle file lies beside it, it is found by itself.
-- **Only online tools:** `upload_video` with a public link to the file itself, if the user may download it (MP4, up to 200 MB and 5 minutes). For a file on their computer or a longer video, they connect Fantasmai there (web app, Agents & API). With neither, ask for a transcript or a description in the same message in which you say what you can do, and work from that.
+- **Only online tools:** `upload_video` with a public link to the file itself, if the user may download it (MP4, up to 200 MB and 5 minutes). For a file on their computer or a longer video, they connect Fantasmai there (web app, Assistants). With neither, ask for a transcript or a description in the same message in which you say what you can do, and work from that.
 - **A link to YouTube, TikTok, Instagram and the like:** it can't be downloaded here, and those sites forbid it. Ask for the file. Don't look for a way around it.
 - **Whose is it?** `whose: "mine"` only when the user made it: then its footage, frames and words may be used again. Otherwise `"someone_else"`. Don't ask just for this.
 

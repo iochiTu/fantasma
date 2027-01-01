@@ -1,7 +1,8 @@
-import type { ApiErrorCode, ProductionWait, PushData, PushDevice } from "@fantasmai/contracts";
+import { MADE_PATH, type ApiErrorCode, type ProductionWait, type PushData, type PushDevice, type WebPushBrowser } from "@fantasmai/contracts";
 import type { FetchLike } from "@fantasmai/model-gateway";
 import { i18nFor } from "./i18n";
 import type { JobRow, Store } from "./store";
+import type { WebPushSender } from "./web-push";
 
 /** One notification for one phone, in Expo's push format. */
 export type PushMessage = { to: string; title: string; body: string; data: PushData; sound: "default" };
@@ -28,6 +29,8 @@ const RECEIPT_DELAY_MS = 60_000;
 export const MAX_PUSH_DEVICES = 10;
 /** How much of the prompt a notification shows. */
 const BODY_CHARS = 120;
+
+const shown = (text: string) => text.length > BODY_CHARS ? `${text.slice(0, BODY_CHARS - 1)}…` : text;
 
 /** A finished batch's push: who gets it, what it says (done of total), and where a tap goes. */
 type BatchPush = {
@@ -97,7 +100,41 @@ export class PushService {
     /** Ticket id -> { token, readyAt } for async Expo delivery receipt verification. */
     private readonly pendingReceipts = new Map<string, { token: string; readyAt: number }>();
 
-    constructor(private readonly deps: { store: Store; sender: PushSender | null; log: Pick<Console, "info" | "error"> }) {}
+    constructor(private readonly deps: { store: Store; sender: PushSender | null; web?: WebPushSender | null; log: Pick<Console, "info" | "error"> }) {}
+
+    /** What a browser has to know to ask its push service for an address. Undefined: this server sends browsers nothing. */
+    get webPublicKey(): string | undefined {
+        return this.deps.web?.publicKey;
+    }
+
+    async saveBrowser(userId: string, { endpoint, keys, locale }: WebPushBrowser): Promise<void> {
+        await this.deps.store.saveWebPush({ userId, endpoint, ...keys, locale, max: MAX_PUSH_DEVICES });
+    }
+
+    /** Tells the user's browsers about a whole video, in each one's language. The same video's news takes the place of the last. */
+    private async tellBrowsers({ userId, storyId, productionId }: { userId: string; storyId: string; productionId: string }, say: (t: ReturnType<typeof i18nFor>["t"]) => { title: string; body: string }): Promise<void> {
+        const { store, web, log } = this.deps;
+        const browsers = web ? await store.webPushBrowsers(userId) : [], gone: string[] = [];
+        await Promise.all(browsers.map(async ({ locale, ...target }) => {
+            try {
+                if (await web!.send(target, { ...say(i18nFor(locale).t), path: `${MADE_PATH}/${storyId}`, tag: productionId }) === "gone") gone.push(target.endpoint);
+            } catch (error) {
+                log.error("[push] a browser wasn't told", { productionId, error });
+            }
+        }));
+        await store.forgetWebPush(gone);
+    }
+
+    /** A whole video is finished (productions.ts). Phones hear it from the job that joined it. */
+    productionFinished(input: { userId: string; storyId: string; productionId: string; title: string }): Promise<void> {
+        return this.keep(this.tellBrowsers(input, (t) => ({ title: t("common:push.videoFinished"), body: shown(input.title) || t("common:push.tapToOpen") })), input.productionId);
+    }
+
+    private keep(work: Promise<void>, productionId: string): Promise<void> {
+        const sending: Promise<void> = work.catch((error) => this.deps.log.error("[push] video notification failed", { productionId, error })).finally(() => this.sending.delete(sending));
+        this.sending.add(sending);
+        return sending;
+    }
 
     async saveDevice(userId: string, device: PushDevice): Promise<void> {
         await this.deps.store.savePushDevice({ userId, ...device, max: MAX_PUSH_DEVICES });
@@ -131,24 +168,18 @@ export class PushService {
 
     /** A video the server was making for an assistant needs the user, or couldn't be finished (productions.ts). */
     productionStopped(input: { userId: string; storyId: string; productionId: string; title: string; why: ProductionWait | "failed"; errorCode?: ApiErrorCode }): Promise<void> {
-        const { store, sender, log } = this.deps;
-        if (!sender) return Promise.resolve();
-        const sending: Promise<void> = (async () => {
-            const devices = await store.pushDevices(input.userId);
-            if (!devices.length) return;
-            await this.dispatch(devices.map((device): PushMessage => {
-                const { t } = i18nFor(device.locale);
-                const failed = input.why === "failed";
-                const why = input.why === "failed" ? t(`errors:${input.errorCode ?? "INTERNAL"}`) : t(`common:push.videoWaits.${input.why}`);
-                const body = input.title ? `${input.title} · ${why}` : why;
-                return {
-                    to: device.token, title: t(failed ? "common:push.videoFailed" : "common:push.videoWaiting"), body: body.length > BODY_CHARS ? `${body.slice(0, BODY_CHARS - 1)}…` : body,
-                    data: { jobId: input.productionId, status: failed ? "failed" : "succeeded", path: `/story/${input.storyId}` }, sound: "default",
-                };
-            }), sender, { productionId: input.productionId });
-        })().catch((error) => log.error("[push] video notification failed", { productionId: input.productionId, error })).finally(() => this.sending.delete(sending));
-        this.sending.add(sending);
-        return sending;
+        const { store, sender } = this.deps, failed = input.why === "failed";
+        const say = (t: ReturnType<typeof i18nFor>["t"]) => {
+            const why = input.why === "failed" ? t(`errors:${input.errorCode ?? "INTERNAL"}`) : t(`common:push.videoWaits.${input.why}`);
+            return { title: t(failed ? "common:push.videoFailed" : "common:push.videoWaiting"), body: shown(input.title ? `${input.title} · ${why}` : why) };
+        };
+        const toPhones = async () => {
+            const devices = sender ? await store.pushDevices(input.userId) : [];
+            if (devices.length) await this.dispatch(devices.map((device): PushMessage => ({
+                to: device.token, ...say(i18nFor(device.locale).t), data: { jobId: input.productionId, status: failed ? "failed" : "succeeded", path: `/story/${input.storyId}` }, sound: "default",
+            })), sender!, { productionId: input.productionId });
+        };
+        return this.keep(Promise.all([toPhones(), this.tellBrowsers(input, say)]).then(() => undefined), input.productionId);
     }
 
     private batchFinished(input: BatchPush): Promise<void> {

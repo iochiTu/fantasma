@@ -14,6 +14,7 @@
     "restore-check": "tsx --env-file-if-exists=.env scripts/restore-check.ts",
     "render-bench": "tsx --env-file-if-exists=.env scripts/render-bench.ts",
     "card-preview": "tsx scripts/card-preview.ts",
+    "web-push-keys": "tsx scripts/web-push-keys.ts",
     "feed:collect": "tsx --env-file-if-exists=.env scripts/collect-feed.ts"
   },
   "dependencies": {

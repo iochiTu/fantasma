@@ -10,7 +10,7 @@
         <meta property="og:description" content="Type one sentence and AI makes the video: script, pictures, voice, captions and music. Works with ChatGPT, Claude and Gemini." />
         <link rel="icon" href="/logo.svg" />
         <title>Fantasmai</title>
-        <script>try{var s=JSON.parse(localStorage.getItem("infinite-canvas-v1:theme_store")||"{}");var t=s.state&&s.state.baseTheme==="light"?"light":"dark";document.documentElement.classList.toggle("dark",t==="dark");document.documentElement.style.colorScheme=t;}catch(e){}</script>
+        <script>try{var k=localStorage,o=k.getItem("infinite-canvas-v1:theme_store"),f=k.getItem("fantasmai:theme"),s=JSON.parse(o||"{}"),l=(f?f==="device":!o)?matchMedia("(prefers-color-scheme: light)").matches:!!s.state&&s.state.baseTheme==="light";document.documentElement.classList.toggle("dark",!l);document.documentElement.style.colorScheme=l?"light":"dark"}catch(e){}</script>
     </head>
     <body class="bg-background text-foreground antialiased">
         <div id="root"></div>

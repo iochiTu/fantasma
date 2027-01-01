@@ -31,6 +31,7 @@ function CloudGenerationCost(props: GenerationCostProps) {
     const description = short
         ? t("cloud.cost.short", { credits: amount, available: formatNumber(i18n.language, balance.available) })
         : t("cloud.cost.estimate", { count: credits, credits: amount });
+    const label = props.showLabel ? description : amount;
     if (short) {
         return (
             <button
@@ -38,17 +39,17 @@ function CloudGenerationCost(props: GenerationCostProps) {
                 title={description}
                 aria-label={`${description} ${t("common:credits.buyAction")}`}
                 onClick={() => openBuyCredits("buy")}
-                className="flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-destructive tabular-nums underline-offset-2 hover:underline"
+                className="flex max-w-full cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-left text-xs font-medium text-destructive tabular-nums underline-offset-2 hover:underline"
             >
                 <Coins className="size-3.5" aria-hidden />
-                <span aria-hidden>{amount}</span>
+                <span aria-hidden>{label}</span>
             </button>
         );
     }
     return (
-        <span title={description} className={cn("flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums")}>
+        <span title={description} className={cn("flex items-center gap-1 text-muted-foreground tabular-nums", props.showLabel ? "text-sm" : "shrink-0 text-xs")}>
             <Coins className="size-3.5" aria-hidden />
-            <span aria-hidden>{amount}</span>
+            <span aria-hidden>{label}</span>
             <span className="sr-only">{description}</span>
         </span>
     );

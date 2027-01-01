@@ -11,12 +11,13 @@ import type { ReferenceImage } from "@workbench/types/image";
 
 type MentionState = { range: Range; query: string };
 
-export function CreationPromptEditor({ value, references, placeholder, onChange, onSubmit, dialog = false }: {
+export function CreationPromptEditor({ value, references, placeholder, onChange, onSubmit, submitOnEnter = false, dialog = false }: {
     value: string;
     references: ReferenceImage[];
     placeholder: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
+    submitOnEnter?: boolean;
     dialog?: boolean;
 }) {
     const editorRef = useRef<HTMLDivElement>(null);
@@ -142,7 +143,7 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                 return;
             }
         }
-        if (event.key === "Enter" && !event.shiftKey) {
+        if (event.key === "Enter" && !event.shiftKey && (submitOnEnter || event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             onSubmit();
         }
@@ -182,7 +183,7 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                 data-placeholder={placeholder}
                 className={cn(
                     "whitespace-pre-wrap overflow-y-auto text-base leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]",
-                    dialog ? "h-[52dvh] min-h-64 rounded-xl border p-4" : "max-h-48 min-h-20 rounded-lg py-1 pr-10",
+                    dialog ? "h-[52dvh] rounded-xl border p-4 focus-visible:border-ring" : "max-h-48 min-h-20 rounded-lg py-1 pr-10",
                 )}
                 onInput={(event) => {
                     if (composing.current) return;
@@ -217,7 +218,7 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                 <Dialog.Root open={expanded} onOpenChange={setExpanded}>
                     <Dialog.Portal>
                         <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45 duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0" />
-                        <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(760px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl border bg-card p-5 shadow-2xl duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95" onOpenAutoFocus={(event) => event.preventDefault()}>
+                        <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] max-h-[calc(100dvh-1rem)] w-[min(760px,calc(100vw-2rem))] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl border bg-card p-5 shadow-2xl duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95" onOpenAutoFocus={(event) => event.preventDefault()}>
                             <div className="flex items-center justify-between gap-2">
                                 <Dialog.Title className="text-base font-semibold">{t("composer.editPrompt")}</Dialog.Title>
                                 <Dialog.Close asChild>
@@ -237,6 +238,9 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                                         onSubmit();
                                     }}
                                 />
+                            </div>
+                            <div className="mt-3 flex justify-end">
+                                <Dialog.Close asChild><Button type="button" className="min-h-10">{t("common:actions.done")}</Button></Dialog.Close>
                             </div>
                         </Dialog.Content>
                     </Dialog.Portal>

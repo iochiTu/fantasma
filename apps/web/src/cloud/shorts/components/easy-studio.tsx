@@ -1,8 +1,8 @@
 import {
-    ASPECT_RATIO_KEYS, CAPTION_LOOKS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
+    ASPECT_RATIO_KEYS, CAPTION_LOOKS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor, languageName,
     type AspectRatio, type CaptionStyle, type SpeechVoice,
 } from "@fantasmai/contracts";
-import { formatDuration, formatNumber } from "@fantasmai/i18n";
+import { formatDuration, formatNumber, isLocale } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
@@ -13,7 +13,7 @@ import {
     AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, Bot, Check, CheckCircle2, ChevronDown, ChevronRight,
     CloudUpload, Copy, Download, ExternalLink, Film, Link2, Loader2, Play, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Users,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { openAgentsDialog } from "../../agents";
@@ -25,9 +25,9 @@ import { Card } from "../../stories/cards";
 import { AssetVideo } from "../../stories/media";
 import { CONTENT_LOCALES } from "../dubbing";
 import { isOwnScene, ownFootage, voiceReads } from "../footage";
-import { estimateShortCredits, isShortsOwnKey, plannedSeconds, problemMessage, scriptProblemMessage, type PipelinePhase, type PipelineProgress } from "../pipeline";
+import { estimateShortCredits, isShortsOwnKey, needsSpeech, plannedSeconds, problemMessage, scriptProblemMessage, type PipelinePhase, type PipelineProgress } from "../pipeline";
 import { sendToTikTokDraft } from "../publish";
-import { useShortRenderSupport } from "../render-price";
+import { browserRendersShort, useShortRenderSupport } from "../render-price";
 import { SHOT_DURATIONS, scriptProblem, shotSeconds } from "../script";
 import { recordShotMedia } from "../shot-takes";
 import { newShortShot, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
@@ -42,7 +42,10 @@ import { DubbingDialog } from "./dubbing-dialog";
 import { HookVariantsDialog } from "./hook-variants";
 import { AddFootageButton, KeepSoundSwitch } from "./own-footage";
 import { RetentionCoach } from "./retention-coach";
-import { downloadFilename } from "./preview-panel";
+import { ExportFormatsDialog, type ExportOptions } from "./export-dialog";
+import { useRenderSelection } from "./preview-panel";
+import { StoryboardPreview } from "./storyboard-preview";
+import { TimelineDialog } from "./timeline-editor";
 import { SafeZoneOverlay, SafeZoneToggleButton } from "./safe-zone-overlay";
 import { SeasonSplitterDialog } from "./season-dialog";
 import { NextEpisodeButton } from "./series-controls";
@@ -114,7 +117,7 @@ export type EasyStudioProps = {
     onSelectProject: (id: string) => void;
     onDraftScript: () => Promise<boolean>;
     onRunFull: () => void;
-    onRerender: () => void;
+    onExportAspects: (options: ExportOptions) => void;
     onNew: () => void;
     onSelectEpisode?: (id: string, autodraft: boolean) => void;
     onDubbed?: (projectId: string, voiceShotIds: string[]) => void;
@@ -134,7 +137,7 @@ export function EasyStudio({
     onSelectProject,
     onDraftScript,
     onRunFull,
-    onRerender,
+    onExportAspects,
     onNew,
     onSelectEpisode,
     onDubbed,
@@ -146,10 +149,16 @@ export function EasyStudio({
     const ownKey = isShortsOwnKey();
     const credits = useCredits();
     useShortRenderSupport();
-    const estimate = useMemo(() => estimateShortCredits(project), [project]);
+    const checkingPrice = !ownKey && browserRendersShort(project.aspectRatio, project.resolution) === undefined;
+    const estimate = checkingPrice ? null : estimateShortCredits(project);
     const shortOfCredits = Boolean(!ownKey && estimate && credits !== undefined && credits.available < estimate.total);
 
     const [step, setStep] = useState<EasyStep>(() => initialStepFor(project, busy));
+    const steps = useRef<HTMLElement>(null);
+    useEffect(() => {
+        steps.current?.scrollIntoView({ block: "nearest" });
+    }, [step]);
+    const [templatesOpen, setTemplatesOpen] = useState(false);
     const [castOpen, setCastOpen] = useState(() => Boolean(project.cast?.length));
     const [openPrompts, setOpenPrompts] = useState<Record<string, boolean>>({});
     const [copiedPost, setCopiedPost] = useState(false);
@@ -164,6 +173,7 @@ export function EasyStudio({
             prevProjectIdRef.current = project.id;
             prevShotsLenRef.current = project.shots.length;
             setStep(initialStepFor(project, busy));
+            setTemplatesOpen(false);
             setCastOpen(Boolean(project.cast?.length));
             setOpenPrompts({});
             return;
@@ -251,8 +261,13 @@ export function EasyStudio({
 
     const problem = scriptProblem(project);
     const hasVisuals = project.shots.some((shot) => Boolean(shot.localAssetId));
-    const latestRender = project.renders[0];
+    const allVisuals = hasVisuals && project.shots.every((shot) => shot.localAssetId);
+    const needsGeneration = !allVisuals || project.shots.some((shot) => needsSpeech(project, shot));
+    const { latestRender, chooseSize, filename } = useRenderSelection(project);
     const renderAsset = useAsset(latestRender?.assetId);
+    // A new export should replace the draft preview as soon as it is ready.
+    const [previewBefore, setPreviewBefore] = useState<string>();
+    const showingEdits = allVisuals && latestRender && previewBefore === project.renders[0]?.id;
     const activePhaseIndex = PIPELINE_STEPS.indexOf(progress.phase as (typeof PIPELINE_STEPS)[number]);
     const percent = Math.max(0, Math.min(100, Math.round(progress.progress * 100)));
 
@@ -291,18 +306,18 @@ export function EasyStudio({
     ];
 
     return <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-        <nav aria-label={t("cloud.shorts.easy.stepsLabel")} className="grid grid-cols-3 gap-2">
+        <nav ref={steps} aria-label={t("cloud.shorts.easy.stepsLabel")} className="grid grid-cols-3 gap-2">
             {stepLabels.map(({ id, label }) => {
                 const active = step === id;
                 const completed = (id === 1 && project.shots.length > 0)
-                    || (id === 2 && (hasVisuals || Boolean(latestRender)))
+                    || (id === 2 && (allVisuals || Boolean(latestRender)))
                     || (id === 3 && Boolean(latestRender));
-                return <button key={id} type="button" onClick={() => setStep(id)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors sm:text-sm ${active ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                return <button key={id} type="button" aria-current={active ? "step" : undefined} onClick={() => setStep(id)}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2.5 text-sm font-medium transition-colors sm:flex-row sm:gap-2 sm:px-3 ${active ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                     <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${active ? "bg-primary text-primary-foreground" : completed ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                         {completed && !active ? <Check className="size-3" aria-hidden /> : id}
                     </span>
-                    <span className="truncate">{label}</span>
+                    <span className="max-w-full text-balance wrap-anywhere">{label}</span>
                 </button>;
             })}
         </nav>
@@ -333,14 +348,14 @@ export function EasyStudio({
                     placeholder={t("cloud.shorts.home.ideaPlaceholder")}
                     aria-label={t("cloud.shorts.easy.ideaTitle")}
                     onChange={(event) => onUpdate((current) => ({ ...current, topic: event.target.value, scriptMode: "ai" }))}
-                    className="min-h-24 text-sm"
+                    className="min-h-24 text-base"
                 />
 
                 <div className="flex flex-wrap items-center gap-1.5">
                     {STARTER_TOPIC_KEYS.map((key) => {
                         const text = t(`cloud.shorts.script.starters.${key}`);
                         return <button key={key} type="button" disabled={busy} onClick={() => onFillTopic(text)}
-                            className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50">
+                            className="min-h-10 rounded-lg border border-border px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50">
                             {text}
                         </button>;
                     })}
@@ -351,27 +366,22 @@ export function EasyStudio({
                     />
                 </div>
 
-                <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-                    <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.home.templatesLabel")}</span>
-                    <QuickTemplateChips variant="cards" project={project} disabled={busy} onCreated={onSelectProject} />
-                </div>
-
-                <div className="border-t border-border pt-3">
-                    <BuiltinBgmPicker
-                        compact
-                        activeId={builtinBgmId}
-                        hasBgm={Boolean(project.bgm)}
-                        disabled={busy}
-                        onPick={({ assetId, title, volume }) => onUpdate((current) => ({
-                            ...current,
-                            bgm: { assetId, title, volume, duck: current.bgm?.duck ?? true },
-                        }))}
-                        onClear={() => onUpdate(({ bgm: _bgm, ...rest }) => rest)}
-                    />
+                <div className="border-t border-border pt-1">
+                    <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-medium" aria-expanded={templatesOpen} onClick={() => setTemplatesOpen(!templatesOpen)}>
+                        {t("cloud.shorts.home.templatesLabel")}<ChevronDown className={`size-4 shrink-0 ${templatesOpen ? "rotate-180" : ""}`} aria-hidden />
+                    </button>
+                    {templatesOpen && <QuickTemplateChips variant="cards" project={project} disabled={busy} onCreated={onSelectProject} />}
                 </div>
             </Card>
 
-            <Card title={t("cloud.shorts.easy.lookTitle")} hint={t("cloud.shorts.easy.lookHint")}>
+            <details className="group space-y-4 rounded-xl border border-border bg-card p-4">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                    <span className="text-sm font-semibold">{t("cloud.shorts.easy.lookTitle")}
+                        <span className="mt-1 block font-normal text-muted-foreground">{t(`story:aspect.${ASPECT_RATIO_KEYS[project.aspectRatio]}`)} · {secondsText(project.targetSec)} · {isLocale(project.contentLocale) ? t(`cloud.shorts.languages.${project.contentLocale}`) : languageName(project.contentLocale)}</span>
+                    </span>
+                    <ChevronDown aria-hidden className="size-5 shrink-0 group-open:rotate-180" />
+                </summary>
+                <p className="text-sm text-muted-foreground">{t("cloud.shorts.easy.lookHint")}</p>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.settings.aspectLabel")}</span>
@@ -431,7 +441,7 @@ export function EasyStudio({
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.voiceover.enableLabel")}</span>
-                            <Switch checked={project.voiceoverEnabled} disabled={busy}
+                            <Switch aria-label={t("cloud.shorts.voiceover.enableLabel")} checked={project.voiceoverEnabled} disabled={busy}
                                 onCheckedChange={(voiceoverEnabled) => onUpdate((current) => ({ ...current, voiceoverEnabled }))} />
                         </div>
                         {project.voiceoverEnabled ? <Select value={project.voice} disabled={busy}
@@ -474,9 +484,9 @@ export function EasyStudio({
                         onClear={() => onUpdate(({ bgm: _bgm, ...rest }) => rest)}
                     />
                 </div>
-            </Card>
+            </details>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 [&_button]:min-h-11 max-sm:[&_button]:w-full">
                 {project.shots.length > 0 ? <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(2)}>
                     {t("cloud.shorts.easy.reviewScript")}
                     <ArrowRight className="size-4" aria-hidden />
@@ -698,44 +708,46 @@ export function EasyStudio({
                 <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="end" />
             </div> : null}
 
-            <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/95 p-3.5 shadow-lg backdrop-blur">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setStep(1)}>
-                        <ArrowLeft className="size-3.5" aria-hidden />
-                        {t("cloud.shorts.easy.backToIdea")}
+            <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur">
+                {allVisuals ? <div className="flex flex-wrap items-center gap-2">
+                    <TimelineDialog project={project} busy={busy} onUpdate={onUpdate} />
+                    <Button type="button" className="min-h-10" onClick={() => { setPreviewBefore(project.renders[0]?.id); setStep(3); }}>
+                        <Play className="size-4" aria-hidden />{t("cloud.shorts.easy.previewExport")}
                     </Button>
-                    {!ownKey ? <span className="font-medium text-foreground">
-                        {estimate
+                </div> : <Button type="button" variant="ghost" size="sm" onClick={() => setStep(1)}>
+                    <ArrowLeft className="size-3.5" aria-hidden />
+                    {t("cloud.shorts.easy.backToIdea")}
+                </Button>}
+                {needsGeneration && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {problem && <span className="text-destructive">{scriptProblemMessage(problem)}</span>}
+                    {!ownKey && <span role="status">
+                        {checkingPrice ? t("common:status.loading") : estimate
                             ? t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })
                             : t("cloud.shorts.board.unpriced")}
-                    </span> : null}
-                    {problem ? <span className="text-destructive">{scriptProblemMessage(problem)}</span> : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
+                    </span>}
+                    {shortOfCredits && <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                         {t("common:credits.buyAction")}
-                    </Button> : null}
-                    <Button type="button" disabled={busy || Boolean(problem) || shortOfCredits} onClick={() => {
+                    </Button>}
+                    <Button type="button" variant={allVisuals ? "outline" : "default"} className="min-h-10" disabled={busy || checkingPrice || Boolean(problem) || shortOfCredits} onClick={() => {
                         setStep(3);
                         onRunFull();
                     }}>
-                        <Play className="size-4" aria-hidden />
-                        {t("cloud.shorts.easy.generateVideo")}
+                        <Sparkles className="size-4" aria-hidden />
+                        {t(allVisuals ? "cloud.shorts.easy.generateVoice" : "cloud.shorts.easy.generateVideo")}
                     </Button>
-                </div>
+                </div>}
             </div>
         </div> : null}
 
         {step === 3 ? <div className="flex flex-col gap-4">
-            {(busy || progress.phase !== "idle") ? <Card title={t("cloud.shorts.easy.progressTitle")}>
+            {(busy || progress.phase === "failed" || progress.phase === "canceled") ? <Card title={t("cloud.shorts.easy.progressTitle")}>
                 <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {PIPELINE_STEPS.map((stage, index) => {
                         const skipped = stage === "voiceover" && !project.voiceoverEnabled;
                         const done = progress.phase === "done"
                             || (stage === "script" && project.shots.length > 0 && progress.phase !== "script")
                             || (stage === "visuals" && hasVisuals && activePhaseIndex > 1)
-                            || (stage === "voiceover" && project.voiceoverEnabled && activePhaseIndex > 2)
-                            || (stage === "render" && Boolean(latestRender) && !busy && progress.phase === "idle");
+                            || (stage === "voiceover" && project.voiceoverEnabled && activePhaseIndex > 2);
                         const active = busy && progress.phase === stage;
                         return <li key={stage} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs ${active ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
                             {active ? <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
@@ -746,7 +758,7 @@ export function EasyStudio({
                     })}
                 </ol>
 
-                {busy || progress.phase === "done" ? <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3">
+                {busy ? <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3">
                     <span className="text-xs font-medium">{progress.stepLabel}</span>
                     <div role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}
                         className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -761,8 +773,13 @@ export function EasyStudio({
                 {progress.phase === "canceled" ? <p className="text-xs text-muted-foreground">{t("cloud.shorts.preview.canceled")}</p> : null}
             </Card> : null}
 
-            <Card title={t("cloud.shorts.preview.outputTitle")}>
-                {latestRender ? <div className="flex flex-col items-center gap-4">
+            <Card title={t(latestRender && !showingEdits ? "cloud.shorts.preview.lastExport" : "cloud.shorts.preview.outputTitle")}>
+                {latestRender && allVisuals && !busy && <Button type="button" className="min-h-10 self-center" variant="outline"
+                    onClick={() => setPreviewBefore(showingEdits ? undefined : project.renders[0]?.id)}>
+                    {t(showingEdits ? "cloud.shorts.preview.showExport" : "cloud.shorts.preview.showEdits")}
+                </Button>}
+                {latestRender && !showingEdits ? <div className="flex flex-col items-center gap-4">
+                    {chooseSize}
                     <div className="overflow-hidden rounded-2xl border border-border bg-black/90 p-1 shadow-md">
                         <div className="relative inline-block max-w-full overflow-hidden rounded-xl">
                             <AssetVideo
@@ -794,17 +811,14 @@ export function EasyStudio({
                                     {t(`cloud.shorts.easy.caption_${presetId}`)}
                                 </button>
                             ))}
-                            <Button type="button" size="sm" variant="outline" disabled={busy || !hasVisuals} onClick={onRerender}>
-                                <RefreshCw className="size-3.5" aria-hidden />
-                                {t("cloud.shorts.easy.reexport")}
-                            </Button>
+                            <ExportFormatsDialog project={project} busy={busy} hasVisuals={hasVisuals} onExport={onExportAspects} />
                         </div>
 
                         <div className="flex flex-wrap items-center justify-center gap-2">
                             {renderAsset ? <a
                                 href={renderAsset.url}
-                                download={downloadFilename(project.title || project.topic)}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                                download={filename}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                                 <Download className="size-4" aria-hidden />
                                 {t("cloud.shorts.easy.downloadMp4")}
                             </a> : null}
@@ -819,12 +833,20 @@ export function EasyStudio({
                             </Button>
                         </div>
                     </div>
+                </div> : allVisuals && !busy ? <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
+                    <StoryboardPreview project={project} />
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button type="button" variant="outline" className="min-h-11" onClick={() => setStep(2)}>
+                            <ArrowLeft className="size-4" aria-hidden />{t("cloud.shorts.easy.backToScript")}
+                        </Button>
+                        <ExportFormatsDialog project={project} busy={busy} hasVisuals={hasVisuals} onExport={onExportAspects} />
+                    </div>
                 </div> : <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
                     <Film className="size-8 opacity-50" aria-hidden />
                     <p>{t("cloud.shorts.preview.empty")}</p>
-                    {!busy && project.shots.length > 0 ? <Button type="button" disabled={shortOfCredits} onClick={onRunFull}>
-                        <Play className="size-4" aria-hidden />
-                        {t("cloud.shorts.easy.generateVideo")}
+                    {!busy && project.shots.length > 0 ? <Button type="button" onClick={() => setStep(2)}>
+                        <ArrowLeft className="size-4" aria-hidden />
+                        {t("cloud.shorts.easy.backToScript")}
                     </Button> : !busy ? <Button type="button" variant="outline" onClick={() => setStep(1)}>
                         <ArrowLeft className="size-4" aria-hidden />
                         {t("cloud.shorts.easy.backToIdea")}
@@ -833,10 +855,10 @@ export function EasyStudio({
             </Card>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setStep(2)}>
+                {latestRender && !showingEdits && <Button type="button" variant="ghost" size="sm" onClick={() => setStep(2)}>
                     <ArrowLeft className="size-3.5" aria-hidden />
                     {t("cloud.shorts.easy.backToScript")}
-                </Button>
+                </Button>}
                 <div className="flex flex-wrap items-center gap-2">
                     {!ownKey && onSyncCloud ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onSyncCloud}>
                         {syncingCloud ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <CloudUpload className="size-3.5" aria-hidden />}

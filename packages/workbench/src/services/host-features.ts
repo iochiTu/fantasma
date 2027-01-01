@@ -45,6 +45,8 @@ export type HostFeatures = {
     hideGenerationOptionEditor?: boolean;
     settingsTabTitleOverrides?: Partial<Record<string, () => string>>;
     settingsTabs?: readonly HostSettingsTab[];
+    /** Everyday settings alongside the language picker, before the editor defaults. */
+    preferenceControls?: ComponentType;
     /** Channels the host keeps by itself: usable, but not listed for editing. */
     hiddenChannels?: readonly string[];
     externalAgentComponent?: ComponentType;
@@ -61,6 +63,8 @@ export type HostFeatures = {
     sidebarTopAction?: ComponentType<{ collapsed: boolean; folded: boolean }>;
     sidebarSection?: ComponentType;
     rightSidebar?: ComponentType;
+    /** What is around every page but an open canvas, in place of the sidebar and top bar. `children` is where the page goes. */
+    shell?: ComponentType<{ children: ReactNode }>;
     homeHero?: HostHomeHero;
     homeModes?: readonly HostHomeMode[];
     defaultHomeMode?: string;

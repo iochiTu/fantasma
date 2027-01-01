@@ -122,7 +122,7 @@ test("whatever is finished comes with its page in the web app, can be shown in t
 
     // A whole video: nothing to see while it is a plan, then one address from the start to the end.
     const plan = await call<Video & { link?: string }>("plan_video", short), { id } = plan.video;
-    assert.equal(plan.link, undefined);
+    assert.equal(plan.link, `${webUrl}/made/${plan.video.storyId}`, "a plan has its page too");
     const making = await call<Video & { link?: string }>("start_video", { id, maxCredits: plan.price!.total });
     const { storyId } = await s.services.productions.get(me.user.id, id);
     assert.equal(making.link, `${webUrl}/made/${storyId}`);

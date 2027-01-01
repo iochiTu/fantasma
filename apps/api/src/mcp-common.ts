@@ -30,7 +30,7 @@ export type ToolResult = { content: Content[]; structuredContent?: Record<string
 /** What an agent should do about an error, beside the message its user reads. */
 const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can add credits, in Fantasmai itself (account menu). Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
-    API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, account menu, Agents & API.",
+    API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, Assistants.",
     VIDEO_LIMIT_REACHED: "This would cost more than the user agreed to for this video, so nothing started. Ask them for a higher maxCredits, or choose a cheaper version (version \"pictures\" costs the least).",
     MODERATION_BLOCKED: "The safety check refused this. Change what it asks for, or ask the user; don't reword it to get around the check.",
     MODEL_UNAVAILABLE: "No such model, or it is switched off now. Leave modelId out, or take an id from list_models.",
@@ -46,7 +46,7 @@ const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
 };
 
 /** Who makes a video that is too large for our server. */
-export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips is joined on the user's computer: by their open web app (Chrome, Edge or Safari) with "Render agents' videos in this browser" on (account menu, Agents & API), or by the local Fantasmai app.`;
+export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips is joined on the user's computer: by their open web app (Chrome, Edge or Safari) with "Put videos together on this computer" on (Assistants), or by the local Fantasmai app.`;
 
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
@@ -60,6 +60,9 @@ const ISSUE_HINTS: Record<string, string> = {
     recipe_footage: "This recipe needs footage. Find the user's clip with list_files or send the uploadVideo link from get_account. Use the chosen clip in the script.",
     recipe_format: "Keep the recipe's reference format. To use a different reference, first make a separate recipe.",
     recipe_format_gone: "The studied format this recipe follows was deleted, and with it the check that episodes don't repeat the original. Tell the user. If they agree, save the recipe without formatId (read the version, then recipe with edit); or study the video again, save_format, and save the recipe with the new formatId.",
+    no_such_look: "The user has no saved look with that name: save_brand without anything lists them.",
+    look_name_taken: "Another look has that name. Change that one by its name, or give this one another.",
+    too_many_looks: "The user has as many looks as fit. Change one of them instead, by its name.",
     recipe_name_taken: "That name is taken. Find it with list_account_recipes before updating, or give the copy a new title.",
     recipe_inputs: "Give inputs under the names the recipe asks for, listed in the error. Take the values from the user's request, and ask only for what they left out.",
     recipe_input_names: "Two inputs of the recipe have the same name. Give each its own.",
@@ -72,7 +75,7 @@ const ISSUE_HINTS: Record<string, string> = {
     invalid_format: "It isn't written the way this field needs.",
     unrecognized_keys: "There is no such field; check the names.",
     END_BEFORE_START: "The end has to be after the start.",
-    no_renderer: "This isn't about a model: this server can't join videos now. Everything already made is safe in the account. Try again later; or, if the user turns on \"Render agents' videos in this browser\" (web app, account menu, Agents & API) and keeps it open, use renderOn \"device\"; or the local agent joins it on their computer for free.",
+    no_renderer: "This isn't about a model: this server can't join videos now. Everything already made is safe in the account. Try again later; or, if the user turns on \"Put videos together on this computer\" (web app, Assistants) and keeps it open, use renderOn \"device\"; or the local agent joins it on their computer for free.",
     story_not_file: "That is a story, not a file. Only the user can delete one: phone app, Stories, open it, Delete story.",
     url_or_data_required: "Give either url or data, not both.",
     unsupported_type: "The file isn't a type this tool takes. The link must lead to the file itself, not to a page about it.",
@@ -120,7 +123,7 @@ const ISSUE_HINTS: Record<string, string> = {
     nothing_to_change: "The call changes nothing: give at least one field to change.",
     no_picture_yet: "Nothing here has a picture yet: run_app_project makes them.",
     nothing_to_see: "There is no finished video yet: run_app_project joins it.",
-    file_needed: "It starts from a long video. list_app_projects with what \"files\" shows what is in the web app's Assets. If it isn't there, ask the user to add it (Assets, or Clipping in the web app), then try again.",
+    file_needed: "It starts from a long video. list_app_projects with what \"files\" shows what is in the web app's Library. If it isn't there, ask the user to add it (Library, or Tools, Clips from a long video, in the web app), then try again.",
     file_not_here: "The long video itself isn't in the web app any more. Ask the user to choose it again on its page (the link), then repeat this.",
     too_short: "It is shorter than a second.",
     no_two_people: "Two people weren't found in the picture there. view_app_project shows what is.",
@@ -150,6 +153,7 @@ const ISSUE_HINTS: Record<string, string> = {
     needs_at_least: "The limit is too low for even the cheapest version; the number is what it needs. Ask the user, or make it shorter with change_video.",
     price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can add credits, in Fantasmai itself (account menu).",
     already_done: "It is finished: get_video gives the file. To change it, change_video first, then start_video.",
+    not_written: "Its script isn't written yet, so there is nothing to change: start_video with this id has it written, or plan_video starts another.",
     still_running: "It is being made. Wait with get_video, then change it; or stop_video first (what is made is kept).",
     no_such_format: "This account has no such format: list_formats lists them. A new one comes from studying a video, then save_format.",
     no_such_study: "Nothing was measured under that id: study the video first (study_video in the Fantasmai app on the user's computer, or study_upload), then save_format with the studyId it gives.",
@@ -213,7 +217,7 @@ export function jobNext(job: GenerationJob, story?: StoryTarget): string | undef
     }
     if (job.status === "failed") return `${(job.errorCode && CODE_HINTS[job.errorCode]) ?? "It failed."} What didn't succeed wasn't charged.`;
     if (job.status === "canceled") return undefined;
-    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Assets. The link opens Assets there, in the browser that made it: say so, and ${agentHandOver("hosted")}`;
+    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Library. The link opens the Library there, in the browser that made it: say so, and ${agentHandOver("hosted")}`;
     if (story?.target === "character" || story?.target === "location") {
         return `Look at it with view_files. If it is right, pick it: update_story_cast with kind "${story.target}", id "${story.targetId}" and refAssetIds ["${job.results[0]?.id}"] (add ids already in the list that you want to keep). Until then no shot follows it.`;
     }
@@ -282,7 +286,7 @@ export const idempotencyKey = idempotencyKeySchema.optional()
 export const renderOn = renderPlaceSchema.optional().describe("Where it is made. \"auto\" (default): the user's open web app if they turned that on, else the server. "
     + "\"server\": when you need a download link. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
 export const RENDER_PRICE = `Costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s of video on the server, 1 when the user's web app makes it.`;
-export const DEVICE_NOTE = "If render.on is \"device\", the finished video is only on the user's computer (Assets in the web app): results stays empty.";
+export const DEVICE_NOTE = "If render.on is \"device\", the finished video is only on the user's computer (the Library in the web app): results stays empty.";
 
 /** For tools' `annotations`: what a call can do, so clients know when to ask their user. */
 export const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };

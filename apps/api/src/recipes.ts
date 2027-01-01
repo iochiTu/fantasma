@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, RECIPE_TEXT_LIMITS, accountRecipeSchema, readSavedRecipe, type AccountRecipe, type LibraryRecipeId, type SavedLibraryRecipe } from "@fantasmai/contracts";
+import { RECIPE_EMAIL, RECIPE_FILE_ID, RECIPE_PATH, RECIPE_SECRET, RECIPE_TEXT_LIMITS, WRITER_RECIPE_CHARS, accountRecipeSchema, readSavedRecipe, recipeNeeds, type AccountRecipe, type LibraryRecipeId, type SavedLibraryRecipe } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 
@@ -56,6 +56,16 @@ export class RecipeService {
         const { recipe, leftOut } = readSavedRecipe(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
         return { id, ...revision(row), currentVersion: Number(row.current_version), recipe, ...(leftOut.length ? { leftOut } : {}),
             produced: Boolean(row.latest_video), ...(row.latest_video ? { latestVideoId: String(row.latest_video) } : {}) };
+    }
+
+    /** Those our own text model can follow by itself, the newest first: short enough, and without anything a computer or the user has to bring. */
+    async forWriter(userId: string, limit = 20): Promise<{ id: string; recipe: AccountRecipe }[]> {
+        const { rows } = await this.db.query(`SELECT r.id, v.content FROM video_recipes r JOIN video_recipe_versions v ON v.recipe_id = r.id AND v.version = r.version
+            WHERE r.user_id = $1 AND length(v.content->>'steps') <= $2 ORDER BY r.updated_at DESC, r.id LIMIT 100`, [userId, WRITER_RECIPE_CHARS]);
+        return rows.flatMap((row) => {
+            const { recipe } = readSavedRecipe(typeof row.content === "string" ? JSON.parse(row.content) : row.content);
+            return Object.values(recipeNeeds(recipe)).some(Boolean) ? [] : [{ id: String(row.id), recipe }];
+        }).slice(0, limit);
     }
 
     async history(userId: string, id: string) {

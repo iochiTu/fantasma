@@ -14,7 +14,7 @@ One sentence from the user is enough. You choose the way, length, look and words
 - Only online tools (`generate_image`, `render_video`…): you can't see files on their computer.
 - Both, but no `save_to_computer`: make whole videos with the online `plan_video`. For anything joined here, bring each result over with `download_media` and its link (`aiGenerated: true`).
 - The local tools without an account (no `generate_image`): `plan_video` there makes videos from the user's files, free videos and pages you write.
-- No Fantasmai tools at all: say so, and point to the Fantasmai web app, account menu, **Agents & API**, which connects this assistant. Don't pretend to make anything.
+- No Fantasmai tools at all: say so, and point to the Fantasmai web app, **Assistants**, which connects this assistant. Don't pretend to make anything.
 
 `get_guide` (free) has the details for your connection. Where a skill and the guide differ, the guide is right. [references/tools.md](references/tools.md) lists every tool with its limits. Results carry `next` (what to do now) and errors `hint` (how to fix it): follow them.
 
@@ -35,7 +35,7 @@ For new videos use `plan_video` (your script and its price), `start_video` (agre
 
 If your assistant shows no such skills, use `get_guide` with the topic `video`, `templates`, `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
 
-"Change what you made": find it first. `get_video` without an id lists the latest videos; then `change_video` with only what changes, and `start_video`. What it doesn't list is in `list_app_projects` (Shorts, stories, canvases and clips in their open web app: guide topic `projects`), `list_stories`, `list_files` or `list_generations`, or in `list_local_media` on the computer. "This shot looks fake" is one shot made again, not a new video.
+"Change what you made": find it first. `get_video` without an id lists the latest videos; then `change_video` with only what changes, and `start_video`. `userNotes` on a video are changes the user left there for you: do them in one call with `notesDone` true. What it doesn't list is in `list_app_projects` (Shorts, stories, canvases and clips in their open web app: guide topic `projects`), `list_stories`, `list_files` or `list_generations`, or in `list_local_media` on the computer. "This shot looks fake" is one shot made again, not a new video.
 
 ## 3. Don't interview the user
 

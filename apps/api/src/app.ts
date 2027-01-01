@@ -4,7 +4,7 @@ import {
     APP_ANSWER_MAX_BYTES, APP_COMMAND_HEADER, BROWSER_RENDER_HOLD_TTL_MS, CLIPPING_LIMITS, IDEMPOTENCY_HEADER, appLinkQuerySchema, appLinkStateSchema, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, libraryRecipe, renderDeviceQuerySchema,
-    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
+    pushDeviceRemovalSchema, pushDeviceSchema, webPushRemovalSchema, webPushSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
     type StoryRecord,
     type ClippingProject,
 } from "@fantasmai/contracts";
@@ -21,6 +21,7 @@ import { ZodError } from "zod";
 import { registerAdminRoutes } from "./admin";
 import { addFeedDrafts, isFeedUploadToken, publishedFeed } from "./feed";
 import { LOOK_MS, PING_MS } from "./app-link";
+import type { SavedLook } from "./brand";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
@@ -266,7 +267,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     // ── Agents: API keys and MCP ─────────────────────────────────────────────
     // Keys are managed from the user's own session only (apiKeyMayUse refuses these routes to keys).
 
-    app.get("/v1/api-keys", async (c) => c.json({ keys: (await store.listApiKeys(c.get("user").id)).map(apiKeyToContract) }));
+    app.get("/v1/api-keys", async (c) => {
+        const userId = c.get("user").id, [keys, videos] = await Promise.all([store.listApiKeys(userId), services.productions.db.countsByKey(userId)]);
+        return c.json({ keys: keys.map((key) => ({ ...apiKeyToContract(key), videos: videos.get(key.id) ?? 0 })) });
+    });
 
     /** Makes a key. The response is the only time the secret is shown. */
     app.post("/v1/api-keys", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
@@ -301,10 +305,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     /**
      * Revokes a key, or disconnects an app, at once: tokens the app holds stop working here even before the web
-     * app revokes its grant at Supabase Auth. Jobs already started keep running.
+     * app revokes its grant at Supabase Auth. The videos it is making stop, and what is made of them stays; single jobs already started finish.
      */
     app.delete("/v1/api-keys/:id", async (c) => {
-        if (!(await store.revokeApiKey(c.req.param("id"), c.get("user").id))) throw new ApiError("NOT_FOUND");
+        const user = c.get("user"), id = c.req.param("id"), { productions } = services;
+        if (!(await store.revokeApiKey(id, user.id))) throw new ApiError("NOT_FOUND");
+        for (const video of await productions.db.openOfKey(user.id, id)) await productions.stop(user, video.id);
         return c.body(null, 204);
     });
 
@@ -364,6 +370,32 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.delete("/v1/push/devices", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
         const { token } = pushDeviceRemovalSchema.parse(await c.req.json().catch(() => ({})));
         await push.removeDevice(c.get("user").id, token);
+        return c.body(null, 204);
+    });
+
+    /** A browser that wants to be told when a whole video is finished or needs its user. Session only. */
+    app.get("/v1/push/web", (c) => c.json({ publicKey: push.webPublicKey }));
+    app.put("/v1/push/web", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const browser = webPushSchema.parse(await c.req.json().catch(() => ({})));
+        if (!push.webPublicKey) throw new ApiError("NOT_FOUND");
+        await push.saveBrowser(c.get("user").id, browser);
+        return c.body(null, 204);
+    });
+    app.delete("/v1/push/web", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        await store.removeWebPush(c.get("user").id, webPushRemovalSchema.parse(await c.req.json().catch(() => ({}))).endpoint);
+        return c.body(null, 204);
+    });
+
+    // The user's looks (brand.ts): assistants have save_brand for them.
+    const lookView = async (c: Context<Env>, looks: SavedLook[]) => {
+        const files = new Map((await store.assetsByIds(c.get("user").id, looks.flatMap(({ brand }) => brand.logoAssetId ?? []))).map((asset) => [asset.id, asset])), sign = signerFor(c);
+        return Promise.all(looks.map(async (look) => { const logo = files.get(look.brand.logoAssetId ?? ""); return { ...look, ...(logo ? { logo: { url: (await sign(logo.thumbnailKey ?? logo.storageKey)).url } } : {}) }; }));
+    };
+    app.get("/v1/looks", async (c) => c.json({ looks: await lookView(c, await services.brands.list(c.get("user").id)) }));
+    app.post("/v1/looks", bodyLimit({ maxSize: 16 * 1024 }), async (c) => c.json({ look: (await lookView(c, [await services.brands.write(c.get("user"), undefined, await c.req.json().catch(() => ({})))]))[0] }, 201));
+    app.patch("/v1/looks/:id", bodyLimit({ maxSize: 16 * 1024 }), async (c) => c.json({ look: (await lookView(c, [await services.brands.write(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})))]))[0] }));
+    app.delete("/v1/looks/:id", async (c) => {
+        await services.brands.delete(c.get("user"), c.req.param("id"));
         return c.body(null, 204);
     });
 
@@ -768,6 +800,59 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.post("/v1/clipping/:id/undo", async (c) => clippingAnswer(c, await clipping.undo(c.get("user").id, c.req.param("id"))));
     app.delete("/v1/clipping/:id", async (c) => {
         await clipping.delete(c.get("user").id, c.req.param("id"));
+        return c.body(null, 204);
+    });
+
+    // ── Whole videos ─────────────────────────────────────────────────────────
+    // One sentence, one price, one video (videos.ts), for the user's own pages: session only, since assistants have plan_video.
+
+    const { videos } = services;
+    const videoAnswer = async (c: Context<Env>, row: Awaited<ReturnType<typeof videos.row>>) => ({ video: await videos.view(c.get("user"), row, signerFor(c)) });
+
+    app.get("/v1/videos", async (c) => c.json(await videos.list(c.get("user"), clampLimit(c.req.query("limit"), 12, 50), signerFor(c))));
+
+    /** Has the script written; the answer comes at once, and the plan is followed with GET. The same Idempotency-Key finds the same video. */
+    app.post("/v1/videos", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+        const row = await videos.create(c.get("user"), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) });
+        return c.json(await videoAnswer(c, row), 202);
+    });
+
+    const { writer } = services;
+    const small = bodyLimit({ maxSize: 16 * 1024 });
+    /** Three ideas for the box, for a few credits. */
+    app.post("/v1/videos/ideas", small, async (c) => c.json(await writer.ideas(c.get("user"), await c.req.json().catch(() => ({})), c.get("locale"))));
+    /** "Make one like this": answers without a format while the video is measured. Its words come along, so the body may be long. */
+    app.post("/v1/videos/like", bodyLimit({ maxSize: 512 * 1024 }), async (c) => c.json({ format: await writer.like(c.get("user"), await c.req.json().catch(() => ({})), c.get("locale")) }));
+    app.post("/v1/videos/finish", small, async (c) => c.json(await videoAnswer(c, await videos.finish(c.get("user"), await c.req.json().catch(() => ({})), c.get("locale"))), 202));
+
+    // What our text model writes for a video there is, each for a few credits that its button names.
+    app.post("/v1/videos/:id/rewrite", small, async (c) => c.json(await videoAnswer(c, await videos.rewrite(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"))), 202));
+    app.post("/v1/videos/:id/openings", async (c) => c.json(await videoAnswer(c, await writer.openings(c.get("user"), await videos.row(c.get("user").id, c.req.param("id"))))));
+    app.post("/v1/videos/:id/understand", small, async (c) => c.json(await videos.understand(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"), signerFor(c))));
+    app.post("/v1/videos/:id/format", async (c) => c.json(await writer.keepFormat(c.get("user"), await videos.row(c.get("user").id, c.req.param("id")), c.get("locale"))));
+    /** Large words over one of its pictures, free. Answers the video with its `cover`. */
+    app.post("/v1/videos/:id/cover", small, async (c) => c.json(await videoAnswer(c, await videos.cover(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})))), 201));
+    /** The same Idempotency-Key finds the same version. */
+    app.post("/v1/videos/:id/translate", small, async (c) =>
+        c.json(await videoAnswer(c, await writer.translate(c.get("user"), await videos.row(c.get("user").id, c.req.param("id")), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) })), 202));
+
+    /** By the video's id or its story's. ?since=<updatedAt>&wait=N holds the answer until something changed. */
+    app.get("/v1/videos/:id", async (c) => c.json(await videoAnswer(c, await videos.changed(c.get("user").id, c.req.param("id"), c.req.query("since"), Number(c.req.query("wait")) || 0, c.req.raw.signal))));
+
+    app.patch("/v1/videos/:id", bodyLimit({ maxSize: 256 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.update(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale")))));
+
+    /** What the user pointed at: a new version of a finished video, planned and priced. The same Idempotency-Key finds the same version. */
+    app.post("/v1/videos/:id/change", bodyLimit({ maxSize: 256 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.change(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), { locale: c.get("locale"), requestKey: idempotencyKeyOf(c) })), 202));
+
+    app.post("/v1/videos/:id/start", bodyLimit({ maxSize: 4 * 1024 }), async (c) =>
+        c.json(await videoAnswer(c, await videos.start(c.get("user"), c.req.param("id"), await c.req.json().catch(() => ({})), c.get("locale"))), 202));
+
+    app.post("/v1/videos/:id/stop", async (c) => c.json(await videoAnswer(c, await videos.stop(c.get("user"), c.req.param("id")))));
+
+    app.delete("/v1/videos/:id", async (c) => {
+        await videos.delete(c.get("user"), c.req.param("id"));
         return c.body(null, 204);
     });
 

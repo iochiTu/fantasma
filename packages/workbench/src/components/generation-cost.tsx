@@ -7,6 +7,7 @@ export type GenerationCostProps = {
     /** The selected model, as the model picker stores it (group and model). */
     model: string;
     count: number;
+    showLabel?: boolean;
     /** Optional prompt/text used by character-priced capabilities like speech. */
     prompt?: string;
     config: AiConfig;

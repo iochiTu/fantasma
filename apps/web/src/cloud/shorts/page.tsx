@@ -9,9 +9,9 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
-import { registerShortsTopicPicker } from "../news-sidebar";
 import { syncShortToCloud } from "../stories/cloud-sync";
 import { AskDialog, type Question } from "./components/ask-dialog";
+import type { ExportOptions } from "./components/export-dialog";
 import { EasyStudio } from "./components/easy-studio";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
@@ -23,7 +23,7 @@ import { SeasonSplitterDialog } from "./components/season-dialog";
 import { NextEpisodeButton, SeriesEpisodeBar } from "./components/series-controls";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
-    problemMessage, renderProjectAspects, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
+    problemMessage, renderProjectAspects, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
 import { useShortRenderSupport } from "./render-price";
 import { fillTopic, scriptProblem, topicIsTyped } from "./script";
@@ -195,11 +195,6 @@ export function ShortsRoute() {
         });
     }, [project, t, updateProject]);
 
-    useEffect(() => {
-        registerShortsTopicPicker(suggestTopic);
-        return () => registerShortsTopicPicker(null);
-    }, [suggestTopic]);
-
     if (!id || listLoading || itemLoading) {
         return <div className="studio-surface flex h-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -272,6 +267,11 @@ export function ShortsRoute() {
         onDubbed={handleDubbed}
     />;
     const settingsNode = <SettingsPanel project={project} busy={pageBusy} onUpdate={updateProject} onAsk={setQuestion} />;
+    const exportAspects = ({ aspects, resolution, frameMode }: ExportOptions) => void runTask(async (signal) => {
+        await renderProjectAspects(project.id, { aspects, resolution, frameMode, signal, onProgress: setProgress });
+        setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
+        toast.success(t("cloud.shorts.export.finishedToast"), workbenchMessageOptions.success);
+    });
     const previewNode = <PreviewPanel
         project={project}
         projects={projects ?? []}
@@ -279,15 +279,7 @@ export function ShortsRoute() {
         busy={pageBusy}
         onSelectProject={(nextId) => { setProgress(IDLE_PROGRESS); navigate(`/shorts/${encodeURIComponent(nextId)}`); }}
         onDeleteProject={(targetId) => void handleDelete(targetId)}
-        onRerender={() => void runTask(async (signal) => {
-            await renderProjectVideo(project.id, { signal, onProgress: setProgress });
-            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-        })}
-        onExportAspects={({ aspects, resolution, frameMode }) => void runTask(async (signal) => {
-            await renderProjectAspects(project.id, { aspects, resolution, frameMode, signal, onProgress: setProgress });
-            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-            toast.success(t("cloud.shorts.export.finishedToast", { count: aspects.length }), workbenchMessageOptions.success);
-        })}
+        onExportAspects={exportAspects}
     />;
 
     const handleSyncCloud = async () => {
@@ -307,7 +299,7 @@ export function ShortsRoute() {
         {(["easy", "pro"] as const).map((modeOption) => {
             const active = studioMode === modeOption;
             return <button key={modeOption} type="button" aria-pressed={active} onClick={() => changeStudioMode(modeOption)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+                className={`min-h-9 rounded-md px-2.5 py-1 text-sm font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
                 {t(modeOption === "easy" ? "cloud.shorts.easy.modeEasy" : "cloud.shorts.easy.modePro")}
             </button>;
         })}
@@ -329,8 +321,12 @@ export function ShortsRoute() {
                         </p>
                     </div>
 
-                    {studioMode === "easy" ? <div className="flex flex-wrap items-center gap-2">
+                    {studioMode === "easy" ? <div className="flex max-w-full flex-wrap items-center gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal">
                         {modeToggle}
+                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
+                            <Plus className="size-4" aria-hidden />
+                            {t("cloud.shorts.newShort")}
+                        </Button>
                         {!ownKey ? <Button type="button" size="sm" variant="outline" disabled={pageBusy} onClick={() => void handleSyncCloud()}>
                             {syncingCloud ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <CloudUpload className="size-3.5" aria-hidden />}
                             {t(syncingCloud ? "cloud.cloudSync.syncing" : "cloud.cloudSync.syncToCloud")}
@@ -338,10 +334,6 @@ export function ShortsRoute() {
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
-                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
-                            <Plus className="size-4" aria-hidden />
-                            {t("cloud.shorts.newShort")}
-                        </Button>
                         {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
                             <Square className="size-4" aria-hidden />
                             {t("cloud.shorts.stopPipeline")}
@@ -427,10 +419,7 @@ export function ShortsRoute() {
                             await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
                             toast.success(t("cloud.shorts.preview.finishedToast"), workbenchMessageOptions.success);
                         })}
-                        onRerender={() => void runTask(async (signal) => {
-                            await renderProjectVideo(project.id, { signal, onProgress: setProgress });
-                            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
-                        })}
+                        onExportAspects={exportAspects}
                         onNew={() => void handleNew()}
                         onSelectEpisode={(createdId, autodraft) => {
                             setProgress(IDLE_PROGRESS);

@@ -12,7 +12,7 @@ import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-moda
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import {
     ArrowDown, ArrowUp, AudioLines, Clapperboard, FolderOpen, ImageIcon, Images, Link2, Loader2, Lock, Mic, PenLine, Play, Plus, RefreshCw,
-    PanelsTopLeft, RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
+    RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,7 +29,7 @@ import { SHOT_DURATIONS, projectShots, scriptProblem, shotVoiceId, splitScript }
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
-import { TimelineEditor } from "./timeline-editor";
+import { TimelineDialog } from "./timeline-editor";
 import { ClipTools } from "./clip-tools";
 import { SelectiveEdit } from "./selective-edit";
 import { ShortCast, ShotCast } from "./short-cast";
@@ -408,17 +408,7 @@ export function ScriptPanel({
                         onGenerate={(shots, lines) => onGenerateVisual(shots, "generate", lines)} />}
                     <HookVariantsDialog key={`hooks:${project.id}`} project={project} busy={busy} onUpdate={onUpdate} />
                     <DubbingDialog key={`dub:${project.id}`} project={project} busy={busy} onDubbed={onDubbed} />
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button type="button" size="sm" variant="outline" disabled={busy || Boolean(missing.length)}>
-                                <PanelsTopLeft aria-hidden />{t("cloud.stories.timeline.title")}
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="workbench-dialog max-h-[94dvh] overflow-y-auto sm:max-w-5xl" aria-describedby={undefined}>
-                            <DialogTitle className="pr-6">{t("cloud.stories.timeline.title")}</DialogTitle>
-                            <TimelineEditor key={project.id} project={project} onUpdate={onUpdate} />
-                        </DialogContent>
-                    </Dialog>
+                    <TimelineDialog project={project} busy={busy} onUpdate={onUpdate} />
                     {!missing.length && <Dialog>
                         <DialogTrigger asChild>
                             <Button type="button" size="sm" variant="secondary" disabled={busy}>

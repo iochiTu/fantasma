@@ -113,7 +113,7 @@ export const shortPersonEditSchema = z.object({
 
 const shortInputs = {
     title: z.string().trim().max(120).optional(),
-    mode: z.enum(["replace_all", "add_or_change"]).optional().describe("How to read shots. \"add_or_change\" (default): those with an id change in place, new ones go at the end. \"replace_all\": shots is the whole Short in order; shots left out are removed (their files stay in Assets)."),
+    mode: z.enum(["replace_all", "add_or_change"]).optional().describe("How to read shots. \"add_or_change\" (default): those with an id change in place, new ones go at the end. \"replace_all\": shots is the whole Short in order; shots left out are removed (their files stay in the Library)."),
     shots: z.array(shortShotEditSchema).min(1).max(APP_LINK_LIMITS.shots).optional(),
     removeShots: z.array(itemId).min(1).max(APP_LINK_LIMITS.shots).optional().describe("Shots to take out, by id."),
     pictures: z.enum(["clip", "still"]).optional().describe("How new shots are made unless they say otherwise."),
@@ -164,7 +164,7 @@ const clipsInputs = {
         title: z.enum(["auto", "top", "low", "off"]).optional().describe("Where the clip's title is on its first seconds. auto: away from the faces."),
         removePauses: z.boolean().optional().describe("Take out long pauses."),
         resolution: z.enum(RENDER_RESOLUTIONS).optional(),
-    }).strict().optional().describe("How every clip looks. Kept as the user's choice in the Clipping page."),
+    }).strict().optional().describe("How every clip looks. Kept as the user's choice."),
 };
 
 /** What run_app_project makes of a Short, a Story or clips. */
@@ -175,7 +175,7 @@ const waitSeconds = z.number().int().min(0).max(APP_LINK_LIMITS.waitSec).optiona
 
 export const appCommandInputs = {
     list_app_projects: z.object({
-        what: z.enum(["projects", "files", "prompts"]).default("projects").describe("projects: what is in the browser. files: pictures, clips and sounds in its Library (Assets). prompts: tried image prompts to learn from (give search)."),
+        what: z.enum(["projects", "files", "prompts"]).default("projects").describe("projects: what is in the browser. files: pictures, clips and sounds in its Library. prompts: tried image prompts to learn from (give search)."),
         kind: z.enum(APP_PROJECT_KINDS).optional().describe("Only these projects. clips: long videos whose words are written down, with the clips made of them."),
         search: z.string().max(200).optional().describe("Words in the title or prompt."),
     }).strict(),
@@ -282,13 +282,16 @@ export type AppAnswer = z.infer<typeof appAnswerSchema>;
 /** Generations and renders a tab starts for a command name it, so they count for the assistant's key and its limit (POST /v1/generations, /v1/renders/browser). */
 export const APP_COMMAND_HEADER = "X-App-Command";
 
-/** The web app's address opens Agents & API at the switch with `?assistants=link`. */
+/** The page where assistants are connected, and the place on it with the switches for this browser. */
+export const ASSISTANTS_PATH = "/assistants";
+export const THIS_BROWSER_HASH = "#this-browser";
+/** The address of those switches before that page was there. It still works. */
 export const ASSISTANTS_PARAM = "assistants";
 
 /** Pages of the web app an assistant may open or name, and nothing else. */
 export const APP_PAGES = {
     home: "/", canvases: "/canvas", library: "/assets", shorts: "/shorts", stories: "/stories", clipping: "/clipping", transcripts: "/transcripts",
-    assistants: `/?${ASSISTANTS_PARAM}=link`,
+    assistants: `${ASSISTANTS_PATH}${THIS_BROWSER_HASH}`,
 } as const;
 export type AppPage = keyof typeof APP_PAGES;
 

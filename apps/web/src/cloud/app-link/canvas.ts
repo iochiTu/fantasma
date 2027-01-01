@@ -38,7 +38,7 @@ import type { Work } from "./work";
 const OPEN_WAIT_MS = 38_000;
 const FILE_SIZE = 340;
 /** Pages people work on: an assistant doesn't take them away from these. */
-const AT_WORK = /^\/(create|shorts|stories|clipping|transcripts|extensions)(\/|$)/;
+const AT_WORK = /^\/($|(create|made|shorts|stories|clipping|transcripts|extensions)(\/|$))/;
 
 // ── Canvases ────────────────────────────────────────────────────────────────
 

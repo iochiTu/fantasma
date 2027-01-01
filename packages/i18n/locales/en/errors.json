@@ -7,7 +7,7 @@
   "INSUFFICIENT_CREDITS": "You don't have enough credits for this.",
   "API_KEY_LIMIT_REACHED": "This API key has reached its credit limit. Raise the limit or use another key.",
   "VIDEO_LIMIT_REACHED": "This video has reached the credit limit you agreed to. Raise the limit to go on.",
-  "API_KEY_EXPIRED": "This API key has expired. Make a new key, or extend this one in Agents & API.",
+  "API_KEY_EXPIRED": "This API key has expired. Make a new key, or extend this one in Assistants.",
   "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
   "MODERATION_BLOCKED": "This request was blocked by our content policy.",
   "MODEL_UNAVAILABLE": "This model isn't available right now. Try another one.",

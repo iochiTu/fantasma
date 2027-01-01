@@ -106,6 +106,8 @@ export type AssetRow = {
     parentAssetIds: string[];
     /** The API key or connected app that made it, if one did. */
     apiKeyId?: string;
+    /** It is a part of a video that one asked for (assetsForJobs, listAssets). */
+    forAgent?: true;
     /**
      * Set for a file its client keeps itself (`keep: false`): it stays out of the Library and the cleanup sweep removes it
      * at this time, unless the client deleted it first.
@@ -586,8 +588,12 @@ function toTask(row: Row): TaskRow {
     };
 }
 
+/** Made for a video that a key or connected app asked for, also when the user agreed to it themself and so pays for it (productions.ts). */
+const FOR_AGENT = "EXISTS (SELECT 1 FROM jobs j JOIN productions p ON p.id = j.production_id WHERE j.id = assets.job_id AND p.made_by_key_id IS NOT NULL)";
+
 function toAsset(row: Row): AssetRow {
     return {
+        ...(row.for_agent === true ? { forAgent: true as const } : {}),
         id: String(row.id),
         userId: String(row.user_id),
         kind: row.kind as AssetKind,
@@ -700,7 +706,7 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "app_links", "app_commands", "story_batches", "short_batches", "productions", "stories", "text_requests", "storage_meters", "social_accounts", "video_formats", "video_recipes", "brands", "clipping_projects"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "web_push_browsers", "render_devices", "app_links", "app_commands", "story_batches", "short_batches", "productions", "stories", "text_requests", "storage_meters", "social_accounts", "video_formats", "video_recipes", "brands", "clipping_projects"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -738,7 +744,8 @@ export class Store {
     /** Whether a key's cap leaves room for this many more credits. Call with the user locked. */
     private async keyAllows(tx: Sql, apiKeyId: string | undefined, credits: number): Promise<boolean> {
         if (!apiKeyId) return true;
-        const key = await this.one(tx, "SELECT credit_limit FROM api_keys WHERE id = $1", apiKeyId);
+        const key = await this.one(tx, "SELECT credit_limit FROM api_keys WHERE id = $1 AND revoked_at IS NULL", apiKeyId);
+        // Disconnected: nothing more is paid for in its name, whatever was still being made.
         if (!key) return false;
         if (key.credit_limit === null || key.credit_limit === undefined) return true;
         return (await this.keyUsage(tx, apiKeyId)) + credits <= Number(key.credit_limit);
@@ -1198,18 +1205,18 @@ export class Store {
     }
 
     async storyForJob(jobId: string): Promise<string | undefined> {
-        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? String(row.story_id) : undefined;
     }
 
     /** What a story's job was made for: a sheet of a character, say, or a shot's clip. */
     async storyTargetOfJob(jobId: string): Promise<{ storyId: string; target: string; targetId: string } | undefined> {
-        const row = await this.one(this.db, "SELECT story_id, target_kind, target_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT story_id, target_kind, target_id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? { storyId: String(row.story_id), target: String(row.target_kind), targetId: String(row.target_id) } : undefined;
     }
 
     async storyTakeForJob(jobId: string): Promise<string | undefined> {
-        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 ORDER BY copied LIMIT 1", jobId);
         return row ? String(row.id) : undefined;
     }
 
@@ -1777,14 +1784,14 @@ export class Store {
         const refs = [...storyRefIds(row), ...shots.flatMap((shot) => [shot.keyframe_asset_id, shot.clip_asset_id].filter((id): id is string => typeof id === "string"))];
         const live = refs.length ? new Map((await this.all(sql, "SELECT id, duration_sec FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => [String(asset.id), opt<number>(asset.duration_sec)] as const)) : undefined;
         // on_device: a web app claimed it (device-jobs.ts). A phone's render has the same provider, but a take only once its file is uploaded.
-        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
+        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, t.copied, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
                 j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec,
                 j.provider = $3 AND EXISTS (SELECT 1 FROM job_tasks k WHERE k.job_id = j.id AND k.handle->>'device' IS NOT NULL) AS on_device
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
             LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId, BROWSER_RENDER_PROVIDER);
         // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
-        const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
+        const spent = takes.reduce((sum, take) => sum + (take.copied ? 0 : Number(take.charged_credits ?? 0)), 0);
         const batchRows = await this.all(sql, "SELECT * FROM story_batches WHERE story_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 6", storyId, userId);
         return toStory(row, scenes, shots, live, takesByTarget(takes), spent, batchRows.map((batch) => storyBatchToContract(toStoryBatchRow(batch))));
     }
@@ -1905,8 +1912,17 @@ export class Store {
         return id;
     }
 
+    /** Notes finished takes of one story for parts of another one too, which then shows the same files. Nothing is charged for them. */
+    async copyStoryTakes(from: string, to: string, takes: { id: string; targetId: string }[]): Promise<void> {
+        if (!takes.length) return;
+        await this.run(this.db, `INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at, copied)
+            SELECT 'tk_' || gen_random_uuid(), $2, t.target_kind, given.target_id, t.job_id, t.created_at, true
+            FROM unnest($3::text[], $4::text[]) AS given(id, target_id) JOIN story_takes t ON t.id = given.id AND t.story_id = $1`,
+        from, to, takes.map(({ id }) => id), takes.map(({ targetId }) => targetId));
+    }
+
     /** The user's stories, the most recently changed first, with their size. */
-    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = ""): Promise<StorySummary[]> {
+    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = "", ids?: string[]): Promise<StorySummary[]> {
         const rows = await this.all(this.db, `SELECT s.id, s.title, s.idea, s.format, s.aspect, s.target_sec, s.step, s.updated_at,
                 (SELECT count(*) FROM story_scenes c WHERE c.story_id = s.id) AS scene_count,
                 (SELECT count(*) FROM story_shots h WHERE h.story_id = s.id) AS shot_count,
@@ -1922,7 +1938,8 @@ export class Store {
             FROM stories s WHERE s.user_id = $1
                 AND ($3::timestamptz IS NULL OR (s.updated_at, s.id) < ($3::timestamptz, $4))
                 AND ($5 = '' OR strpos(lower(s.title), lower($5)) > 0 OR strpos(lower(s.idea), lower($5)) > 0)
-            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search);
+                AND ($6::text[] IS NULL OR s.id = ANY($6::text[]))
+            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search, ids ?? null);
         return rows.map((row) => ({
             id: String(row.id), title: String(row.title), idea: String(row.idea), format: row.format as StorySummary["format"],
             aspect: row.aspect as StorySummary["aspect"], targetSec: Number(row.target_sec), step: row.step as StorySummary["step"],
@@ -2043,9 +2060,33 @@ export class Store {
             .map((row) => ({ token: String(row.token), locale: row.locale as Locale }));
     }
 
+    /** Notifications to a browser go to whoever signed in there last. The oldest browsers make room. */
+    async saveWebPush({ userId, endpoint, p256dh, auth, locale, max }: { userId: string; endpoint: string; p256dh: string; auth: string; locale: Locale; max: number }): Promise<void> {
+        await this.db.transaction(async (tx) => {
+            await this.run(tx, `INSERT INTO web_push_browsers (endpoint, user_id, p256dh, auth, locale, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+                ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, locale = EXCLUDED.locale, updated_at = EXCLUDED.updated_at`,
+            endpoint, userId, p256dh, auth, locale, iso(this.now()));
+            await this.run(tx, `DELETE FROM web_push_browsers WHERE user_id = $1 AND endpoint NOT IN
+                (SELECT endpoint FROM web_push_browsers WHERE user_id = $1 ORDER BY updated_at DESC, endpoint LIMIT $2)`, userId, max);
+        });
+    }
+
+    async removeWebPush(userId: string, endpoint: string): Promise<void> {
+        await this.run(this.db, "DELETE FROM web_push_browsers WHERE endpoint = $1 AND user_id = $2", endpoint, userId);
+    }
+
+    async forgetWebPush(endpoints: string[]): Promise<void> {
+        if (endpoints.length) await this.run(this.db, "DELETE FROM web_push_browsers WHERE endpoint = ANY($1::text[])", endpoints);
+    }
+
+    async webPushBrowsers(userId: string): Promise<{ endpoint: string; p256dh: string; auth: string; locale: Locale }[]> {
+        return (await this.all(this.db, "SELECT endpoint, p256dh, auth, locale FROM web_push_browsers WHERE user_id = $1 ORDER BY updated_at DESC", userId))
+            .map((row) => ({ endpoint: String(row.endpoint), p256dh: String(row.p256dh), auth: String(row.auth), locale: row.locale as Locale }));
+    }
+
     async assetsForJobs(jobIds: string[]): Promise<AssetRow[]> {
         if (!jobIds.length) return [];
-        return (await this.all(this.db, "SELECT * FROM assets WHERE job_id = ANY($1::text[]) ORDER BY created_at, id", jobIds)).map(toAsset);
+        return (await this.all(this.db, `SELECT *, ${FOR_AGENT} AS for_agent FROM assets WHERE job_id = ANY($1::text[]) ORDER BY created_at, id`, jobIds)).map(toAsset);
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
@@ -2062,7 +2103,7 @@ export class Store {
             where.push("model_id IS DISTINCT FROM 'last-frame'");
             where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
         }
-        if (agentMade) where.push("api_key_id IS NOT NULL AND (source = 'generated' OR kind = 'video')");
+        if (agentMade) where.push(`(api_key_id IS NOT NULL OR ${FOR_AGENT}) AND (source = 'generated' OR kind = 'video')`);
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);
@@ -2072,7 +2113,7 @@ export class Store {
             where.push(`(created_at, id) < ($${params.length - 1}::timestamptz, $${params.length})`);
         }
         params.push(limit);
-        return (await this.all(this.db, `SELECT * FROM assets WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toAsset);
+        return (await this.all(this.db, `SELECT *, ${FOR_AGENT} AS for_agent FROM assets WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toAsset);
     }
 
     // ── Web sync ─────────────────────────────────────────────────────────────

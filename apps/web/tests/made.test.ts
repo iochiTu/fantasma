@@ -37,6 +37,16 @@ test("a story shows its pictures as they are made, and then its video", () => {
     assert.equal(madeOfStory(story({ render: take("succeeded", undefined, { renderedOn: "device" }) }), now + 3_600_000).note, "onDevice");
 });
 
+test("a story nobody has begun to make isn't being made, and Fantasmai can finish it", () => {
+    const bare = { keyframeAssetId: undefined, takes: [], voiceTakes: [], clipTakes: [] };
+    const written = madeOfStory(story({ scenes: [{ shots: [bare, bare] }] }), now + 60_000);
+    assert.deepEqual([written.making, written.note, written.finish], [undefined, "noVideo", true]);
+    assert.equal(madeOfStory(story(), now + 60_000).finish, true, "also with some of its pictures");
+    assert.equal(madeOfStory(story({ render: take("succeeded", "a_v") }), now).finish, undefined, "it has its video");
+    assert.equal(madeOfStory(story({}, { takes: [take("running")] }), now).finish, undefined, "something is being made");
+    assert.equal(madeOfStory(story({ scenes: [] }), now).finish, undefined, "nothing is written");
+});
+
 test("links are renewed before they run out, and downloads have safe names", () => {
     assert.equal(linksUntil({ files: [asset("a_1", "image", { urlExpiresAt: "2026-12-28T11:00:00.000Z" })], pictures: [asset("a_2")] }), now);
     assert.equal(fileName(asset("a_1", "video"), "Salt: why / how?"), "Salt why how.mp4");

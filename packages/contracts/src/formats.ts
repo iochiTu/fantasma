@@ -83,6 +83,27 @@ export function copiedWords(texts: readonly string[], fingerprints: Iterable<str
     });
 }
 
+// ── Whether two videos say the same ──────────────────────────────────────────
+
+/** From here on two scripts are near copies: the same sentences with a few words exchanged. Different videos about one thing stay well below. */
+export const TOO_ALIKE = 0.4;
+/** How much of `text` is said in `other` too, from 0 to 1: the share of its runs of three words (six characters where words aren't written apart). */
+export function resemblance(text: string, other: string): number {
+    const runs = (of: string) => {
+        const tokens = tokensOf([of]), found: string[] = [];
+        for (let from = 0; from < tokens.length; from++) {
+            let weight = 0, to = from;
+            for (; to < tokens.length && weight < 3 * WORD; to++) weight += tokens[to]!.weight;
+            if (weight < 3 * WORD) break;
+            found.push(tokens.slice(from, to).map(({ word }) => word).join(" "));
+        }
+        return found;
+    };
+    const mine = runs(text), known = new Set(runs(other));
+    // A few words say nothing about a whole video.
+    return mine.length < 8 ? 0 : mine.filter((run) => known.has(run)).length / mine.length;
+}
+
 // ── What is measured ─────────────────────────────────────────────────────────
 
 const second = z.number().finite().nonnegative().max(200_000);

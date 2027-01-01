@@ -20,6 +20,7 @@ import { currentLocale } from "@workbench/lib/i18n";
 
 type Props = {
     open: boolean;
+    media?: "video" | "recording";
     parentSignal?: AbortSignal;
     onInsert: (payload: CanvasAssetInput, signal: AbortSignal) => Promise<void | boolean>;
     onClose: () => void;
@@ -27,7 +28,7 @@ type Props = {
 
 type PickAsset = (asset: Asset) => Promise<void>;
 
-export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Props) {
+export function AssetPickerModal({ open, media, parentSignal, onInsert, onClose }: Props) {
     const { t } = useTranslation(["workbench", "common"]);
     const current = useRef<AbortController | null>(null);
     const pending = useRef<AbortController | null>(null);
@@ -65,8 +66,8 @@ export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Prop
         }
     };
     return (
-        <CanvasDialog title={t("assets.picker.title")} open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
-            <div className="min-h-[min(480px,60dvh)]"><MyAssetsTab onInsert={insert} /></div>
+        <CanvasDialog title={t(media ? `assets.picker.${media}` : "assets.picker.title")} open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
+            <div className="min-h-[min(480px,60dvh)]"><MyAssetsTab media={media} onInsert={insert} /></div>
         </CanvasDialog>
     );
 }
@@ -102,37 +103,42 @@ function PickerCard({ asset, onPick }: { asset: Asset; onPick: PickAsset }) {
     );
 }
 
-function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
+function MyAssetsTab({ media, onInsert }: { media?: Props["media"]; onInsert: PickAsset }) {
     const { t } = useTranslation(["workbench", "common"]);
     useSyncExternalStore(subscribeImagePreviews, getImagePreviewRevision);
     const assets = useAssetStore((state) => state.assets);
     const folders = useAssetStore((state) => state.folders);
-    useEffect(() => { for (const asset of assets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey); }, [assets]);
+    useEffect(() => {
+        if (media) return;
+        for (const asset of assets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey);
+    }, [assets, media]);
     const [keyword, setKeyword] = useState("");
     const [kindFilter, setKindFilter] = useState("all");
     const [folder, setFolder] = useState<string>(allAssetsFolderId);
     const [page, setPage] = useState(1);
 
-    const valid = useMemo(() => assets.filter((asset) => asset.kind === "text" || asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"), [assets]);
+    const valid = useMemo(() => assets.filter(({ kind }) => media
+        ? kind === "video" || (media === "recording" && kind === "audio")
+        : kind === "text" || kind === "image" || kind === "video" || kind === "audio"), [assets, media]);
     const counts = useMemo(() => assetFolderTreeCounts(valid, folders), [valid, folders]);
     const breadcrumb = useMemo(() => folder === allAssetsFolderId ? [] : folderPath(folders, folder), [folder, folders]);
     const visibleFolders = useMemo(() => {
-        if (kindFilter !== "all") return [];
+        if (media || kindFilter !== "all") return [];
         const roots = folder === allAssetsFolderId
             ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
             : folderChildren(folders, folder);
         const query = keyword.trim().toLowerCase();
         return query ? roots.filter((item) => item.name.toLowerCase().includes(query)) : roots;
-    }, [folders, folder, keyword, kindFilter]);
+    }, [folders, folder, keyword, kindFilter, media]);
 
     const filtered = useMemo(() => {
         const query = keyword.trim().toLowerCase();
-        const rootOnly = folder === allAssetsFolderId && !query && kindFilter === "all";
+        const rootOnly = !media && folder === allAssetsFolderId && !query && kindFilter === "all";
         const source = folder === allAssetsFolderId ? valid : valid.filter((asset) => assetFolderId(asset, folders) === folder);
         return (rootOnly ? [] : source)
             .filter((asset) => kindFilter === "all" || asset.kind === kindFilter)
             .filter((asset) => !query || asset.title.toLowerCase().includes(query));
-    }, [valid, folders, folder, keyword, kindFilter]);
+    }, [valid, folders, folder, keyword, kindFilter, media]);
 
     const visible = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
 
@@ -155,14 +161,14 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
                     <Input aria-label={t("assets.picker.search")} className="h-7 pl-7 pr-7 text-sm" placeholder={t("assets.picker.search")} value={keyword} onChange={(event) => { setPage(1); setKeyword(event.target.value); }} />
                     {keyword && <button type="button" aria-label={t("channels.editor.clearSearch")} className="absolute right-1.5 p-0.5 text-muted-foreground" onClick={(event) => { setPage(1); setKeyword(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3.5" /></button>}
                 </label>
-                <div className="flex gap-1.5">
+                {!media && <div className="flex flex-wrap gap-1.5">
                     {kindOptions.map((option) => (
                         <button type="button" key={option} aria-pressed={kindFilter === option} className={cn("prompt-filter-tag", kindFilter === option && "is-active")}
                             onClick={() => { setPage(1); setKindFilter(option); }}>
                             {option === "all" ? t("common:actions.viewAll") : assetKindLabels[option]}
                         </button>
                     ))}
-                </div>
+                </div>}
             </div>
 
             {folder !== allAssetsFolderId ? <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -188,7 +194,7 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
                 {visible.map((asset) => <PickerCard key={asset.id} asset={asset} onPick={onInsert} />)}
             </div> : null}
 
-            {!visibleFolders.length && !visible.length ? <ListEmpty text={keyword.trim() ? t("assets.noAssetsFound") : t("assets.picker.emptyFolder")} className="py-10" /> : null}
+            {!visibleFolders.length && !visible.length ? <ListEmpty text={keyword.trim() ? t("assets.noAssetsFound") : media ? t("assets.picker.noMedia") : t("assets.picker.emptyFolder")} className="py-10" /> : null}
 
             {filtered.length > PAGE_SIZE && <div className="flex justify-center">
                 <ListPagination current={page} pageSize={PAGE_SIZE} total={filtered.length} onChange={setPage} showSizeChanger={false} />

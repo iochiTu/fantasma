@@ -31,13 +31,17 @@ export * from "./referrals";
 export * from "./render";
 export * from "./retention";
 export * from "./safety";
+export * from "./lessons";
 export * from "./seasons";
+export * from "./script-split";
 export * from "./shorts";
 export * from "./story";
 export * from "./story-prompts";
 export * from "./this-computer";
 export * from "./undo";
 export * from "./user";
+export * from "./videos";
+export * from "./video-writer";
 export * from "./video-templates";
 
 export * from "./telemetry";
