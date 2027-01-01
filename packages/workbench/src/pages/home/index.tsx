@@ -158,7 +158,7 @@ export default function HomePage() {
             <div className="absolute inset-0 bg-linear-to-t from-background via-transparent via-55% to-transparent" />
         </div>
         <div className="mx-auto w-full max-w-[1280px] px-3 pb-16 sm:px-8 xl:px-12">
-            <header className="mx-auto flex min-h-48 max-w-[1000px] flex-col items-start justify-center gap-3.5 px-1 text-white sm:min-h-[clamp(210px,18vw,320px)] sm:gap-5">
+            <header className="mx-auto flex min-h-48 max-w-[1000px] flex-col items-start justify-center gap-3.5 px-1 py-6 text-white sm:min-h-[clamp(210px,18vw,320px)] sm:gap-5 sm:py-8">
                 {homeHero && (homeHero.badge || homeHero.platforms?.length) ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                         {homeHero.badge ? (
@@ -185,7 +185,7 @@ export default function HomePage() {
                         </p>
                     ) : null}
                 </div>
-                <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
+                <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-[#112440]/70 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
                     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}
                         className={cn("flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors sm:px-4", mode === id ? "bg-white text-[#112440]" : "hover:bg-white/15")}
                         onClick={() => {
