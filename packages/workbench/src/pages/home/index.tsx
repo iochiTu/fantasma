@@ -185,7 +185,7 @@ export default function HomePage() {
                         </p>
                     ) : null}
                 </div>
-                <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
+                <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-[#112440]/70 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
                     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}
                         className={cn("flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors sm:px-4", mode === id ? "bg-white text-[#112440]" : "hover:bg-white/15")}
                         onClick={() => {
